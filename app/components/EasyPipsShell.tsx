@@ -94,6 +94,7 @@ type Account = {
 };
 
 const NAV = [
+  { key: "home", label: "Home", href: "/", icon: "dashboard" },
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { key: "live-signals", label: "Live Signals", href: "/live-signals", icon: "activity" },
   { key: "performance", label: "Performance", href: "/performance", icon: "chart" },
@@ -1139,7 +1140,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
       </div>
 
       <aside className="fixed left-0 top-0 z-20 hidden h-screen w-[240px] border-r border-white/8 bg-[#07101b]/90 p-2 shadow-lg backdrop-blur-xl xl:block">
-        <Link href="/dashboard" className="mb-5 flex items-center gap-1.5 px-1">
+        <Link href="/" className="mb-5 flex items-center gap-1.5 px-1" aria-label="EasyPips AI home">
           <div className="flex h-6 w-6 items-center justify-center rounded-xl bg-gradient-to-br from-yellow-300 to-emerald-300 font-black text-black shadow-lg shadow-yellow-400/15">EP</div>
           <div>
             <h1 className="text-sm font-black">
