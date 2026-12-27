@@ -1,9 +1,90 @@
-﻿import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../lib/seo";
 
 export const metadata: Metadata = {
-  title: "EasyPips AI",
-  description: "Smart Forex Signals Dashboard",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    template: "%s | EasyPips AI",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    "gold signals",
+    "XAUUSD signals",
+    "forex signals",
+    "pay per signal",
+    "gold trading signals",
+    "forex trading signals",
+    "AI trading signals",
+    "signal entry stop loss take profit",
+  ],
+  authors: [{ name: SITE_NAME }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    description: SITE_DESCRIPTION,
+    url: "/",
+    images: [{ url: OG_IMAGE, alt: "EasyPips AI gold bull logo" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large" },
+  },
+  category: "finance",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#05070d",
+  colorScheme: "dark",
+};
+
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}${OG_IMAGE}`,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      inLanguage: "en",
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Web",
+      description: SITE_DESCRIPTION,
+      offers: [
+        { "@type": "Offer", name: "Starter — 5 coins", price: "7.50", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+        { "@type": "Offer", name: "Trader — 10 coins", price: "15.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+        { "@type": "Offer", name: "Pro — 25 coins", price: "35.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+        { "@type": "Offer", name: "Elite — 60 coins", price: "75.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+      ],
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -13,8 +94,13 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
+        {children}
+      </body>
     </html>
   );
 }
-

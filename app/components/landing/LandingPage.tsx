@@ -2550,6 +2550,7 @@ export default function LandingPage() {
             <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-3 text-sm font-bold text-slate-300">
               <Link href="/live-signals" className="transition hover:text-yellow-300">Live signals</Link>
               <Link href="/pricing" className="transition hover:text-yellow-300">Pricing</Link>
+              <Link href="/performance" className="transition hover:text-yellow-300">Performance &amp; results</Link>
               <Link href="/dashboard" className="transition hover:text-yellow-300">Dashboard</Link>
               <Link href="/help-center" className="transition hover:text-yellow-300">Help Center</Link>
               <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
