@@ -1,4 +1,4 @@
-﻿MAX_STRATEGY_C_ACTIVE_SIGNALS = 3
+MAX_STRATEGY_C_ACTIVE_SIGNALS = 3
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -1929,6 +1929,7 @@ def system_status():
         "lastSignalTime": signals[0].get("created_at") if signals else None,
         "engineHealth": ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else None,
         "databaseHealth": check_database_health(),
+        "newsBlackout": news_blackout_status(),
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
 @app.get("/strategy-debug")
@@ -2089,7 +2090,7 @@ def rejected_signals():
             .limit(50)
             .execute()
         )
-        return {"signals": response.data or []}
+        return {"signals": enrich_signals(response.data or [])}
     except Exception as e:
         logger.error("rejected-signals query failed: %s", e)
         return {"signals": [], "database": database_status(), "error": str(e)}
@@ -2223,8 +2224,8 @@ def upcoming_signals():
     result = {
         "success": True,
         "server_time": datetime.now(timezone.utc).isoformat(),
-        "upcoming": rows,
-        "published": published,
+        "upcoming": enrich_signals(rows),
+        "published": enrich_signals(published),
     }
     if error:
         result["database"] = database_status()
@@ -2271,19 +2272,20 @@ def all_paid_signals():
     ai_signals = strategy_a + strategy_b + strategy_c
 
     return {
-        "aiSignals": ai_signals,
-        "strategyASignals": strategy_a,
-        "strategyBSignals": strategy_b,
-        "strategyCSignals": strategy_c,
-        "desk1Signals": desk1,
-        "desk2Signals": desk2,
+        "aiSignals": enrich_signals(ai_signals),
+        "strategyASignals": enrich_signals(strategy_a),
+        "strategyBSignals": enrich_signals(strategy_b),
+        "strategyCSignals": enrich_signals(strategy_c),
+        "desk1Signals": enrich_signals(desk1),
+        "desk2Signals": enrich_signals(desk2),
     }
 
 
 @app.get("/closed-signals")
 def closed_signals():
     if not db_enabled():
-        return {"closedSignals": [], "database": database_status()}
+        return {"closedSignals": [], "summary": ledger_summary([]),
+                "database": database_status()}
 
     rows = []
     error = None
@@ -2305,7 +2307,8 @@ def closed_signals():
             logger.error("closed-signals query (order=%s) failed: %s", order_col, e)
 
     result = {
-        "closedSignals": rows,
+        "closedSignals": enrich_signals(rows),
+        "summary": ledger_summary(rows),
         "updatedBy": "AI engine loop",
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
@@ -2313,6 +2316,70 @@ def closed_signals():
         result["database"] = database_status()
         result["error"] = error
     return result
+
+
+@app.get("/results-summary")
+def results_summary():
+    """Public ledger summary from real closed rows only. winRate/totalR are
+    null until decided trades exist - never invented."""
+    payload = closed_signals()
+    return {
+        "summary": payload.get("summary") or ledger_summary([]),
+        "database": payload.get("database", database_status()),
+        "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/daily-brief")
+def daily_brief():
+    """Daily brief generated from real data only: live prices, market
+    sessions by UTC, engine/database status, signal counts, and the
+    (honestly labelled sample) news warning. No invented levels."""
+    now_ts = time.time()
+    if DAILY_BRIEF_CACHE["payload"] and now_ts - DAILY_BRIEF_CACHE["fetched_at"] < DAILY_BRIEF_CACHE_SECONDS:
+        return DAILY_BRIEF_CACHE["payload"]
+
+    now = datetime.now(timezone.utc)
+    try:
+        prices = live_prices()
+    except Exception as e:
+        logger.error("daily-brief prices failed: %s", e)
+        prices = {}
+    gold_price, gold_source, gold_updated = fetch_gold_price()
+
+    signals = []
+    try:
+        signals = get_all_signals()
+    except Exception as e:
+        logger.error("daily-brief signals failed: %s", e)
+
+    engine = ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else {}
+    payload = {
+        "generatedAt": now.isoformat(),
+        "dateUTC": now.date().isoformat(),
+        "prices": prices,
+        "gold": {"symbol": "XAU/USD", "price": gold_price,
+                 "source": gold_source, "updatedAt": gold_updated},
+        "sessions": market_sessions(now),
+        "openSessions": [x["name"] for x in market_sessions(now) if x["open"]],
+        "engine": {
+            "status": engine.get("status"),
+            "lastScanFinishedAt": engine.get("last_scan_finished_at"),
+            "nextScanDueAt": engine.get("next_scan_due_at"),
+            "pairsConfigured": engine.get("pairs_configured"),
+            "strategiesScanned": engine.get("strategies_scanned"),
+        },
+        "database": database_status(),
+        "signals": {
+            "active": len([x for x in signals if x.get("status") == "ACTIVE"]),
+            "upcoming": len([x for x in signals if x.get("status") == "UPCOMING"]),
+            "closed": len([x for x in signals if x.get("status") == "CLOSED"]),
+        },
+        "newsBlackout": news_blackout_status(),
+        "news": {"source": "sample", "isLive": False, "events": NEWS_SAMPLE_EVENTS},
+    }
+    DAILY_BRIEF_CACHE.update(payload=payload, fetched_at=now_ts)
+    return payload
 
 
 @app.get("/telegram-test")
@@ -2388,8 +2455,259 @@ def get_live_price(yahoo_symbol: str):
         print("Fallback FX price failed:", yahoo_symbol, str(e))
 
     return None, None
+
+# ---------------------------------------------------------------------------
+# Round 2: gold price fallbacks, signal enrichment, ledger stats, daily brief
+# ---------------------------------------------------------------------------
+
+GOLD_PRICE_CACHE = {"price": None, "source": None, "updated_at": None, "fetched_at": 0.0}
+GOLD_CACHE_SECONDS = 60
+
+
+def fetch_gold_price():
+    """Spot gold (XAU/USD) with robust free fallbacks. Returns
+    (price|None, source|None, updated_at|None). Never fabricates: if every
+    source fails the price is None. Sources, in order:
+    1. TwelveData /price (only if TWELVEDATA_API_KEY is set) - spot
+    2. gold-api.com public endpoint - spot, no key
+    3. Yahoo chart API GC=F regularMarketPrice - COMEX futures, labelled
+    (The old path relied on yfinance history with >=60 one-minute rows,
+    which returns nothing when the market is closed or Yahoo throttles
+    the host, hence XAU/USD: null in production.)
+    """
+    now = time.time()
+    if GOLD_PRICE_CACHE["price"] is not None and now - GOLD_PRICE_CACHE["fetched_at"] < GOLD_CACHE_SECONDS:
+        return GOLD_PRICE_CACHE["price"], GOLD_PRICE_CACHE["source"], GOLD_PRICE_CACHE["updated_at"]
+
+    attempts = []
+
+    td_key = os.environ.get("TWELVEDATA_API_KEY")
+    if td_key:
+        def _twelvedata():
+            r = requests.get("https://api.twelvedata.com/price",
+                             params={"symbol": "XAU/USD", "apikey": td_key}, timeout=8)
+            payload = r.json()
+            return float(payload["price"]), "twelvedata", datetime.now(timezone.utc).isoformat()
+        attempts.append(("twelvedata", _twelvedata))
+
+    def _gold_api():
+        r = requests.get("https://api.gold-api.com/price/XAU", timeout=8,
+                         headers={"User-Agent": "EasyPipsAPI/1.0"})
+        payload = r.json()
+        return float(payload["price"]), "gold-api.com (spot)", payload.get("updatedAt")
+    attempts.append(("gold-api.com", _gold_api))
+
+    def _yahoo_chart():
+        r = requests.get("https://query1.finance.yahoo.com/v8/finance/chart/GC=F",
+                         params={"interval": "1m", "range": "1d"}, timeout=8,
+                         headers={"User-Agent": "Mozilla/5.0"})
+        meta = r.json()["chart"]["result"][0]["meta"]
+        ts = meta.get("regularMarketTime")
+        updated = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat() if ts else None
+        return float(meta["regularMarketPrice"]), "yahoo GC=F (COMEX futures)", updated
+    attempts.append(("yahoo-chart", _yahoo_chart))
+
+    for name, fn in attempts:
+        try:
+            price, source, updated = fn()
+            if price and price > 0:
+                GOLD_PRICE_CACHE.update(price=price, source=source,
+                                        updated_at=updated, fetched_at=now)
+                return price, source, updated
+        except Exception as e:
+            logger.warning("gold price source %s failed: %s", name, e)
+
+    # Serve a stale cached value rather than nothing, but only if we have one.
+    if GOLD_PRICE_CACHE["price"] is not None:
+        return GOLD_PRICE_CACHE["price"], GOLD_PRICE_CACHE["source"], GOLD_PRICE_CACHE["updated_at"]
+    return None, None, None
+
+
+def _to_float(value):
+    try:
+        if value is None or value == "":
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def signal_grade(confidence):
+    """Letter grade from the engine's own confidence/score. None if absent."""
+    c = _to_float(confidence)
+    if c is None:
+        return None
+    if c >= 92:
+        return "A"
+    if c >= 88:
+        return "B"
+    if c >= 80:
+        return "C"
+    return "D"
+
+
+def signal_outcome(row):
+    """Outcome label from hit flags / result text. None while running."""
+    result = str(row.get("result") or "").upper()
+    if row.get("hit_tp3") or "TP3" in result:
+        return "TP3"
+    if row.get("hit_tp2") or "TP2" in result:
+        return "TP2"
+    if row.get("hit_tp1") or "TP1" in result or result == "TP":
+        return "TP1"
+    if row.get("hit_sl") or result in ("SL", "STOPPED", "STOP_LOSS"):
+        return "SL"
+    if "BREAK" in result or result == "BE":
+        return "BREAKEVEN"
+    if str(row.get("status") or "").upper() == "CLOSED":
+        return "CLOSED"
+    return None
+
+
+def enrich_signal(row):
+    """Add computed, honest fields to a signal row without removing or
+    renaming anything (existing response shapes are preserved)."""
+    if not isinstance(row, dict):
+        return row
+    out = dict(row)
+    entry, sl = _to_float(row.get("entry")), _to_float(row.get("sl"))
+    direction = str(row.get("direction") or "").upper()
+    sign = -1.0 if direction.startswith("SELL") else 1.0
+    confidence = _to_float(row.get("confidence"))
+    if confidence is None:
+        confidence = _to_float(row.get("score"))
+
+    out["grade"] = signal_grade(confidence)
+    out["confidenceScore"] = confidence
+    out["strategyName"] = row.get("strategy")
+    out["reason"] = row.get("note") or row.get("pattern") or None
+    checklist = []
+    if row.get("pattern"):
+        checklist.append({"check": "Pattern", "detail": str(row.get("pattern"))})
+    if row.get("timeframe"):
+        checklist.append({"check": "Timeframe", "detail": str(row.get("timeframe"))})
+    if row.get("strategy"):
+        checklist.append({"check": "Strategy", "detail": str(row.get("strategy"))})
+    if confidence is not None:
+        checklist.append({"check": "Confidence", "detail": f"{confidence:g}%"})
+    out["checklist"] = checklist
+
+    risk = abs(entry - sl) if (entry is not None and sl is not None) else None
+    rr = {}
+    for label, key in (("tp1", "tp1"), ("tp2", "tp2"), ("tp3", "tp3")):
+        tp = _to_float(row.get(key))
+        rr[label] = round(abs(tp - entry) / risk, 2) if (tp is not None and entry is not None and risk) else None
+    out["riskReward"] = rr["tp1"]
+    out["riskRewardByTarget"] = rr
+
+    outcome = signal_outcome(row)
+    out["outcome"] = outcome
+
+    # R-multiple + pips, only when computable from real fields.
+    r_multiple = None
+    exit_price = _to_float(row.get("exit_price") or row.get("exit") or row.get("close_price"))
+    if exit_price is not None and entry is not None and risk:
+        r_multiple = round(sign * (exit_price - entry) / risk, 2)
+    elif outcome == "SL":
+        r_multiple = -1.0
+    elif outcome in ("TP1", "TP2", "TP3"):
+        r_multiple = rr[outcome.lower()]
+    elif outcome == "BREAKEVEN":
+        r_multiple = 0.0
+    out["rMultiple"] = r_multiple
+
+    symbol = str(row.get("symbol") or "")
+    pip_size = None
+    if "/" in symbol and "XAU" not in symbol and "BTC" not in symbol:
+        pip_size = 0.01 if "JPY" in symbol else 0.0001
+    if pip_size and r_multiple is not None and risk:
+        out["pips"] = round(r_multiple * risk / pip_size, 1)
+    else:
+        out["pips"] = None
+    return out
+
+
+def enrich_signals(rows):
+    return [enrich_signal(r) for r in (rows or [])]
+
+
+def ledger_summary(rows):
+    """Summary computed only from real closed rows. winRate is null (not 0,
+    not invented) when there are no decided trades yet."""
+    enriched = enrich_signals(rows)
+    wins = [r for r in enriched if r.get("outcome") in ("TP1", "TP2", "TP3")]
+    losses = [r for r in enriched if r.get("outcome") == "SL"]
+    breakeven = [r for r in enriched if r.get("outcome") == "BREAKEVEN"]
+    decided = len(wins) + len(losses)
+    r_values = [r["rMultiple"] for r in enriched if r.get("rMultiple") is not None]
+    return {
+        "closedCount": len(enriched),
+        "wins": len(wins),
+        "losses": len(losses),
+        "breakeven": len(breakeven),
+        "winRate": round(len(wins) / decided * 100, 2) if decided else None,
+        "totalR": round(sum(r_values), 2) if r_values else None,
+        "averageR": round(sum(r_values) / len(r_values), 2) if r_values else None,
+    }
+
+
+# The news calendar below is SAMPLE data (no dates, no live source). It is
+# labelled as such everywhere it is exposed and is never used to claim a
+# real news blackout. Replace with a real calendar feed to enable blackouts.
+NEWS_SAMPLE_EVENTS = [
+    {"time": "12:30", "currency": "USD", "event": "Non-Farm Payrolls", "impact": "High"},
+    {"time": "14:00", "currency": "USD", "event": "ISM Manufacturing PMI", "impact": "High"},
+    {"time": "15:30", "currency": "USD", "event": "Fed Chair Speech", "impact": "High"},
+    {"time": "16:00", "currency": "USD", "event": "Crude Oil Inventories", "impact": "Medium"},
+    {"time": "18:00", "currency": "GBP", "event": "BoE Speech", "impact": "Medium"},
+]
+
+
+def news_blackout_status():
+    return {
+        "active": False,
+        "source": "sample",
+        "isLive": False,
+        "warning": ("News calendar is sample data, not a live feed - "
+                    "no news blackout is in force. Check a real economic "
+                    "calendar before trading high-impact releases."),
+    }
+
+
+def market_sessions(now_utc=None):
+    """Approximate FX sessions by UTC hour (standard session windows)."""
+    now_utc = now_utc or datetime.now(timezone.utc)
+    hour = now_utc.hour + now_utc.minute / 60.0
+    windows = [
+        ("Sydney", 21, 6), ("Tokyo", 0, 9), ("London", 8, 17), ("New York", 13, 22),
+    ]
+    sessions = []
+    for name, start, end in windows:
+        is_open = (start <= hour < end) if start < end else (hour >= start or hour < end)
+        sessions.append({"name": name, "open": bool(is_open),
+                         "windowUTC": f"{start:02d}:00-{end:02d}:00"})
+    return sessions
+
+
+DAILY_BRIEF_CACHE = {"payload": None, "fetched_at": 0.0}
+DAILY_BRIEF_CACHE_SECONDS = 60
+
+LIVE_PRICES_CACHE = {"payload": None, "fetched_at": 0.0}
+LIVE_PRICES_CACHE_SECONDS = 60
+
+
 @app.get("/live-prices")
 def live_prices():
+    now_ts = time.time()
+    if LIVE_PRICES_CACHE["payload"] and now_ts - LIVE_PRICES_CACHE["fetched_at"] < LIVE_PRICES_CACHE_SECONDS:
+        return LIVE_PRICES_CACHE["payload"]
+    payload = _live_prices_uncached()
+    if any(v is not None for v in payload.values()):
+        LIVE_PRICES_CACHE.update(payload=payload, fetched_at=now_ts)
+    return payload
+
+
+def _live_prices_uncached():
     # Gold first-class: XAU/USD maps to GC=F (Yahoo) / XAU/USD (TwelveData
     # fallback in get_yahoo_history). Frankfurter has no gold, so if both
     # Yahoo and TwelveData are unavailable XAU/USD returns null rather
@@ -2401,6 +2719,11 @@ def live_prices():
     for symbol in wanted:
         yahoo_symbol = SYMBOLS.get(symbol)
         try:
+            if symbol == "XAU/USD":
+                gold_price, _gold_source, _gold_updated = fetch_gold_price()
+                if gold_price:
+                    prices[symbol] = str(round(float(gold_price), 2))
+                    continue
             price, timestamp = get_live_price(yahoo_symbol)
 
             if price is None:
@@ -2598,15 +2921,16 @@ def delete_signal(signal_id: str, authorization: str = Header(default="")):
 
 @app.get("/news-calendar")
 def news_calendar():
+    # SAMPLE data only - no live calendar feed is connected yet. Labelled
+    # honestly so clients never present these as today's real events.
     return {
         "status": "ok",
-        "events": [
-            {"time": "12:30", "currency": "USD", "event": "Non-Farm Payrolls", "impact": "High"},
-            {"time": "14:00", "currency": "USD", "event": "ISM Manufacturing PMI", "impact": "High"},
-            {"time": "15:30", "currency": "USD", "event": "Fed Chair Speech", "impact": "High"},
-            {"time": "16:00", "currency": "USD", "event": "Crude Oil Inventories", "impact": "Medium"},
-            {"time": "18:00", "currency": "GBP", "event": "BoE Speech", "impact": "Medium"},
-        ],
+        "source": "sample",
+        "isLive": False,
+        "disclaimer": ("Sample events for layout only - not a live economic "
+                       "calendar. Confirm real release times before trading news."),
+        "newsBlackout": news_blackout_status(),
+        "events": NEWS_SAMPLE_EVENTS,
     }
 
 

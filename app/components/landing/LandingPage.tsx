@@ -1283,7 +1283,7 @@ function LiveSignalsSection() {
   }, []);
 
   return (
-    <section className="px-5 pb-20 sm:px-8" aria-label="Live signals">
+    <section id="live-signals" className="scroll-mt-24 px-5 pb-20 sm:px-8" aria-label="Live signals">
       <div className="mx-auto max-w-7xl">
         <SectionHeading
           eyebrow="Live from the EasyPips API"
@@ -1459,8 +1459,9 @@ function NewsStrip() {
             </ul>
           )}
           <p className="mt-4 text-xs text-slate-500">
-            Events from the EasyPips news calendar. Times as published by the
-            calendar — confirm against your broker clock before trading news.
+            Sample events shown for layout — a live economic calendar feed is
+            being connected. Confirm real release times against your broker
+            clock before trading news.
           </p>
         </div>
       </div>
@@ -1880,6 +1881,283 @@ function StickyCta() {
   );
 }
 
+
+/* ----------------------- real API: daily brief ----------------------- */
+
+type DailyBriefData = {
+  generatedAt?: string;
+  prices?: Record<string, string | null>;
+  gold?: { price?: number | null; source?: string | null; updatedAt?: string | null };
+  sessions?: Array<{ name: string; open: boolean; windowUTC?: string }>;
+  openSessions?: string[];
+  engine?: { status?: string | null; pairsConfigured?: number | null; strategiesScanned?: string[] | null };
+  database?: string;
+  signals?: { active?: number; upcoming?: number; closed?: number };
+  newsBlackout?: { active?: boolean; isLive?: boolean; warning?: string };
+};
+
+function DailyBrief() {
+  const [data, setData] = useState<DailyBriefData | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const json = (await fetchJson("/daily-brief")) as DailyBriefData;
+        if (!cancelled) { setData(json); setFailed(false); }
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    };
+    load();
+    const poll = setInterval(load, 120000);
+    return () => { cancelled = true; clearInterval(poll); };
+  }, []);
+
+  const gold = data?.gold?.price ?? (data?.prices?.["XAU/USD"] ? Number(data.prices["XAU/USD"]) : null);
+  const priceEntries = Object.entries(data?.prices ?? {}).filter(([, v]) => v !== null && v !== undefined);
+
+  return (
+    <section id="daily-brief" className="scroll-mt-24 px-5 pt-20 pb-4 sm:px-8" aria-label="EasyPips daily brief">
+      <div className="mx-auto max-w-7xl">
+        <SectionHeading
+          eyebrow="Daily brief · live from the API"
+          title={<>Today on the desk, <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">before you trade</span></>}
+        >
+          The same morning brief the big VIP channels charge for — sessions,
+          live prices, scanner status and signal counts, straight from the
+          EasyPips engine. Real data only; anything unavailable says so.
+        </SectionHeading>
+
+        <div data-reveal className="ep-reveal relative overflow-hidden rounded-[1.75rem] border border-yellow-400/25 bg-gradient-to-br from-yellow-400/[0.08] via-white/[0.04] to-emerald-400/[0.07] p-6 sm:p-8">
+          <div aria-hidden="true" className="pointer-events-none absolute -top-24 right-0 h-64 w-64 rounded-full bg-yellow-400/20 blur-3xl" />
+          {data === null && !failed ? (
+            <div className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/[0.06]" />
+              ))}
+              <span className="sr-only">Loading today&apos;s brief…</span>
+            </div>
+          ) : failed && data === null ? (
+            <p className="relative text-center font-bold text-amber-300" aria-live="polite">
+              Daily brief unavailable right now — the API is warming up. Live
+              prices and signals below retry automatically.
+            </p>
+          ) : (
+            <div className="relative grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <article className="ep-card-lift rounded-2xl border border-white/10 bg-black/35 p-5">
+                <p className="text-xs font-black uppercase tracking-widest text-yellow-300">Gold · XAU/USD</p>
+                <p className="mt-2 text-3xl font-black tabular-nums">
+                  {gold ? gold.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                </p>
+                <p className="mt-1 text-xs font-bold text-slate-400">
+                  {gold ? `Live${data?.gold?.source ? ` · ${data.gold.source}` : ""}` : "Price feed unavailable — no fake number shown"}
+                </p>
+                {priceEntries.length > 0 && (
+                  <ul className="mt-3 space-y-1 text-sm font-bold text-slate-300">
+                    {priceEntries.filter(([k]) => k !== "XAU/USD").map(([k, v]) => (
+                      <li key={k} className="flex justify-between"><span>{k}</span><span className="tabular-nums text-white">{v}</span></li>
+                    ))}
+                  </ul>
+                )}
+              </article>
+
+              <article className="ep-card-lift rounded-2xl border border-white/10 bg-black/35 p-5">
+                <p className="text-xs font-black uppercase tracking-widest text-yellow-300">Market sessions</p>
+                <ul className="mt-3 space-y-2">
+                  {(data?.sessions ?? []).map((sess) => (
+                    <li key={sess.name} className="flex items-center justify-between text-sm font-bold">
+                      <span className="flex items-center gap-2">
+                        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${sess.open ? "ep-live-dot bg-emerald-400" : "bg-slate-600"}`} />
+                        {sess.name}
+                      </span>
+                      <span className={sess.open ? "text-emerald-300" : "text-slate-500"}>
+                        {sess.open ? "Open" : "Closed"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-xs font-bold text-slate-400">
+                  {data?.openSessions?.length ? `Trading now: ${data.openSessions.join(" + ")}` : "Between sessions — spreads can widen"}
+                </p>
+              </article>
+
+              <article className="ep-card-lift rounded-2xl border border-white/10 bg-black/35 p-5">
+                <p className="text-xs font-black uppercase tracking-widest text-yellow-300">AI scanner</p>
+                <p className="mt-2 flex items-center gap-2 text-xl font-black">
+                  <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${data?.engine?.status === "running" ? "ep-live-dot bg-emerald-400" : "bg-amber-400"}`} />
+                  {data?.engine?.status === "running" ? "Scanning live" : "Warming up"}
+                </p>
+                <ul className="mt-3 space-y-1 text-sm font-bold text-slate-300">
+                  {typeof data?.engine?.pairsConfigured === "number" && (
+                    <li className="flex justify-between"><span>Pairs watched</span><span className="text-white">{data.engine.pairsConfigured}</span></li>
+                  )}
+                  <li className="flex justify-between"><span>Active signals</span><span className="text-white">{data?.signals?.active ?? 0}</span></li>
+                  <li className="flex justify-between"><span>Upcoming</span><span className="text-white">{data?.signals?.upcoming ?? 0}</span></li>
+                  <li className="flex justify-between"><span>Closed on record</span><span className="text-white">{data?.signals?.closed ?? 0}</span></li>
+                </ul>
+              </article>
+
+              <article className="ep-card-lift rounded-2xl border border-amber-400/30 bg-amber-400/[0.06] p-5">
+                <p className="text-xs font-black uppercase tracking-widest text-amber-300">News warning</p>
+                <p className="mt-2 text-sm leading-6 font-bold text-slate-200">
+                  {data?.newsBlackout?.active
+                    ? "High-impact news window — blackout in force. The scanner sits out rather than gamble your coins."
+                    : "No news blackout in force."}
+                </p>
+                <p className="mt-2 text-xs leading-5 text-slate-400">
+                  {data?.newsBlackout?.warning ??
+                    "Check a real economic calendar before trading high-impact releases."}
+                </p>
+                <Link href="/live-signals" className="mt-4 inline-block rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300">
+                  See today&apos;s signals
+                </Link>
+              </article>
+            </div>
+          )}
+          {data?.generatedAt && (
+            <p className="relative mt-4 text-right text-[11px] font-bold text-slate-500">
+              Brief generated {new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · refreshes automatically
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------ site nav ------------------------------ */
+
+const NAV_LINKS = [
+  { href: "#daily-brief", label: "Daily brief", id: "daily-brief" },
+  { href: "#live-signals", label: "Live", id: "live-signals" },
+  { href: "#results-ledger", label: "Results", id: "results-ledger" },
+  { href: "#how-it-works", label: "How it works", id: "how-it-works" },
+  { href: "#pricing", label: "Pricing", id: "pricing" },
+  { href: "#faq", label: "FAQ", id: "faq" },
+] as const;
+
+function SiteNav() {
+  const [scrolled, setScrolled] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState<string>("");
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const sections = NAV_LINKS
+      .map((l) => document.getElementById(l.id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) setActive(e.target.id); });
+      },
+      { rootMargin: "-30% 0px -60% 0px" }
+    );
+    sections.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const linkCls = (id: string) =>
+    `relative rounded-lg px-2 py-1.5 transition hover:text-yellow-300 focus-visible:outline-2 focus-visible:outline-yellow-300 ${
+      active === id ? "text-yellow-300" : "text-slate-300"
+    } after:absolute after:inset-x-2 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-gradient-to-r after:from-yellow-300 after:to-emerald-400 after:transition-transform after:duration-300 ${
+      active === id ? "after:scale-x-100" : "after:scale-x-0 hover:after:scale-x-100"
+    }`;
+
+  return (
+    <header
+      className={`sticky top-0 z-50 border-b backdrop-blur-xl transition-all duration-300 ${
+        scrolled
+          ? "border-yellow-400/20 bg-[#030811]/92 shadow-[0_18px_45px_-20px_rgba(0,0,0,0.9)]"
+          : "border-white/10 bg-[#030811]/85"
+      }`}
+    >
+      <nav
+        aria-label="Main"
+        className={`mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 transition-all duration-300 sm:px-8 ${
+          scrolled ? "py-2" : "py-3.5"
+        }`}
+      >
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-xl font-black tracking-tight" aria-label="EasyPips AI home">
+          <LogoMark />
+          <span>
+            Easy<span className="text-yellow-300">Pips</span>{" "}
+            <span className="text-emerald-300">AI</span>
+          </span>
+        </Link>
+        <div className="hidden items-center gap-4 text-sm font-bold lg:flex">
+          {NAV_LINKS.map((l) => (
+            <a key={l.id} href={l.href} aria-current={active === l.id ? "true" : undefined} className={linkCls(l.id)}>
+              {l.label}
+            </a>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard"
+            className="hidden rounded-xl border border-white/15 px-4 py-2.5 text-sm font-black transition hover:border-yellow-300/50 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 sm:block"
+          >
+            Dashboard
+          </Link>
+          <Link
+            href="/onboarding"
+            className="ep-cta-shine rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+          >
+            Start free
+          </Link>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={open ? "Close menu" : "Open menu"}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/15 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-yellow-300 lg:hidden"
+          >
+            <span aria-hidden="true" className="relative block h-3.5 w-5">
+              <span className={`absolute left-0 h-0.5 w-full rounded bg-white transition-all duration-300 ${open ? "top-1.5 rotate-45" : "top-0"}`} />
+              <span className={`absolute top-1.5 left-0 h-0.5 w-full rounded bg-white transition-opacity duration-200 ${open ? "opacity-0" : "opacity-100"}`} />
+              <span className={`absolute left-0 h-0.5 w-full rounded bg-white transition-all duration-300 ${open ? "top-1.5 -rotate-45" : "top-3"}`} />
+            </span>
+          </button>
+        </div>
+      </nav>
+      <div
+        className={`overflow-hidden transition-[max-height,opacity] duration-300 lg:hidden ${
+          open ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
+        }`}
+      >
+        <div className="grid gap-1 border-t border-white/10 px-5 py-3 text-base font-bold">
+          {NAV_LINKS.map((l) => (
+            <a
+              key={l.id}
+              href={l.href}
+              onClick={() => setOpen(false)}
+              aria-current={active === l.id ? "true" : undefined}
+              className={`rounded-xl px-3 py-2.5 transition hover:bg-white/[0.06] hover:text-yellow-300 ${
+                active === l.id ? "bg-yellow-400/10 text-yellow-300" : "text-slate-200"
+              }`}
+            >
+              {l.label}
+            </a>
+          ))}
+          <Link href="/dashboard" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-200 transition hover:bg-white/[0.06] hover:text-yellow-300">
+            Dashboard
+          </Link>
+          <Link href="/live-signals" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-200 transition hover:bg-white/[0.06] hover:text-yellow-300">
+            Live signals desk
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 /* ------------------------------- sections ------------------------------- */
 
 function SectionHeading({
@@ -1913,42 +2191,7 @@ export default function LandingPage() {
   return (
     <main className="min-h-screen overflow-x-clip bg-[#030811] text-white">
       <ScrollProgress />
-      {/* Nav */}
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#030811]/85 backdrop-blur">
-        <nav
-          aria-label="Main"
-          className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8"
-        >
-          <Link href="/" className="flex items-center gap-2.5 text-xl font-black tracking-tight" aria-label="EasyPips AI home">
-            <LogoMark />
-            <span>
-              Easy<span className="text-yellow-300">Pips</span>{" "}
-              <span className="text-emerald-300">AI</span>
-            </span>
-          </Link>
-          <div className="hidden items-center gap-7 text-sm font-bold text-slate-300 md:flex">
-            <Link href="/live-signals" className="transition hover:text-yellow-300">Signals</Link>
-            <a href="#how-it-works" className="transition hover:text-yellow-300">How it works</a>
-            <a href="#results-ledger" className="transition hover:text-yellow-300">Results</a>
-            <a href="#pricing" className="transition hover:text-yellow-300">Pricing</a>
-            <a href="#faq" className="transition hover:text-yellow-300">FAQ</a>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/dashboard"
-              className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-black transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/onboarding"
-              className="ep-cta-shine rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
-            >
-              Start free
-            </Link>
-          </div>
-        </nav>
-      </header>
+      <SiteNav />
 
       {/* Hero */}
       <section className="relative">
@@ -2048,6 +2291,8 @@ export default function LandingPage() {
       </section>
 
       <Ticker reduced={reduced} />
+
+      <DailyBrief />
 
       <div className="pt-20">
         <LiveSignalsSection />
