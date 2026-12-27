@@ -2030,6 +2030,7 @@ function DailyBrief() {
 /* ------------------------------ site nav ------------------------------ */
 
 const NAV_LINKS = [
+  { href: "#home", label: "Home", id: "home" },
   { href: "#daily-brief", label: "Daily brief", id: "daily-brief" },
   { href: "#live-signals", label: "Live", id: "live-signals" },
   { href: "#results-ledger", label: "Results", id: "results-ledger" },
@@ -2129,7 +2130,7 @@ function SiteNav() {
       </nav>
       <div
         className={`overflow-hidden transition-[max-height,opacity] duration-300 lg:hidden ${
-          open ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
+          open ? "max-h-[32rem] opacity-100" : "max-h-0 opacity-0"
         }`}
       >
         <div className="grid gap-1 border-t border-white/10 px-5 py-3 text-base font-bold">
@@ -2194,7 +2195,7 @@ export default function LandingPage() {
       <SiteNav />
 
       {/* Hero */}
-      <section className="relative">
+      <section id="home" className="relative scroll-mt-24">
         <AmbientCanvas reduced={reduced} />
         <div
           aria-hidden="true"
