@@ -1468,6 +1468,349 @@ function NewsStrip() {
   );
 }
 
+
+/* ------------- competitor-beating sections (honest by design) ------------- */
+
+const VIP_BENCHMARKS = [
+  { label: "Typical gold VIP", price: 59.99 },
+  { label: "Typical forex + gold VIP", price: 74.99 },
+  { label: "Premium gold VIP", price: 199.99 },
+] as const;
+
+function ComparisonSection() {
+  const rows = [
+    ["How you pay", "Coins, per signal you unlock", "Monthly subscription, used or not"],
+    ["Starting cost", "$7.50 starter pack (5 coins)", "$59.99–$199.99 for the first month*"],
+    ["Cost per signal", "$1.50 Standard · $3.00 Premium", "Bundled — you pay for signals you skip too"],
+    ["Quiet month", "Coins wait until you use them", "Subscription still renews"],
+    ["Results proof", "Public ledger, losses included", "Often headline win rates, losses hard to find"],
+    ["Losing signals", "Shown in the ledger, labelled stopped", "Rarely shown in free channels"],
+    ["Your broker account", "You trade it yourself — we never ask for login", "Some services ask for account access"],
+  ];
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="EasyPips compared with typical VIP subscriptions">
+      <div className="mx-auto max-w-5xl">
+        <SectionHeading
+          eyebrow="No subscription trap"
+          title={<>$1.50 a signal. <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">No subscription.</span></>}
+        >
+          Most signal providers sell a monthly VIP whether you trade or not.
+          EasyPips sells coins — you only spend on signals you actually unlock.
+        </SectionHeading>
+        <div data-reveal className="ep-reveal overflow-x-auto rounded-[1.75rem] border border-white/10 bg-white/[0.04]">
+          <table className="w-full min-w-[640px] text-left text-sm">
+            <caption className="sr-only">EasyPips coin pricing compared with typical VIP signal subscriptions</caption>
+            <thead>
+              <tr className="border-b border-white/10">
+                <th scope="col" className="px-5 py-4 font-black text-slate-400">Compare</th>
+                <th scope="col" className="px-5 py-4 font-black text-yellow-300">EasyPips coins</th>
+                <th scope="col" className="px-5 py-4 font-black text-slate-300">Typical VIP subscription</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([label, us, them]) => (
+                <tr key={label} className="border-b border-white/[0.06] last:border-0">
+                  <th scope="row" className="px-5 py-4 font-black">{label}</th>
+                  <td className="px-5 py-4 font-bold text-emerald-200">{us}</td>
+                  <td className="px-5 py-4 text-slate-400">{them}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-4 text-xs leading-5 text-slate-500">
+          *Typical competitor VIP pricing observed across gold/forex signal
+          providers in December 2026 (commonly $59.99–$199.99/month). Prices
+          change; check any provider before paying. EasyPips launch pricing:
+          1 coin = $1.50.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function BreakEvenCalculator() {
+  const [perDay, setPerDay] = useState(1);
+  const [premium, setPremium] = useState(false);
+  const tradingDays = 20;
+  const perSignal = premium ? 3 : 1.5;
+  const monthly = perDay * tradingDays * perSignal;
+  const max = 220;
+  const barRow = (label: string, value: number, cls: string) => (
+    <div key={label}>
+      <div className="mb-1 flex justify-between text-sm font-bold">
+        <span>{label}</span>
+        <span className="tabular-nums">${value.toFixed(2)}/mo</span>
+      </div>
+      <div className="h-3 overflow-hidden rounded-full bg-white/10">
+        <div className={`h-full rounded-full ${cls}`} style={{ width: `${Math.min(100, (value / max) * 100)}%`, transition: "width 500ms cubic-bezier(0.22,1,0.36,1)" }} />
+      </div>
+    </div>
+  );
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="Break-even calculator">
+      <div className="mx-auto max-w-5xl">
+        <div data-reveal className="ep-reveal rounded-[1.75rem] border border-yellow-300/25 bg-white/[0.04] p-6 sm:p-8">
+          <h3 className="text-2xl font-black sm:text-3xl">Do the maths before you pay anyone</h3>
+          <p className="mt-2 max-w-2xl leading-7 text-slate-300">
+            Slide to how many signals you would actually unlock. We will show
+            our cost next to typical VIP subscriptions — including when we are
+            not the cheaper option.
+          </p>
+          <div className="mt-7 grid gap-8 lg:grid-cols-2">
+            <div className="space-y-6">
+              <div>
+                <label htmlFor="ep-perday" className="flex justify-between text-sm font-black">
+                  <span>Signals unlocked per trading day</span>
+                  <span className="text-yellow-300 tabular-nums">{perDay}</span>
+                </label>
+                <input id="ep-perday" type="range" min={0.5} max={5} step={0.5} value={perDay}
+                  onChange={(e) => setPerDay(Number(e.target.value))} className="ep-range mt-3 w-full" />
+                <p className="mt-2 text-xs text-slate-500">Assumes {tradingDays} trading days a month.</p>
+              </div>
+              <div className="flex gap-2" role="group" aria-label="Signal type">
+                {[{ label: "Standard · $1.50", value: false }, { label: "Premium · $3.00", value: true }].map((o) => (
+                  <button key={o.label} type="button" aria-pressed={premium === o.value}
+                    onClick={() => setPremium(o.value)}
+                    className={`rounded-full border px-4 py-2 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${premium === o.value ? "border-yellow-300 bg-yellow-400 text-black" : "border-white/15 text-slate-300 hover:border-yellow-300/50"}`}>
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <p className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm leading-6 text-slate-300" aria-live="polite">
+                {monthly <= 59.99
+                  ? <>At this pace EasyPips costs <strong className="text-emerald-300">${monthly.toFixed(2)}/month</strong> — less than every typical VIP above, and unused coins are not wasted.</>
+                  : <>Honest answer: at this pace EasyPips costs <strong className="text-amber-300">${monthly.toFixed(2)}/month</strong>, which can be more than a flat VIP subscription. Heavy unlockers should compare carefully — or unlock only the setups that fit their plan.</>}
+              </p>
+            </div>
+            <div className="space-y-5 self-center">
+              {barRow("EasyPips coins (you)", monthly, "bg-gradient-to-r from-yellow-300 to-emerald-400")}
+              {VIP_BENCHMARKS.map((b) => barRow(b.label, b.price, "bg-slate-500"))}
+              <p className="text-xs text-slate-500">Benchmarks: typical competitor VIP prices observed Dec 2026. EasyPips at launch coin pricing.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TierMatrix() {
+  const tiers = [
+    { name: "Free", price: "$0", accent: "border-white/10", items: ["Live price ticker from the real API", "Demo AI scan — see the format first", "Market session clock & news calendar", "Public results ledger, losses included", "Risk & coin calculators"] },
+    { name: "Standard", price: "1 coin · $1.50", accent: "border-yellow-300/50", items: ["Unlock one Standard signal", "Entry, stop loss & take profit plan", "Direction and reasoning on the card", "Only pay for setups you choose"] },
+    { name: "Premium", price: "2 coins · $3.00", accent: "border-emerald-400/50", items: ["Higher-conviction setups", "Passes the full set of checks", "Entry, stop loss & take profit plan", "For traders who want fewer, stronger setups"] },
+  ];
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="Free, Standard and Premium compared">
+      <div className="mx-auto max-w-7xl">
+        <SectionHeading eyebrow="What each tier gets you" title="Free, Standard or Premium — defined">
+          No mystery VIP tiers. Here is exactly what each level includes before
+          you spend a cent.
+        </SectionHeading>
+        <div className="grid gap-6 md:grid-cols-3">
+          {tiers.map((t, i) => (
+            <article key={t.name} data-reveal style={revealDelay(i * 90)}
+              className={`ep-reveal ep-card-lift rounded-[1.75rem] border bg-white/[0.04] p-6 ${t.accent}`}>
+              <h3 className="text-2xl font-black">{t.name}</h3>
+              <p className="mt-1 text-lg font-black text-yellow-300">{t.price}</p>
+              <ul className="mt-5 space-y-2.5 text-sm leading-6 text-slate-300">
+                {t.items.map((item) => (
+                  <li key={item} className="flex gap-2.5">
+                    <span aria-hidden="true" className="mt-0.5 text-emerald-300">✓</span>{item}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function SampleCards() {
+  const cards = [
+    { symbol: "XAU/USD", dir: "BUY", outcome: "Take profit hit", cls: "text-emerald-300 border-emerald-400/40", entry: "3,650.35", sl: "3,642.10", tp: "3,668.90", note: "Sample of a winning plan reaching target." },
+    { symbol: "EUR/USD", dir: "SELL", outcome: "Stopped out", cls: "text-rose-300 border-rose-400/40", entry: "1.0842", sl: "1.0871", tp: "1.0784", note: "Sample of a losing plan. Losses happen — the stop loss caps the damage, and the ledger shows it." },
+    { symbol: "BTC/USD", dir: "WAIT", outcome: "No trade taken", cls: "text-amber-300 border-amber-400/40", entry: "—", sl: "—", tp: "—", note: "Checks did not line up, so no signal was forced. Waiting is a position too." },
+  ];
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="Sample signal cards">
+      <div className="mx-auto max-w-7xl">
+        <SectionHeading eyebrow="Sample cards — illustrative only" title="Wins, losses and waits. All shown.">
+          Providers who only post wins are selling a story. These samples show
+          the three honest outcomes of a signal plan.
+        </SectionHeading>
+        <div className="grid gap-6 md:grid-cols-3">
+          {cards.map((c, i) => (
+            <article key={c.symbol} data-reveal style={revealDelay(i * 90)}
+              className={`ep-reveal ep-card-lift rounded-[1.75rem] border bg-white/[0.04] p-6 ${c.cls.split(" ")[1]}`}>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-xl font-black text-white">{c.symbol}</h3>
+                <span className="rounded-full bg-black/40 px-3 py-1 text-xs font-black text-slate-300">Sample</span>
+              </div>
+              <p className={`mt-3 text-3xl font-black ${c.cls.split(" ")[0]}`}>{c.dir}</p>
+              <p className="mt-1 text-sm font-black text-slate-200">{c.outcome}</p>
+              <dl className="mt-4 space-y-1.5 text-sm font-bold text-slate-300">
+                <div className="flex justify-between"><dt>Entry</dt><dd className="tabular-nums">{c.entry}</dd></div>
+                <div className="flex justify-between"><dt>Stop loss</dt><dd className="tabular-nums text-rose-300">{c.sl}</dd></div>
+                <div className="flex justify-between"><dt>Take profit</dt><dd className="tabular-nums text-emerald-300">{c.tp}</dd></div>
+              </dl>
+              <p className="mt-4 text-sm leading-6 text-slate-400">{c.note}</p>
+            </article>
+          ))}
+        </div>
+        <p className="mt-4 text-center text-xs text-slate-500">Illustrative samples only — not real signals, results or recommendations.</p>
+      </div>
+    </section>
+  );
+}
+
+function MethodologySection() {
+  const steps = [
+    { title: "Scan 17 configured pairs", text: "The engine watches gold, major forex pairs and Bitcoin — 17 configured symbols in total — instead of chasing one chart." },
+    { title: "Two strategies, checked separately", text: "Strategy A and Strategy C scan independently. Duplicate active signals for the same pair and strategy are blocked, so the desk is not flooded with repeats." },
+    { title: "Plan before publish", text: "A setup is only published with an entry, stop loss and take profit planned together. If the reward does not justify the risk, it is skipped." },
+    { title: "You execute, you control risk", text: "EasyPips never trades your account. You review the plan, size it to your own risk, and place it with your broker — or skip it." },
+  ];
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="How EasyPips signals are generated">
+      <div className="mx-auto max-w-7xl">
+        <SectionHeading eyebrow="Methodology" title="How a signal earns its place">
+          No black-box promises and no invented accuracy claims — this is what
+          the engine actually does.
+        </SectionHeading>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {steps.map((s, i) => (
+            <article key={s.title} data-reveal style={revealDelay(i * 90)}
+              className="ep-reveal ep-card-lift rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-6">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-yellow-400 font-black text-black">{i + 1}</span>
+              <h3 className="mt-4 text-lg font-black">{s.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-300">{s.text}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+type LedgerSignal = LiveSignal & {
+  result?: string; profit_loss?: string | number; closed_at?: string; created_at?: string;
+  sl?: string | number; tp1?: string | number;
+};
+
+function ResultsLedger() {
+  const [rows, setRows] = useState<LedgerSignal[] | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const json = (await fetchJson("/closed-signals")) as { closedSignals?: LedgerSignal[] } | LedgerSignal[];
+        const list = Array.isArray(json) ? json : (json.closedSignals ?? []);
+        if (!cancelled) { setRows(list.slice(0, 8)); setUnavailable(false); }
+      } catch {
+        if (!cancelled) { setRows([]); setUnavailable(true); }
+      }
+    };
+    load();
+    const poll = setInterval(load, 120000);
+    return () => { cancelled = true; clearInterval(poll); };
+  }, []);
+  return (
+    <section id="results-ledger" className="scroll-mt-24 px-5 pb-20 sm:px-8" aria-label="Public results ledger">
+      <div className="mx-auto max-w-5xl">
+        <SectionHeading eyebrow="Public results ledger" title="Every closed signal. Losses included.">
+          This ledger reads closed signals straight from the EasyPips API —
+          wins and stopped-out losses alike. Judge us on the full record, not
+          a highlight reel.
+        </SectionHeading>
+        {rows === null ? (
+          <div className="space-y-3" aria-live="polite">
+            {[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />)}
+            <span className="sr-only">Loading results ledger…</span>
+          </div>
+        ) : rows.length === 0 ? (
+          <div data-reveal className="ep-reveal rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-8 text-center">
+            <p className="text-2xl font-black">No closed signals in the ledger yet</p>
+            <p className="mx-auto mt-3 max-w-xl leading-7 text-slate-300">
+              {unavailable
+                ? "The ledger feed is not responding right now, so we show nothing rather than inventing results. Closed signals will appear here automatically once the feed is back."
+                : "When signals close — at take profit or stop loss — they will be listed here automatically, losses included. Until then, we would rather show an empty ledger than a fabricated one."}
+            </p>
+          </div>
+        ) : (
+          <div data-reveal className="ep-reveal overflow-x-auto rounded-[1.75rem] border border-white/10 bg-white/[0.04]">
+            <table className="w-full min-w-[620px] text-left text-sm">
+              <caption className="sr-only">Closed EasyPips signals from the live API</caption>
+              <thead>
+                <tr className="border-b border-white/10 text-slate-400">
+                  <th scope="col" className="px-5 py-4 font-black">Pair</th>
+                  <th scope="col" className="px-5 py-4 font-black">Direction</th>
+                  <th scope="col" className="px-5 py-4 font-black">Entry</th>
+                  <th scope="col" className="px-5 py-4 font-black">Outcome</th>
+                  <th scope="col" className="px-5 py-4 font-black">Closed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const result = String(r.result ?? r.status ?? "Closed");
+                  const stopped = /sl|loss|stop/i.test(result);
+                  return (
+                    <tr key={String(r.id ?? i)} className="border-b border-white/[0.06] last:border-0">
+                      <td className="px-5 py-4 font-black">{r.pair ?? r.symbol ?? "—"}</td>
+                      <td className="px-5 py-4 font-bold">{String(r.direction ?? r.type ?? "—").toUpperCase()}</td>
+                      <td className="px-5 py-4 tabular-nums">{String(r.entry ?? r.entry_price ?? "—")}</td>
+                      <td className={`px-5 py-4 font-black ${stopped ? "text-rose-300" : "text-emerald-300"}`}>{result}</td>
+                      <td className="px-5 py-4 text-slate-400">{r.closed_at ? new Date(r.closed_at).toLocaleDateString() : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-4 text-xs leading-5 text-slate-500">
+          Ledger data comes from the live EasyPips API. Past results — good or
+          bad — do not guarantee future performance.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function TrustPanel() {
+  const items = [
+    { title: "We never DM you first", text: "EasyPips will never message you first on Telegram or WhatsApp offering VIP deals, recovery services or guaranteed profits. Anyone who does is impersonating us." },
+    { title: "We never ask for your broker login", text: "No passwords, no account management, no trading on your behalf. You keep full control of your money and your account, always." },
+    { title: "Official channels only", text: "Buy coins only through this website's pricing page and get support through the Help Center. Payments sent anywhere else are not payments to EasyPips." },
+    { title: "Losses stay on the record", text: "Closed signals — including stopped-out losses — belong in the public ledger. If a provider hides losses, ask why before you pay them." },
+  ];
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="Trust and anti-scam commitments">
+      <div className="mx-auto max-w-7xl">
+        <div data-reveal className="ep-reveal rounded-[1.75rem] border border-emerald-400/30 bg-emerald-400/[0.05] p-6 sm:p-8">
+          <h3 className="text-2xl font-black sm:text-3xl">Stay safe: our anti-scam commitments</h3>
+          <p className="mt-2 max-w-2xl leading-7 text-slate-300">
+            Signal scams cost traders real money. Here is how EasyPips operates —
+            and the red flags to walk away from, whoever sends them.
+          </p>
+          <div className="mt-7 grid gap-5 sm:grid-cols-2">
+            {items.map((item) => (
+              <article key={item.title} className="rounded-2xl border border-white/10 bg-black/30 p-5">
+                <h4 className="font-black text-emerald-300">{item.title}</h4>
+                <p className="mt-1.5 text-sm leading-6 text-slate-300">{item.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ------------------------------ sticky CTA ------------------------------ */
 
 function StickyCta() {
@@ -1586,6 +1929,7 @@ export default function LandingPage() {
           <div className="hidden items-center gap-7 text-sm font-bold text-slate-300 md:flex">
             <Link href="/live-signals" className="transition hover:text-yellow-300">Signals</Link>
             <a href="#how-it-works" className="transition hover:text-yellow-300">How it works</a>
+            <a href="#results-ledger" className="transition hover:text-yellow-300">Results</a>
             <a href="#pricing" className="transition hover:text-yellow-300">Pricing</a>
             <a href="#faq" className="transition hover:text-yellow-300">FAQ</a>
           </div>
@@ -1637,25 +1981,27 @@ export default function LandingPage() {
               style={{ animationDelay: "220ms" }}
             >
               EasyPips scans trend, momentum, levels and risk, then gives you one
-              decision card: entry, stop loss and take profit. Unlock signals
-              with coins — Standard for 1 coin, Premium for 2.
+              decision card: entry, stop loss and take profit.{" "}
+              <strong className="text-yellow-300">$1.50 a signal. No subscription.</strong>{" "}
+              Start with the $7.50 starter pack and only spend coins on setups
+              you choose.
             </p>
             <div
               className="ep-hero-in mt-8 flex flex-wrap gap-3"
               style={{ animationDelay: "330ms" }}
             >
               <MagneticLink
-                href="/live-signals"
+                href="/pricing"
                 reduced={reduced}
                 className="ep-cta-shine inline-block rounded-2xl bg-yellow-400 px-7 py-4 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
-                See live signals
+                Start for $7.50 — 5 coins
               </MagneticLink>
               <Link
-                href="/pricing"
+                href="/live-signals"
                 className="rounded-2xl border border-white/15 px-7 py-4 font-black transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
-                View coin pricing
+                See live signals
               </Link>
             </div>
             <div className="ep-hero-in mt-7" style={{ animationDelay: "390ms" }}>
@@ -1707,6 +2053,10 @@ export default function LandingPage() {
         <LiveSignalsSection />
       </div>
 
+      <ResultsLedger />
+      <SampleCards />
+      <MethodologySection />
+
       {/* How it works */}
       <section id="how-it-works" className="scroll-mt-24 px-5 py-20 sm:px-8">
         <div className="mx-auto max-w-7xl">
@@ -1745,6 +2095,11 @@ export default function LandingPage() {
       </section>
 
       <NewsStrip />
+
+      <ComparisonSection />
+      <BreakEvenCalculator />
+      <TierMatrix />
+      <TrustPanel />
 
       {/* Pricing */}
       <section id="pricing" className="scroll-mt-24 px-5 pb-20 sm:px-8">
