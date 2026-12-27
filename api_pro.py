@@ -8,6 +8,11 @@ from jose import jwt, JWTError
 import os
 import time
 import threading
+import logging
+from urllib.parse import urlparse
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger("easypips-api")
 import math
 import hashlib
 import requests
@@ -151,9 +156,50 @@ def get_yahoo_history(yahoo_symbol: str, period: str = "7d", interval: str = "15
     return pd.DataFrame()
 
 supabase: Client | None = None
+DB_CONFIG_ERROR: str | None = None
+DB_HEALTH = {"ok": False, "checked_at": 0.0, "error": None, "host": None}
+
+
+def _validate_supabase_url(url: str | None) -> str | None:
+    """Return a human-readable config error, or None if the URL looks usable.
+
+    SUPABASE_URL must be the project API URL, e.g.
+    https://<project-ref>.supabase.co  -- NOT a postgres:// connection
+    string, NOT the dashboard URL, and with no trailing path.
+    """
+    if not url:
+        return "SUPABASE_URL is not set"
+    parsed = urlparse(url.strip())
+    if parsed.scheme not in ("http", "https"):
+        return (
+            "SUPABASE_URL must start with https:// (got scheme "
+            f"'{parsed.scheme or 'none'}'); use https://<project-ref>.supabase.co, "
+            "not a postgres:// connection string"
+        )
+    if not parsed.hostname:
+        return "SUPABASE_URL has no hostname; expected https://<project-ref>.supabase.co"
+    return None
+
 
 if SUPABASE_URL and SUPABASE_KEY:
-    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    DB_CONFIG_ERROR = _validate_supabase_url(SUPABASE_URL)
+    DB_HEALTH["host"] = urlparse(SUPABASE_URL.strip()).hostname
+    if DB_CONFIG_ERROR:
+        logger.error("Supabase disabled: %s", DB_CONFIG_ERROR)
+    else:
+        try:
+            supabase = create_client(SUPABASE_URL.strip().rstrip("/"), SUPABASE_KEY)
+            logger.info("Supabase client created for host %s", DB_HEALTH["host"])
+        except Exception as e:
+            DB_CONFIG_ERROR = f"Supabase client creation failed: {e}"
+            logger.exception("Supabase client creation failed")
+            supabase = None
+elif SUPABASE_URL or SUPABASE_KEY:
+    DB_CONFIG_ERROR = "Both SUPABASE_URL and SUPABASE_KEY must be set"
+    logger.error("Supabase disabled: %s", DB_CONFIG_ERROR)
+else:
+    DB_CONFIG_ERROR = "SUPABASE_URL / SUPABASE_KEY are not set"
+    logger.warning("Supabase disabled: %s", DB_CONFIG_ERROR)
 
 Price = Union[str, float, int]
 
@@ -256,6 +302,37 @@ class TradeHistoryRequest(BaseModel):
 
 def db_enabled():
     return supabase is not None
+
+
+def check_database_health(force: bool = False) -> dict:
+    """Probe the database (cached 30s) so status endpoints tell the truth.
+
+    Previously "database: connected" only meant env vars were present,
+    which hid a DNS failure ([Errno -2] Name or service not known) --
+    e.g. a wrong/paused Supabase project host in SUPABASE_URL.
+    """
+    if not db_enabled():
+        return {"ok": False, "error": DB_CONFIG_ERROR or "database not configured", "host": DB_HEALTH.get("host")}
+    now = time.time()
+    if not force and now - DB_HEALTH.get("checked_at", 0) < 30:
+        return {"ok": DB_HEALTH["ok"], "error": DB_HEALTH["error"], "host": DB_HEALTH.get("host")}
+    try:
+        supabase.table("signals").select("id").limit(1).execute()
+        DB_HEALTH.update({"ok": True, "error": None, "checked_at": now})
+    except Exception as e:
+        DB_HEALTH.update({"ok": False, "error": str(e), "checked_at": now})
+        logger.error(
+            "Database unreachable (host=%s): %s -- check SUPABASE_URL in Render "
+            "is https://<project-ref>.supabase.co and the Supabase project is not paused",
+            DB_HEALTH.get("host"), e,
+        )
+    return {"ok": DB_HEALTH["ok"], "error": DB_HEALTH["error"], "host": DB_HEALTH.get("host")}
+
+
+def database_status() -> str:
+    if not db_enabled():
+        return "not connected"
+    return "connected" if check_database_health()["ok"] else "unreachable"
 
 
 
@@ -1342,14 +1419,18 @@ def update_all_running_results():
     if not db_enabled():
         return []
 
-    running_signals = (
-        supabase.table("signals")
-        .select("*")
-        .eq("status", "ACTIVE")
-        .execute()
-        .data
-        or []
-    )
+    try:
+        running_signals = (
+            supabase.table("signals")
+            .select("*")
+            .eq("status", "ACTIVE")
+            .execute()
+            .data
+            or []
+        )
+    except Exception as e:
+        logger.error("update_all_running_results: could not load ACTIVE signals: %s", e)
+        return []
 
     updated_signals = []
 
@@ -1684,7 +1765,10 @@ def performance_for_strategy(strategy_name: str, days: int = 7):
 
 
 def build_signal_stats():
-    update_all_running_results()
+    try:
+        update_all_running_results()
+    except Exception as e:
+        logger.error("build_signal_stats: TP/SL update failed: %s", e)
 
     all_signals = get_all_signals()
     active = [s for s in all_signals if s.get("status") == "ACTIVE"]
@@ -1721,7 +1805,7 @@ def root():
     return {
         "service": "EasyPips Pro Signals API",
         "status": "running",
-        "database": "connected" if db_enabled() else "not connected",
+        "database": database_status(),
         "telegram": "enabled" if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID else "disabled",
         "optimization": {
             "minScore": MIN_SIGNAL_SCORE,
@@ -1736,7 +1820,7 @@ def root():
 def health():
     return {
         "status": "ok",
-        "database": "connected" if db_enabled() else "not connected",
+        "database": database_status(),
     }
 
 
@@ -1836,7 +1920,7 @@ def system_status():
     signals = get_all_signals()
     return {
         "status": "running",
-        "database": "connected" if db_enabled() else "not connected",
+        "database": database_status(),
         "telegram": "connected" if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID else "not connected",
         "totalSignals": len(signals),
         "activeSignals": len([s for s in signals if s.get("status") == "ACTIVE"]),
@@ -1844,6 +1928,7 @@ def system_status():
         "rejectedSignals": len([s for s in signals if s.get("status") == "REJECTED"]),
         "lastSignalTime": signals[0].get("created_at") if signals else None,
         "engineHealth": ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else None,
+        "databaseHealth": check_database_health(),
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
 @app.get("/strategy-debug")
@@ -1995,34 +2080,70 @@ def rejected_signals():
     if not db_enabled():
         return {"signals": []}
 
-    response = (
-        supabase.table("signals")
-        .select("*")
-        .eq("status", "REJECTED")
-        .order("created_at", desc=True)
-        .limit(50)
-        .execute()
-    )
-
-    return {"signals": response.data or []}
+    try:
+        response = (
+            supabase.table("signals")
+            .select("*")
+            .eq("status", "REJECTED")
+            .order("created_at", desc=True)
+            .limit(50)
+            .execute()
+        )
+        return {"signals": response.data or []}
+    except Exception as e:
+        logger.error("rejected-signals query failed: %s", e)
+        return {"signals": [], "database": database_status(), "error": str(e)}
 
 
 
 def publish_due_upcoming_signals():
+    """Publish UPCOMING signals whose scheduled time has passed.
+
+    Never raises: a database outage (e.g. unresolvable Supabase host) or a
+    missing scheduled_publish_time/published_at column must not 500 the
+    public signal endpoints or kill the engine loop.
+    """
     if not db_enabled():
         return []
 
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
 
-    due = (
-        supabase.table("signals")
-        .select("*")
-        .eq("status", "UPCOMING")
-        .lte("scheduled_publish_time", now_iso)
-        .execute()
-        .data
-        or []
-    )
+    try:
+        due = (
+            supabase.table("signals")
+            .select("*")
+            .eq("status", "UPCOMING")
+            .lte("scheduled_publish_time", now_iso)
+            .execute()
+            .data
+            or []
+        )
+    except Exception as e:
+        logger.warning("publish_due: scheduled query failed (%s); falling back to status-only query", e)
+        try:
+            rows = (
+                supabase.table("signals")
+                .select("*")
+                .eq("status", "UPCOMING")
+                .execute()
+                .data
+                or []
+            )
+        except Exception as e2:
+            logger.error("publish_due: database unreachable, skipping publish: %s", e2)
+            return []
+        due = []
+        for row in rows:
+            when = row.get("scheduled_publish_time") or row.get("created_at")
+            try:
+                due_at = parse_datetime(when) if when else now
+                if due_at.tzinfo is None:
+                    due_at = due_at.replace(tzinfo=timezone.utc)
+            except Exception:
+                due_at = now
+            if due_at <= now:
+                due.append(row)
 
     published = []
     for signal in due:
@@ -2031,13 +2152,25 @@ def publish_due_upcoming_signals():
             "published_at": now_iso,
             "result": signal.get("result") or "RUNNING",
         }
-
-        response = (
-            supabase.table("signals")
-            .update(updates)
-            .eq("id", signal.get("id"))
-            .execute()
-        )
+        try:
+            response = (
+                supabase.table("signals")
+                .update(updates)
+                .eq("id", signal.get("id"))
+                .execute()
+            )
+        except Exception as e:
+            logger.warning("publish_due: update with published_at failed (%s); retrying without it", e)
+            try:
+                response = (
+                    supabase.table("signals")
+                    .update({"status": "ACTIVE", "result": updates["result"]})
+                    .eq("id", signal.get("id"))
+                    .execute()
+                )
+            except Exception as e2:
+                logger.error("publish_due: could not publish signal %s: %s", signal.get("id"), e2)
+                continue
 
         updated = response.data[0] if response.data else {**signal, **updates}
 
@@ -2048,7 +2181,7 @@ def publish_due_upcoming_signals():
                     supabase.table("signals").update({"telegram_sent": True}).eq("id", updated.get("id")).execute()
                     updated["telegram_sent"] = True
         except Exception as e:
-            print("Telegram publish alert failed:", str(e))
+            logger.error("Telegram publish alert failed: %s", e)
 
         published.append(updated)
 
@@ -2063,32 +2196,48 @@ def upcoming_signals():
             "server_time": datetime.now(timezone.utc).isoformat(),
             "upcoming": [],
             "published": [],
+            "database": database_status(),
         }
 
     published = publish_due_upcoming_signals()
+    rows = []
+    error = None
+    for order_col in ("scheduled_publish_time", "created_at"):
+        try:
+            rows = (
+                supabase.table("signals")
+                .select("*")
+                .eq("status", "UPCOMING")
+                .order(order_col)
+                .limit(3)
+                .execute()
+                .data
+                or []
+            )
+            error = None
+            break
+        except Exception as e:
+            error = str(e)
+            logger.error("upcoming-signals query (order=%s) failed: %s", order_col, e)
 
-    rows = (
-        supabase.table("signals")
-        .select("*")
-        .eq("status", "UPCOMING")
-        .order("scheduled_publish_time")
-        .limit(3)
-        .execute()
-        .data
-        or []
-    )
-
-    return {
+    result = {
         "success": True,
         "server_time": datetime.now(timezone.utc).isoformat(),
         "upcoming": rows,
         "published": published,
     }
+    if error:
+        result["database"] = database_status()
+        result["error"] = error
+    return result
 
 
 @app.get("/all-paid-signals")
 def all_paid_signals():
-    publish_due_upcoming_signals()
+    try:
+        publish_due_upcoming_signals()
+    except Exception as e:
+        logger.error("all-paid-signals: publish step failed: %s", e)
     try:
         strategy_a = get_active_signals(source="AI Engine", strategy="Strategy A")
     except Exception as e:
@@ -2134,22 +2283,36 @@ def all_paid_signals():
 @app.get("/closed-signals")
 def closed_signals():
     if not db_enabled():
-        return {"closedSignals": []}
+        return {"closedSignals": [], "database": database_status()}
 
-    response = (
-        supabase.table("signals")
-        .select("*")
-        .eq("status", "CLOSED")
-        .order("closed_at", desc=True)
-        .limit(150)
-        .execute()
-    )
+    rows = []
+    error = None
+    for order_col in ("closed_at", "created_at"):
+        try:
+            response = (
+                supabase.table("signals")
+                .select("*")
+                .eq("status", "CLOSED")
+                .order(order_col, desc=True)
+                .limit(150)
+                .execute()
+            )
+            rows = response.data or []
+            error = None
+            break
+        except Exception as e:
+            error = str(e)
+            logger.error("closed-signals query (order=%s) failed: %s", order_col, e)
 
-    return {
-        "closedSignals": response.data or [],
+    result = {
+        "closedSignals": rows,
         "updatedBy": "AI engine loop",
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
+    if error:
+        result["database"] = database_status()
+        result["error"] = error
+    return result
 
 
 @app.get("/telegram-test")
@@ -2227,9 +2390,16 @@ def get_live_price(yahoo_symbol: str):
     return None, None
 @app.get("/live-prices")
 def live_prices():
+    # Gold first-class: XAU/USD maps to GC=F (Yahoo) / XAU/USD (TwelveData
+    # fallback in get_yahoo_history). Frankfurter has no gold, so if both
+    # Yahoo and TwelveData are unavailable XAU/USD returns null rather
+    # than a fabricated price. Set TWELVEDATA_API_KEY on Render for a
+    # reliable gold feed.
     prices = {}
+    wanted = ["EUR/USD", "GBP/USD", "AUD/USD", "XAU/USD"]
 
-    for symbol, yahoo_symbol in list(SYMBOLS.items())[:3]:
+    for symbol in wanted:
+        yahoo_symbol = SYMBOLS.get(symbol)
         try:
             price, timestamp = get_live_price(yahoo_symbol)
 
@@ -2242,10 +2412,14 @@ def live_prices():
                     payload = response.json()
                     price = payload.get("rates", {}).get(quote)
 
-            prices[symbol] = str(round(float(price), 5)) if price else None
+            if price:
+                decimals = 2 if symbol == "XAU/USD" else 5
+                prices[symbol] = str(round(float(price), decimals))
+            else:
+                prices[symbol] = None
 
         except Exception as e:
-            print("live_prices endpoint failed for", symbol, str(e))
+            logger.error("live_prices failed for %s: %s", symbol, e)
             prices[symbol] = None
 
     return prices
@@ -4603,44 +4777,83 @@ ENGINE_HEALTH = {
 }
 
 def engine_loop():
+    """24/7 engine loop.
+
+    Each step is isolated: previously one exception (e.g. the database
+    host failing DNS in update_all_running_results/publish) aborted the
+    whole loop iteration before the strategy scan ever ran, leaving
+    engineHealth.status="failed" forever with last_scan_started_at=null.
+    Now failures mark the engine "degraded", are logged with the failing
+    step, and the loop backs off instead of hammering every 20s.
+    """
     last_signal_check = 0
+    consecutive_failures = 0
 
     while True:
+        errors = []
+        now = time.time()
+        ENGINE_HEALTH["last_loop_at"] = datetime.now(timezone.utc).isoformat()
+        ENGINE_HEALTH["next_scan_due_at"] = (
+            datetime.fromtimestamp(last_signal_check + 300, timezone.utc).isoformat()
+            if last_signal_check
+            else datetime.now(timezone.utc).isoformat()
+        )
+
+        # Update TP/SL every loop (~20s)
         try:
-            now = time.time()
-            ENGINE_HEALTH["status"] = "running"
-            ENGINE_HEALTH["last_error"] = None
-            ENGINE_HEALTH["last_loop_at"] = datetime.now(timezone.utc).isoformat()
-            ENGINE_HEALTH["next_scan_due_at"] = datetime.fromtimestamp(last_signal_check + 300, timezone.utc).isoformat() if last_signal_check else datetime.now(timezone.utc).isoformat()
-
-            # Update TP/SL every 20 seconds
             update_all_running_results()
+        except Exception as e:
+            errors.append(f"update_results: {e}")
+            logger.exception("Engine step failed: update_all_running_results")
 
-            # Publish due upcoming countdown signals from server loop
+        # Publish due upcoming countdown signals from server loop
+        try:
             publish_due_upcoming_signals()
+        except Exception as e:
+            errors.append(f"publish_upcoming: {e}")
+            logger.exception("Engine step failed: publish_due_upcoming_signals")
 
-            # Create new signals every 5 minutes
-            if now - last_signal_check >= 300:
-                ENGINE_HEALTH["last_scan_started_at"] = datetime.now(timezone.utc).isoformat()
-
+        # Create new signals every 5 minutes
+        if now - last_signal_check >= 300:
+            ENGINE_HEALTH["last_scan_started_at"] = datetime.now(timezone.utc).isoformat()
+            strategy_a = {"created": 0, "rejected": 0}
+            strategy_c = {"created": 0, "rejected": 0}
+            try:
                 strategy_a = generate_strategy_a_signals()
+            except Exception as e:
+                errors.append(f"strategy_a: {e}")
+                logger.exception("Engine step failed: generate_strategy_a_signals")
+            try:
                 # Strategy B archived
                 strategy_c = generate_strategy_c_signals()
+            except Exception as e:
+                errors.append(f"strategy_c: {e}")
+                logger.exception("Engine step failed: generate_strategy_c_signals")
 
-                ENGINE_HEALTH["strategyA"] = strategy_a
-                ENGINE_HEALTH["strategyC"] = strategy_c
-                ENGINE_HEALTH["signals_created"] = int(strategy_a.get("created", 0) or 0) + int(strategy_c.get("created", 0) or 0)
-                ENGINE_HEALTH["last_scan_finished_at"] = datetime.now(timezone.utc).isoformat()
+            ENGINE_HEALTH["strategyA"] = strategy_a
+            ENGINE_HEALTH["strategyC"] = strategy_c
+            ENGINE_HEALTH["signals_created"] = int(strategy_a.get("created", 0) or 0) + int(strategy_c.get("created", 0) or 0)
+            ENGINE_HEALTH["last_scan_finished_at"] = datetime.now(timezone.utc).isoformat()
+            last_signal_check = now
+            ENGINE_HEALTH["next_scan_due_at"] = datetime.fromtimestamp(last_signal_check + 300, timezone.utc).isoformat()
 
-                last_signal_check = now
-                ENGINE_HEALTH["next_scan_due_at"] = datetime.fromtimestamp(last_signal_check + 300, timezone.utc).isoformat()
+        if errors:
+            consecutive_failures += 1
+            ENGINE_HEALTH["status"] = "degraded"
+            ENGINE_HEALTH["last_error"] = "; ".join(errors)[:500]
+            # Back off: 20s -> 40s -> 60s ... capped at 5 minutes.
+            sleep_seconds = min(20 * (2 ** min(consecutive_failures - 1, 4)), 300)
+            logger.error(
+                "Engine loop degraded (%d consecutive failures), retrying in %ss: %s",
+                consecutive_failures, sleep_seconds, ENGINE_HEALTH["last_error"],
+            )
+        else:
+            consecutive_failures = 0
+            ENGINE_HEALTH["status"] = "running"
+            ENGINE_HEALTH["last_error"] = None
+            sleep_seconds = 20
 
-        except Exception as e:
-            ENGINE_HEALTH["status"] = "failed"
-            ENGINE_HEALTH["last_error"] = str(e)
-            print("Engine loop error:", str(e))
-
-        time.sleep(20)
+        time.sleep(sleep_seconds)
 
 
 @app.on_event("startup")
