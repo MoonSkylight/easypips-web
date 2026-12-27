@@ -1,0 +1,1976 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
+
+/* ------------------------------------------------------------------ */
+/* Data — pricing is the real EasyPips pricing. No performance stats. */
+/* ------------------------------------------------------------------ */
+
+const PACKS = [
+  { name: "Starter", coins: 5, price: 7.5, priceLabel: "$7.50", tag: "Launch Offer", subtitle: "Perfect for testing EasyPips" },
+  { name: "Trader", coins: 10, price: 15, priceLabel: "$15", tag: "Popular", subtitle: "Best for active traders" },
+  { name: "Pro", coins: 25, price: 35, priceLabel: "$35", tag: "Best Value", subtitle: "Lower effective coin cost" },
+  { name: "Elite", coins: 60, price: 75, priceLabel: "$75", tag: "Professional", subtitle: "Maximum launch discount" },
+] as const;
+
+const DEMO_PAIRS = [
+  { symbol: "XAU/USD", name: "Gold", direction: "BUY", entry: "3,650.35", sl: "3,642.10", tp: "3,668.90", slDistance: 8.25, rr: 2.25, premium: true },
+  { symbol: "EUR/USD", name: "Euro / Dollar", direction: "SELL", entry: "1.0842", sl: "1.0871", tp: "1.0784", slDistance: 29, rr: 2.0, premium: false },
+  { symbol: "GBP/USD", name: "Pound / Dollar", direction: "BUY", entry: "1.2718", sl: "1.2683", tp: "1.2788", slDistance: 35, rr: 2.0, premium: true },
+  { symbol: "BTC/USD", name: "Bitcoin", direction: "WAIT", entry: "—", sl: "—", tp: "—", slDistance: 0, rr: 0, premium: false },
+] as const;
+
+const SCAN_CHECKS = ["Trend", "Momentum", "Levels", "Risk", "Verdict"];
+
+const SCAN_STEPS = [
+  {
+    title: "Trend",
+    heading: "Which way is the market actually moving?",
+    text: "EasyPips checks the higher-timeframe direction first, so a signal never fights the main trend just because of a small pullback.",
+  },
+  {
+    title: "Momentum",
+    heading: "Is there energy behind the move?",
+    text: "Momentum checks help separate a real push from a tired drift, so entries are timed when the move still has fuel.",
+  },
+  {
+    title: "Levels",
+    heading: "Where are the key zones?",
+    text: "Support, resistance and liquidity zones are mapped before any entry is considered. No clear level, no signal.",
+  },
+  {
+    title: "Risk",
+    heading: "Does the trade plan make sense?",
+    text: "Entry, stop loss and take profit are planned together. If the reward does not justify the risk, the setup is skipped.",
+  },
+  {
+    title: "Verdict",
+    heading: "One clear answer: BUY, SELL or WAIT",
+    text: "Every check feeds one decision card with entry, stop loss, take profit and the reasoning — including when the answer is to wait.",
+  },
+];
+
+const FAQS = [
+  {
+    q: "What is an EasyPips coin?",
+    a: "Coins are how you unlock signals inside EasyPips. At launch pricing, 1 coin = $1.50. You buy a coin pack once and spend coins only on the signals you choose to unlock.",
+  },
+  {
+    q: "What is the difference between a Standard and a Premium signal?",
+    a: "A Standard signal costs 1 coin and a Premium signal costs 2 coins. Premium signals are the higher-conviction setups that pass the full set of checks. Both show entry, stop loss and take profit so you can judge the plan before you trade.",
+  },
+  {
+    q: "How does USDT payment and coin crediting work?",
+    a: "Payment is manual: pay with USDT (TRC20), then submit your transaction hash on the pricing page with your Telegram username or email. Your payment is verified manually and your coins are credited to your account. Keep your transaction hash until your coins arrive, and contact support via the Help Center if anything looks wrong.",
+  },
+  {
+    q: "Is this financial advice?",
+    a: "No. EasyPips provides educational market analysis and signal ideas, not personalised financial advice. Trading forex and gold carries substantial risk and you can lose money. Past or simulated performance does not guarantee future results.",
+  },
+  {
+    q: "Who places the trades?",
+    a: "You do. EasyPips never trades on your account. You review each signal, decide whether it fits your plan and risk tolerance, and execute it yourself with your own broker.",
+  },
+];
+
+/* ------------------------------ hooks ------------------------------ */
+
+function usePrefersReducedMotion() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false
+  );
+}
+
+function useRevealOnScroll() {
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!("IntersectionObserver" in window)) {
+      els.forEach((el) => el.classList.add("ep-visible"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("ep-visible");
+            io.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+}
+
+function useCountUp(target: number, reduced: boolean, duration = 650) {
+  const [value, setValue] = useState(target);
+  const prevRef = useRef(target);
+  useEffect(() => {
+    if (reduced) {
+      prevRef.current = target;
+      return;
+    }
+    const from = prevRef.current;
+    if (from === target) return;
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(from + (target - from) * eased);
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else prevRef.current = target;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, reduced, duration]);
+  return reduced ? target : value;
+}
+
+/* --------------------------- ambient canvas --------------------------- */
+
+function AmbientCanvas({ reduced }: { reduced: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (reduced) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let raf = 0;
+    let running = true;
+    let visible = true;
+
+    type Particle = { x: number; y: number; vx: number; vy: number; r: number; gold: boolean };
+    let particles: Particle[] = [];
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.max(1, Math.floor(width));
+      canvas.height = Math.max(1, Math.floor(height));
+      const count = Math.min(70, Math.floor((width * height) / 22000));
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        r: Math.random() * 1.8 + 0.6,
+        gold: Math.random() > 0.35,
+      }));
+    };
+
+    const draw = () => {
+      if (!running) return;
+      if (visible && !document.hidden) {
+        ctx.clearRect(0, 0, width, height);
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          if (p.x < 0 || p.x > width) p.vx *= -1;
+          if (p.y < 0 || p.y > height) p.vy *= -1;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.gold
+            ? "rgba(250, 204, 21, 0.5)"
+            : "rgba(52, 211, 153, 0.45)";
+          ctx.fill();
+        }
+        for (let i = 0; i < particles.length; i++) {
+          for (let j = i + 1; j < particles.length; j++) {
+            const a = particles[i];
+            const b = particles[j];
+            const dx = a.x - b.x;
+            const dy = a.y - b.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < 120 * 120) {
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.strokeStyle = `rgba(250, 204, 21, ${0.1 * (1 - distSq / (120 * 120))})`;
+              ctx.stroke();
+            }
+          }
+        }
+      }
+      raf = requestAnimationFrame(draw);
+    };
+
+    resize();
+    draw();
+    window.addEventListener("resize", resize);
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => (visible = e.isIntersecting)),
+      { threshold: 0 }
+    );
+    io.observe(canvas);
+    return () => {
+      running = false;
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      io.disconnect();
+    };
+  }, [reduced]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
+    />
+  );
+}
+
+/* ----------------------------- demo signal ----------------------------- */
+
+function DemoCandles({ run, direction }: { run: number; direction: string }) {
+  const candles = [
+    { x: 18, y: 62, h: 34, up: true },
+    { x: 58, y: 54, h: 42, up: true },
+    { x: 98, y: 66, h: 30, up: false },
+    { x: 138, y: 44, h: 48, up: true },
+    { x: 178, y: 52, h: 36, up: false },
+    { x: 218, y: 34, h: 52, up: true },
+    { x: 258, y: 40, h: 40, up: true },
+    { x: 298, y: 26, h: 46, up: direction !== "SELL" },
+    { x: 338, y: 34, h: 34, up: false },
+    { x: 378, y: 20, h: 44, up: direction !== "SELL" },
+  ];
+  return (
+    <svg
+      key={run}
+      viewBox="0 0 420 120"
+      className="mb-5 w-full"
+      role="img"
+      aria-label="Illustrative demo candles"
+    >
+      {[24, 54, 84, 112].map((y) => (
+        <line key={y} x1="0" y1={y} x2="420" y2={y} stroke="rgba(255,255,255,0.06)" />
+      ))}
+      {candles.map((c, i) => (
+        <g
+          key={c.x}
+          className="ep-candle"
+          style={{ animationDelay: `${i * 90}ms` }}
+        >
+          <line
+            x1={c.x + 9}
+            y1={c.y - 10}
+            x2={c.x + 9}
+            y2={c.y + c.h + 10}
+            stroke={c.up ? "#34d399" : "#fb7185"}
+            strokeWidth="2"
+          />
+          <rect
+            x={c.x}
+            y={c.y}
+            width="18"
+            height={c.h}
+            rx="3"
+            fill={c.up ? "rgba(52,211,153,0.85)" : "rgba(251,113,133,0.85)"}
+          />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function DemoSignalCard({ reduced }: { reduced: boolean }) {
+  // phase: 0 scanning, 1 found, 2 revealed
+  const [phase, setPhase] = useState(reduced ? 2 : 0);
+  const [checksDone, setChecksDone] = useState(reduced ? SCAN_CHECKS.length : 0);
+  const [run, setRun] = useState(0);
+  const [pairIdx, setPairIdx] = useState(0);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const pair = DEMO_PAIRS[pairIdx];
+  const effectivePhase = reduced ? 2 : phase;
+  const effectiveChecks = reduced ? SCAN_CHECKS.length : checksDone;
+
+  useEffect(() => {
+    if (reduced) return;
+    const reset = setTimeout(() => {
+      setPhase(0);
+      setChecksDone(0);
+    }, 0);
+    const timers = SCAN_CHECKS.map((_, i) =>
+      setTimeout(() => setChecksDone(i + 1), 350 + i * 330)
+    );
+    const t1 = setTimeout(() => setPhase(1), 2050);
+    const t2 = setTimeout(() => setPhase(2), 2700);
+    return () => {
+      clearTimeout(reset);
+      timers.forEach(clearTimeout);
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [run, pairIdx, reduced]);
+
+  const bar = (pct: number, color: string) => (
+    <div className="h-2 overflow-hidden rounded-full bg-white/10">
+      <div
+        className={`h-full rounded-full ${color}`}
+        style={{
+          width: effectivePhase === 2 ? `${pct}%` : "0%",
+          transition: reduced ? "none" : "width 900ms cubic-bezier(0.22,1,0.36,1) 150ms",
+        }}
+      />
+    </div>
+  );
+
+  const onTilt = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (reduced) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ x: py * -6, y: px * 8 });
+  };
+
+  const dirColor =
+    pair.direction === "BUY"
+      ? "text-emerald-300"
+      : pair.direction === "SELL"
+        ? "text-rose-300"
+        : "text-amber-300";
+
+  return (
+    <div
+      onMouseMove={onTilt}
+      onMouseLeave={() => setTilt({ x: 0, y: 0 })}
+      style={{
+        transform: `perspective(900px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+        transition: reduced ? "none" : "transform 180ms ease-out",
+      }}
+      className="ep-glow-pulse relative rounded-[1.75rem] border border-yellow-300/25 bg-white/[0.045] p-6 backdrop-blur"
+    >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="ep-live-dot h-2.5 w-2.5 rounded-full bg-emerald-400" aria-hidden="true" />
+          <p className="text-xs font-black uppercase tracking-widest text-slate-300">
+            {pair.symbol} · {pair.name}
+          </p>
+        </div>
+        <span className="rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-yellow-300">
+          Demo signal — illustrative only
+        </span>
+      </div>
+
+      <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Choose a demo pair">
+        {DEMO_PAIRS.map((p, i) => (
+          <button
+            key={p.symbol}
+            type="button"
+            onClick={() => setPairIdx(i)}
+            aria-pressed={pairIdx === i}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
+              pairIdx === i
+                ? "border-yellow-300 bg-yellow-400 text-black"
+                : "border-white/15 text-slate-300 hover:border-yellow-300/50 hover:text-yellow-300"
+            }`}
+          >
+            {p.symbol}
+          </button>
+        ))}
+      </div>
+
+      <DemoCandles run={run * 10 + pairIdx} direction={pair.direction} />
+
+      <div aria-live="polite">
+        {effectivePhase < 2 ? (
+          <div>
+            <p className="text-2xl font-black text-slate-100">
+              {effectivePhase === 0 ? "Running AI scan…" : "Signal found — building the plan…"}
+            </p>
+            <ul className="mt-4 space-y-2">
+              {SCAN_CHECKS.map((check, i) => {
+                const done = effectiveChecks > i;
+                return (
+                  <li
+                    key={check}
+                    className={`flex items-center gap-2.5 text-sm font-bold transition-all duration-300 ${
+                      done ? "text-emerald-300" : "text-slate-500"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-5 w-5 items-center justify-center rounded-full border text-[11px] transition-all duration-300 ${
+                        done
+                          ? "scale-110 border-emerald-400 bg-emerald-400/20"
+                          : "border-white/20"
+                      }`}
+                    >
+                      {done ? "✓" : ""}
+                    </span>
+                    {check} check{done ? " — passed" : ""}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="relative mt-5 h-2 overflow-hidden rounded-full bg-white/10">
+              <div className="ep-scan-bar absolute inset-y-0 w-1/4 rounded-full bg-gradient-to-r from-yellow-300 to-emerald-400" />
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className={`text-4xl font-black ${dirColor}`}>{pair.direction}</p>
+              <p className="rounded-full bg-yellow-400/15 px-3 py-1 text-xs font-black text-yellow-300">
+                {pair.direction === "WAIT"
+                  ? "No trade — checks not met"
+                  : pair.premium
+                    ? "Premium · 2 coins"
+                    : "Standard · 1 coin"}
+              </p>
+            </div>
+
+            {pair.direction === "WAIT" ? (
+              <p className="mt-4 leading-7 text-slate-300">
+                The honest answer is sometimes to wait. EasyPips shows WAIT
+                instead of forcing a trade when the checks do not line up.
+              </p>
+            ) : (
+              <>
+                <dl className="mt-5 grid grid-cols-3 gap-3 text-center">
+                  {[
+                    { label: "Entry", value: pair.entry, cls: "text-white" },
+                    { label: "Stop Loss", value: pair.sl, cls: "text-rose-300" },
+                    { label: "Take Profit", value: pair.tp, cls: "text-emerald-300" },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-2xl border border-white/10 bg-black/30 px-2 py-3">
+                      <dt className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                        {item.label}
+                      </dt>
+                      <dd className={`mt-1 text-base font-black tabular-nums sm:text-lg ${item.cls}`}>
+                        {item.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-5 space-y-3 text-xs font-bold text-slate-300">
+                  <div>
+                    <div className="mb-1 flex justify-between">
+                      <span>Checks passed</span>
+                      <span className="text-yellow-300">5 / 5 illustrative</span>
+                    </div>
+                    {bar(100, "bg-gradient-to-r from-yellow-300 to-emerald-400")}
+                  </div>
+                  <div>
+                    <div className="mb-1 flex justify-between">
+                      <span>Reward vs risk</span>
+                      <span className="text-emerald-300">{pair.rr.toFixed(2)} : 1 planned</span>
+                    </div>
+                    {bar(Math.min(100, pair.rr * 36), "bg-emerald-400")}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <p className="text-xs text-slate-500">
+          Example layout only — not a real signal or a recommendation.
+        </p>
+        <button
+          type="button"
+          onClick={() => setRun((r) => r + 1)}
+          className="shrink-0 rounded-xl bg-yellow-400 px-4 py-2.5 text-xs font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+        >
+          Run AI scan
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------- real API: live ticker ------------------------- */
+
+const API =
+  process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
+
+async function fetchJson(path: string, timeoutMs = 20000): Promise<unknown> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API}${path}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+type PriceItem = { symbol: string; price: number; dir: -1 | 0 | 1; tick: number };
+
+function Ticker({ reduced }: { reduced: boolean }) {
+  const [items, setItems] = useState<PriceItem[]>([]);
+  const [state, setState] = useState<"loading" | "live" | "error">("loading");
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const prevRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+
+    const load = async () => {
+      try {
+        const data = (await fetchJson("/live-prices")) as Record<string, string>;
+        if (cancelled) return;
+        const next: PriceItem[] = Object.entries(data)
+          .map(([symbol, raw]) => {
+            const price = Number(raw);
+            const prev = prevRef.current[symbol];
+            return {
+              symbol,
+              price,
+              dir: (prev === undefined || price === prev ? 0 : price > prev ? 1 : -1) as -1 | 0 | 1,
+              tick: Date.now(),
+            };
+          })
+          .filter((i) => Number.isFinite(i.price));
+        if (next.length === 0) throw new Error("Empty price feed");
+        prevRef.current = Object.fromEntries(next.map((i) => [i.symbol, i.price]));
+        setItems(next);
+        setUpdatedAt(new Date());
+        setState("live");
+        failures = 0;
+      } catch {
+        if (cancelled) return;
+        failures += 1;
+        setState((s) => (s === "live" ? "live" : "error"));
+        // Backoff retry for cold starts / transient failures.
+        retryTimer = setTimeout(load, Math.min(30000, 4000 * failures));
+      }
+    };
+
+    load();
+    const poll = setInterval(load, 20000);
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, []);
+
+  const rowItems = items.length ? [...items, ...items, ...items, ...items] : [];
+  const row = (ariaHidden: boolean) => (
+    <div aria-hidden={ariaHidden || undefined} className="flex shrink-0 items-center">
+      {rowItems.map((item, i) => (
+        <span
+          key={`${item.symbol}-${i}-${ariaHidden ? "b" : "a"}`}
+          className="flex items-center gap-2 px-5 text-sm font-bold whitespace-nowrap"
+        >
+          <span className="text-slate-300">{item.symbol}</span>
+          <span
+            key={item.tick}
+            className={`rounded px-1 tabular-nums ${
+              item.dir > 0
+                ? "ep-flash-up text-emerald-300"
+                : item.dir < 0
+                  ? "ep-flash-down text-rose-300"
+                  : "text-white"
+            }`}
+          >
+            {item.price.toFixed(item.price >= 100 ? 2 : item.price >= 10 ? 3 : 5)}
+          </span>
+          {item.dir !== 0 && (
+            <span aria-hidden="true" className={item.dir < 0 ? "text-rose-400" : "text-emerald-400"}>
+              {item.dir < 0 ? "▾" : "▴"}
+            </span>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+
+  return (
+    <section aria-label="Live prices from the EasyPips API" className="border-y border-white/10 bg-black/40">
+      <div className="ep-ticker relative min-h-[52px] overflow-hidden py-3">
+        {state === "live" ? (
+          <div className={`flex w-max ${reduced ? "" : "ep-ticker-track"}`}>
+            {row(false)}
+            {row(true)}
+          </div>
+        ) : state === "loading" ? (
+          <div className="flex items-center justify-center gap-3 px-5" aria-live="polite">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="h-5 w-32 animate-pulse rounded bg-white/10" />
+            ))}
+            <span className="sr-only">Loading live prices…</span>
+          </div>
+        ) : (
+          <p className="px-5 text-center text-sm font-bold text-amber-300" aria-live="polite">
+            Live feed unavailable — retrying…
+          </p>
+        )}
+      </div>
+      <p className="pb-2 text-center text-[11px] font-bold tracking-wide text-slate-500">
+        {state === "live" && updatedAt
+          ? `Live pairs from the EasyPips API · Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+          : "Live pairs from the EasyPips API"}
+      </p>
+    </section>
+  );
+}
+
+function ScanStory() {
+  const [active, setActive] = useState(0);
+  const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const idx = Number((entry.target as HTMLElement).dataset.step ?? 0);
+            setActive(idx);
+          }
+        });
+      },
+      { rootMargin: "-45% 0px -45% 0px" }
+    );
+    stepRefs.current.forEach((el) => el && io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const progress = ((active + 1) / SCAN_STEPS.length) * 100;
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-2">
+      <div className="lg:sticky lg:top-28 lg:self-start">
+        <div className="rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <p className="text-xs font-black uppercase tracking-widest text-yellow-300">
+              AI market scan
+            </p>
+            <p className="text-xs font-bold text-slate-400">
+              Step {active + 1} / {SCAN_STEPS.length} · {SCAN_STEPS[active].title}
+            </p>
+          </div>
+
+          <svg viewBox="0 0 520 260" className="w-full" role="img" aria-label="Illustrative chart showing the scan steps">
+            {[40, 90, 140, 190, 240].map((y) => (
+              <line key={y} x1="0" y1={y} x2="520" y2={y} stroke="rgba(255,255,255,0.06)" />
+            ))}
+            {/* resistance / support zones appear at Levels step */}
+            <rect x="0" y="28" width="520" height="34" fill="rgba(251,113,133,0.14)" opacity={active >= 2 ? 1 : 0} style={{ transition: "opacity 600ms ease" }} />
+            <rect x="0" y="198" width="520" height="34" fill="rgba(52,211,153,0.14)" opacity={active >= 2 ? 1 : 0} style={{ transition: "opacity 600ms ease" }} />
+            <text x="10" y="50" fill="#fda4af" fontSize="12" fontWeight="700" opacity={active >= 2 ? 1 : 0} style={{ transition: "opacity 600ms ease" }}>
+              Resistance
+            </text>
+            <text x="10" y="220" fill="#6ee7b7" fontSize="12" fontWeight="700" opacity={active >= 2 ? 1 : 0} style={{ transition: "opacity 600ms ease" }}>
+              Support
+            </text>
+            {/* trend line */}
+            <line x1="20" y1="215" x2="500" y2="70" stroke="rgba(250,204,21,0.65)" strokeWidth="2" strokeDasharray="7 7" opacity={active >= 0 ? 1 : 0} style={{ transition: "opacity 600ms ease" }} />
+            {/* price path draws with progress */}
+            <polyline
+              points="20,215 90,190 150,205 215,150 280,168 345,112 410,128 500,66"
+              fill="none"
+              stroke="#34d399"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              pathLength={100}
+              strokeDasharray={100}
+              strokeDashoffset={100 - progress}
+              style={{ transition: "stroke-dashoffset 700ms cubic-bezier(0.22,1,0.36,1)" }}
+            />
+            {/* entry / SL / TP markers at Risk + Verdict */}
+            <g opacity={active >= 3 ? 1 : 0} style={{ transition: "opacity 600ms ease" }}>
+              <line x1="345" y1="112" x2="500" y2="112" stroke="#facc15" strokeDasharray="4 5" />
+              <text x="420" y="104" fill="#fde047" fontSize="12" fontWeight="700">Entry</text>
+              <line x1="345" y1="168" x2="500" y2="168" stroke="#fb7185" strokeDasharray="4 5" />
+              <text x="408" y="160" fill="#fda4af" fontSize="12" fontWeight="700">Stop loss</text>
+              <line x1="345" y1="48" x2="500" y2="48" stroke="#34d399" strokeDasharray="4 5" />
+              <text x="398" y="40" fill="#6ee7b7" fontSize="12" fontWeight="700">Take profit</text>
+            </g>
+            {active === SCAN_STEPS.length - 1 && (
+              <g>
+                <rect x="372" y="196" width="128" height="44" rx="14" fill="rgba(52,211,153,0.18)" stroke="rgba(52,211,153,0.6)" />
+                <text x="436" y="224" textAnchor="middle" fill="#6ee7b7" fontSize="19" fontWeight="900">
+                  VERDICT
+                </text>
+              </g>
+            )}
+          </svg>
+
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-yellow-300 to-emerald-400"
+              style={{ width: `${progress}%`, transition: "width 600ms cubic-bezier(0.22,1,0.36,1)" }}
+            />
+          </div>
+          <p className="mt-3 text-xs text-slate-500">
+            Illustrative chart for explaining the process — not market data.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-5">
+        {SCAN_STEPS.map((step, i) => (
+          <div
+            key={step.title}
+            data-step={i}
+            ref={(el) => {
+              stepRefs.current[i] = el;
+            }}
+            className={`rounded-[1.5rem] border p-6 transition-all duration-500 ${
+              active === i
+                ? "border-yellow-300/50 bg-yellow-400/[0.07] shadow-[0_18px_50px_-24px_rgba(250,204,21,0.45)]"
+                : "border-white/10 bg-white/[0.03] opacity-70"
+            }`}
+          >
+            <p className="text-xs font-black uppercase tracking-widest text-yellow-300">
+              {String(i + 1).padStart(2, "0")} · {step.title}
+            </p>
+            <h3 className="mt-2 text-2xl font-black">{step.heading}</h3>
+            <p className="mt-2 leading-7 text-slate-300">{step.text}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------- coin calculator --------------------------- */
+
+function CoinCalculator({ reduced }: { reduced: boolean }) {
+  const [packIdx, setPackIdx] = useState(1);
+  const pack = PACKS[packIdx];
+  const standard = useCountUp(pack.coins, reduced);
+  const premium = useCountUp(Math.floor(pack.coins / 2), reduced);
+  const costPerCoin = useCountUp(pack.price / pack.coins, reduced);
+
+  return (
+    <div className="rounded-[1.75rem] border border-yellow-300/25 bg-white/[0.04] p-6 sm:p-8">
+      <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
+        <div>
+          <h3 className="text-2xl font-black">What does a pack actually unlock?</h3>
+          <p className="mt-2 text-slate-300">
+            Standard signal = 1 coin. Premium signal = 2 coins. Pick a pack and
+            see exactly what you get — no surprises.
+          </p>
+          <div className="mt-6 grid grid-cols-2 gap-3" role="group" aria-label="Choose a coin pack">
+            {PACKS.map((p, i) => (
+              <button
+                key={p.name}
+                type="button"
+                onClick={() => setPackIdx(i)}
+                aria-pressed={packIdx === i}
+                className={`rounded-2xl border px-4 py-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
+                  packIdx === i
+                    ? "border-yellow-300 bg-yellow-400/15 shadow-[0_14px_40px_-18px_rgba(250,204,21,0.6)]"
+                    : "border-white/10 bg-black/30 hover:border-yellow-300/40"
+                }`}
+              >
+                <span className="block text-sm font-black">{p.name}</span>
+                <span className="mt-1 block text-xs font-bold text-slate-400">
+                  {p.coins} coins · {p.priceLabel}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <dl className="grid content-center gap-3 text-center">
+          <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-4">
+            <dt className="text-xs font-black uppercase tracking-wider text-slate-400">
+              Standard signals unlocked
+            </dt>
+            <dd className="mt-1 text-4xl font-black text-yellow-300 tabular-nums">
+              {Math.round(standard)}
+            </dd>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-4">
+            <dt className="text-xs font-black uppercase tracking-wider text-slate-400">
+              Or Premium signals unlocked
+            </dt>
+            <dd className="mt-1 text-4xl font-black text-emerald-300 tabular-nums">
+              {Math.round(premium)}
+            </dd>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-black/30 px-4 py-4">
+            <dt className="text-xs font-black uppercase tracking-wider text-slate-400">
+              Effective cost per coin
+            </dt>
+            <dd className="mt-1 text-4xl font-black tabular-nums">
+              ${costPerCoin.toFixed(2)}
+            </dd>
+          </div>
+          <p className="text-xs text-slate-500">
+            {pack.name} pack: {pack.coins} coins for {pack.priceLabel}. Mix
+            Standard and Premium unlocks however you like.
+          </p>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------------- FAQ --------------------------------- */
+
+function Faq() {
+  const [open, setOpen] = useState<number | null>(0);
+  return (
+    <div className="space-y-3">
+      {FAQS.map((item, i) => {
+        const isOpen = open === i;
+        return (
+          <div key={item.q} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035]">
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? null : i)}
+              aria-expanded={isOpen}
+              className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-black transition hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-yellow-300"
+            >
+              <span>{item.q}</span>
+              <span
+                aria-hidden="true"
+                className="text-2xl leading-none text-yellow-300 transition-transform duration-300"
+                style={{ transform: isOpen ? "rotate(45deg)" : "rotate(0deg)" }}
+              >
+                +
+              </span>
+            </button>
+            <div className={`ep-faq-panel ${isOpen ? "ep-open" : ""}`}>
+              <div>
+                <p className="px-5 pb-5 leading-7 text-slate-300">{item.a}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------- scroll progress ------------------------- */
+
+function ScrollProgress() {
+  const [progress, setProgress] = useState(0);
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      setProgress(max > 0 ? Math.min(1, window.scrollY / max) : 0);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed inset-x-0 top-0 z-[60] h-1 origin-left bg-gradient-to-r from-yellow-300 to-emerald-400"
+      style={{ transform: `scaleX(${progress})` }}
+    />
+  );
+}
+
+/* --------------------------- magnetic CTA --------------------------- */
+
+function MagneticLink({
+  href,
+  children,
+  className,
+  reduced,
+}: {
+  href: string;
+  children: ReactNode;
+  className?: string;
+  reduced: boolean;
+}) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  return (
+    <Link
+      ref={ref}
+      href={href}
+      onMouseMove={(e) => {
+        if (reduced || !ref.current) return;
+        const rect = ref.current.getBoundingClientRect();
+        setOffset({
+          x: (e.clientX - rect.left - rect.width / 2) * 0.18,
+          y: (e.clientY - rect.top - rect.height / 2) * 0.28,
+        });
+      }}
+      onMouseLeave={() => setOffset({ x: 0, y: 0 })}
+      style={{
+        transform: `translate(${offset.x}px, ${offset.y}px)`,
+        transition: reduced ? "none" : "transform 160ms ease-out",
+      }}
+      className={className}
+    >
+      {children}
+    </Link>
+  );
+}
+
+/* ---------------------------- word reveal ---------------------------- */
+
+function WordReveal({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(" ").map((word, i) => (
+        <span key={`${word}-${i}`}>
+          <span
+            className="ep-word"
+            style={{ "--ep-delay": `${i * 70}ms` } as CSSProperties}
+          >
+            {word}
+          </span>{" "}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/* --------------------------- session clock --------------------------- */
+
+const SESSIONS = [
+  { name: "Sydney", openUtc: 21, closeUtc: 6 },
+  { name: "Tokyo", openUtc: 0, closeUtc: 9 },
+  { name: "London", openUtc: 8, closeUtc: 17 },
+  { name: "New York", openUtc: 13, closeUtc: 22 },
+];
+
+function sessionOpen(openUtc: number, closeUtc: number, hourUtc: number) {
+  return openUtc < closeUtc
+    ? hourUtc >= openUtc && hourUtc < closeUtc
+    : hourUtc >= openUtc || hourUtc < closeUtc;
+}
+
+function SessionClock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    const first = setTimeout(() => setNow(new Date()), 0);
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, []);
+  if (!now) return null;
+  const hourUtc = now.getUTCHours() + now.getUTCMinutes() / 60;
+  return (
+    <div
+      data-reveal
+      className="ep-reveal rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-6 sm:p-8"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-2xl font-black">Which sessions are open right now?</h3>
+        <p className="rounded-full border border-white/10 bg-black/30 px-4 py-1.5 text-sm font-black tabular-nums">
+          {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}{" "}
+          your time
+        </p>
+      </div>
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {SESSIONS.map((s) => {
+          const open = sessionOpen(s.openUtc, s.closeUtc, hourUtc);
+          return (
+            <div
+              key={s.name}
+              className={`rounded-2xl border px-4 py-4 text-center transition ${
+                open
+                  ? "border-emerald-400/50 bg-emerald-400/[0.08]"
+                  : "border-white/10 bg-black/30 opacity-70"
+              }`}
+            >
+              <p className="flex items-center justify-center gap-2 font-black">
+                <span
+                  aria-hidden="true"
+                  className={`h-2.5 w-2.5 rounded-full ${open ? "ep-live-dot bg-emerald-400" : "bg-slate-600"}`}
+                />
+                {s.name}
+              </p>
+              <p className={`mt-1 text-sm font-black ${open ? "text-emerald-300" : "text-slate-400"}`}>
+                {open ? "Open" : "Closed"}
+              </p>
+              <p className="mt-1 text-xs font-bold text-slate-500">
+                {String(s.openUtc).padStart(2, "0")}:00–{String(s.closeUtc).padStart(2, "0")}:00 UTC
+              </p>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-xs leading-5 text-slate-500">
+        Approximate standard session hours in UTC — exact open/close times shift
+        with daylight saving. Gold is typically most active when London and New
+        York overlap.
+      </p>
+    </div>
+  );
+}
+
+/* ----------------------------- risk slider ----------------------------- */
+
+function RiskSlider() {
+  const [balance, setBalance] = useState(1000);
+  const [riskPct, setRiskPct] = useState(1);
+  const riskAmount = (balance * riskPct) / 100;
+  // Illustrative gold maths: $1 move on 0.01 lot ≈ $1. Demo SL distance $8.25.
+  const slDistance = 8.25;
+  const lots = Math.max(0.01, riskAmount / (slDistance * 100));
+  const reward = riskAmount * 2.25;
+
+  return (
+    <div
+      data-reveal
+      className="ep-reveal rounded-[1.75rem] border border-yellow-300/25 bg-white/[0.04] p-6 sm:p-8"
+    >
+      <h3 className="text-2xl font-black">Feel the risk before you take it</h3>
+      <p className="mt-2 max-w-2xl leading-7 text-slate-300">
+        Drag the sliders. This uses the demo gold signal above (stop loss
+        $8.25 away, reward 2.25× risk) to show how position size follows from
+        the risk you choose — the maths every signal plan should make clear.
+      </p>
+      <div className="mt-7 grid gap-8 lg:grid-cols-2">
+        <div className="space-y-6">
+          <div>
+            <label htmlFor="ep-balance" className="flex justify-between text-sm font-black">
+              <span>Account balance</span>
+              <span className="text-yellow-300 tabular-nums">${balance.toLocaleString()}</span>
+            </label>
+            <input
+              id="ep-balance"
+              type="range"
+              min={100}
+              max={10000}
+              step={100}
+              value={balance}
+              onChange={(e) => setBalance(Number(e.target.value))}
+              className="ep-range mt-3 w-full"
+            />
+          </div>
+          <div>
+            <label htmlFor="ep-risk" className="flex justify-between text-sm font-black">
+              <span>Risk per trade</span>
+              <span className="text-yellow-300 tabular-nums">{riskPct.toFixed(1)}%</span>
+            </label>
+            <input
+              id="ep-risk"
+              type="range"
+              min={0.5}
+              max={5}
+              step={0.5}
+              value={riskPct}
+              onChange={(e) => setRiskPct(Number(e.target.value))}
+              className="ep-range mt-3 w-full"
+            />
+            <p className="mt-2 text-xs text-slate-500">
+              Many traders risk 0.5–2% per trade. Higher is not better — it just
+              ends accounts faster.
+            </p>
+          </div>
+        </div>
+        <dl className="grid grid-cols-3 content-center gap-3 text-center">
+          <div className="rounded-2xl border border-rose-400/30 bg-rose-400/[0.07] px-2 py-4">
+            <dt className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+              You risk
+            </dt>
+            <dd className="mt-1 text-xl font-black text-rose-300 tabular-nums sm:text-2xl">
+              ${riskAmount.toFixed(0)}
+            </dd>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-black/30 px-2 py-4">
+            <dt className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+              Lot size
+            </dt>
+            <dd className="mt-1 text-xl font-black tabular-nums sm:text-2xl">
+              {lots.toFixed(2)}
+            </dd>
+          </div>
+          <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/[0.07] px-2 py-4">
+            <dt className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+              Target gain
+            </dt>
+            <dd className="mt-1 text-xl font-black text-emerald-300 tabular-nums sm:text-2xl">
+              ${reward.toFixed(0)}
+            </dd>
+          </div>
+          <p className="col-span-3 text-xs text-slate-500">
+            Illustrative calculation only, based on the demo signal. Broker
+            contract sizes vary — always confirm with your broker.
+          </p>
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+function spotlightProps() {
+  return {
+    onMouseMove: (e: ReactMouseEvent<HTMLElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+      e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    },
+  };
+}
+
+/* --------------------------- logo mark (SVG) --------------------------- */
+
+function LogoMark({ size = 40 }: { size?: number }) {
+  return (
+    <Image
+      src="/easypips-bull-logo.svg"
+      unoptimized
+      alt="EasyPips gold bull logo"
+      width={size}
+      height={size}
+      sizes={`${size}px`}
+      className="shrink-0 object-contain drop-shadow-[0_0_14px_rgba(250,204,21,0.45)]"
+    />
+  );
+}
+
+/* ------------------------ real API: system status ------------------------ */
+
+type SystemStatus = {
+  status?: string;
+  database?: string;
+  totalSignals?: number;
+  activeSignals?: number;
+  engineHealth?: { status?: string; pairs_configured?: number };
+};
+
+function SystemStatusPill() {
+  const [data, setData] = useState<SystemStatus | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const json = (await fetchJson("/system-status")) as SystemStatus;
+        if (!cancelled) {
+          setData(json);
+          setFailed(false);
+        }
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    };
+    load();
+    const poll = setInterval(load, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+    };
+  }, []);
+
+  if (failed && !data) {
+    return (
+      <p className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-4 py-1.5 text-xs font-black text-amber-300">
+        <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
+        API status unavailable — retrying
+      </p>
+    );
+  }
+  if (!data) {
+    return (
+      <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-xs font-black text-slate-400">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-slate-400" aria-hidden="true" />
+        Checking live system status…
+      </p>
+    );
+  }
+
+  const engineOk = data.engineHealth?.status === "running" || data.engineHealth?.status === "ok";
+  const pairs = data.engineHealth?.pairs_configured;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+      <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-emerald-300">
+        <span className="ep-live-dot h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+        API connected
+      </span>
+      {typeof pairs === "number" && (
+        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-slate-300">
+          {pairs} pairs configured
+        </span>
+      )}
+      <span className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-slate-300">
+        Active signals: {data.activeSignals ?? 0}
+      </span>
+      <span
+        className={`rounded-full border px-3.5 py-1.5 ${
+          engineOk
+            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+            : "border-amber-400/30 bg-amber-400/10 text-amber-300"
+        }`}
+      >
+        Scanner: {engineOk ? "running" : "warming up"}
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------ real API: live signals ------------------------ */
+
+type LiveSignal = {
+  id?: string | number;
+  pair?: string;
+  symbol?: string;
+  direction?: string;
+  type?: string;
+  entry?: string | number;
+  entry_price?: string | number;
+  stop_loss?: string | number;
+  take_profit?: string | number;
+  status?: string;
+};
+
+function LiveSignalsSection() {
+  const [signals, setSignals] = useState<LiveSignal[] | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      for (const path of ["/upcoming-signals", "/all-paid-signals"]) {
+        try {
+          const json = (await fetchJson(path)) as
+            | LiveSignal[]
+            | { signals?: LiveSignal[]; data?: LiveSignal[] };
+          const list = Array.isArray(json) ? json : (json.signals ?? json.data ?? []);
+          if (!cancelled) {
+            setSignals(list.slice(0, 6));
+            setUnavailable(false);
+          }
+          return;
+        } catch {
+          // try next endpoint, then show honest empty state
+        }
+      }
+      if (!cancelled) {
+        setSignals([]);
+        setUnavailable(true);
+      }
+    };
+    load();
+    const poll = setInterval(load, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(poll);
+    };
+  }, []);
+
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="Live signals">
+      <div className="mx-auto max-w-7xl">
+        <SectionHeading
+          eyebrow="Live from the EasyPips API"
+          title={
+            <>
+              Signals published{" "}
+              <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">
+                right now
+              </span>
+            </>
+          }
+        >
+          This section reads the real EasyPips signal feed. If nothing is
+          published, it says so — no filler, no fake signals.
+        </SectionHeading>
+
+        {signals === null ? (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-44 animate-pulse rounded-[1.5rem] border border-white/10 bg-white/[0.04]" />
+            ))}
+            <span className="sr-only">Loading live signals…</span>
+          </div>
+        ) : signals.length === 0 ? (
+          <div
+            data-reveal
+            className="ep-reveal mx-auto max-w-2xl rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-8 text-center"
+          >
+            <p className="text-2xl font-black">No live signals published right now</p>
+            <p className="mt-3 leading-7 text-slate-300">
+              {unavailable
+                ? "The signal feed is not responding at the moment. The scanner only publishes when a setup passes every check — check the live desk, or unlock the next Premium signal when it lands."
+                : "The scanner only publishes when a setup passes every check. Check the live desk, or unlock the next Premium signal when it lands."}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/live-signals"
+                className="rounded-2xl bg-yellow-400 px-6 py-3.5 font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+              >
+                Open live signals desk
+              </Link>
+              <Link
+                href="/pricing"
+                className="rounded-2xl border border-white/15 px-6 py-3.5 font-black transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+              >
+                Get coins ready
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {signals.map((s, i) => {
+              const dir = (s.direction ?? s.type ?? "").toUpperCase();
+              return (
+                <article
+                  key={String(s.id ?? i)}
+                  className="ep-card-lift rounded-[1.5rem] border border-white/10 bg-white/[0.04] p-6"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-xl font-black">{s.pair ?? s.symbol ?? "Signal"}</h3>
+                    {dir && (
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-black ${
+                          dir.includes("SELL")
+                            ? "bg-rose-400/15 text-rose-300"
+                            : "bg-emerald-400/15 text-emerald-300"
+                        }`}
+                      >
+                        {dir}
+                      </span>
+                    )}
+                  </div>
+                  <dl className="mt-4 space-y-1.5 text-sm font-bold text-slate-300">
+                    {(s.entry ?? s.entry_price) !== undefined && (
+                      <div className="flex justify-between">
+                        <dt>Entry</dt>
+                        <dd className="tabular-nums">{String(s.entry ?? s.entry_price)}</dd>
+                      </div>
+                    )}
+                    {s.stop_loss !== undefined && (
+                      <div className="flex justify-between">
+                        <dt>Stop loss</dt>
+                        <dd className="tabular-nums text-rose-300">{String(s.stop_loss)}</dd>
+                      </div>
+                    )}
+                    {s.take_profit !== undefined && (
+                      <div className="flex justify-between">
+                        <dt>Take profit</dt>
+                        <dd className="tabular-nums text-emerald-300">{String(s.take_profit)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <Link
+                    href="/live-signals"
+                    className="mt-5 block rounded-xl bg-yellow-400 px-4 py-3 text-center text-sm font-black text-black transition hover:bg-yellow-300"
+                  >
+                    Unlock in the desk
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------- real API: news strip ------------------------- */
+
+type NewsEvent = { time?: string; currency?: string; event?: string; impact?: string };
+
+function NewsStrip() {
+  const [events, setEvents] = useState<NewsEvent[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchJson("/news-calendar")
+      .then((json) => {
+        const list = (json as { events?: NewsEvent[] }).events ?? [];
+        if (!cancelled) setEvents(list.slice(0, 5));
+      })
+      .catch(() => {
+        if (!cancelled) setEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (events !== null && events.length === 0) return null;
+
+  return (
+    <section className="px-5 pb-20 sm:px-8" aria-label="News calendar">
+      <div className="mx-auto max-w-7xl">
+        <div
+          data-reveal
+          className="ep-reveal rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-6 sm:p-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-2xl font-black">News that can move gold</h3>
+            <Link href="/news-calendar" className="text-sm font-black text-yellow-300 hover:text-yellow-200">
+              Full calendar →
+            </Link>
+          </div>
+          {events === null ? (
+            <div className="mt-6 space-y-3" aria-live="polite">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-12 animate-pulse rounded-xl bg-white/[0.06]" />
+              ))}
+              <span className="sr-only">Loading news calendar…</span>
+            </div>
+          ) : (
+            <ul className="mt-6 divide-y divide-white/[0.07]">
+              {events.map((e, i) => (
+                <li key={`${e.event}-${i}`} className="flex flex-wrap items-center gap-3 py-3.5">
+                  <span className="w-14 font-black tabular-nums text-slate-300">{e.time ?? "—"}</span>
+                  <span className="rounded-md bg-white/[0.07] px-2 py-0.5 text-xs font-black">
+                    {e.currency ?? ""}
+                  </span>
+                  <span className="flex-1 font-bold text-slate-200">{e.event ?? ""}</span>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-black ${
+                      (e.impact ?? "").toLowerCase() === "high"
+                        ? "bg-rose-400/15 text-rose-300"
+                        : "bg-amber-400/15 text-amber-300"
+                    }`}
+                  >
+                    {e.impact ?? ""} impact
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-4 text-xs text-slate-500">
+            Events from the EasyPips news calendar. Times as published by the
+            calendar — confirm against your broker clock before trading news.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------ sticky CTA ------------------------------ */
+
+function StickyCta() {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    let pastHero = false;
+    let nearEnd = false;
+    const update = () => setShow(pastHero && !nearEnd);
+    const onScroll = () => {
+      pastHero = window.scrollY > 650;
+      update();
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    const targets = ["pricing", "site-footer"]
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    const io = new IntersectionObserver(
+      (entries) => {
+        nearEnd = entries.some((e) => e.isIntersecting);
+        update();
+      },
+      { threshold: 0.08 }
+    );
+    targets.forEach((t) => io.observe(t));
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      io.disconnect();
+    };
+  }, []);
+
+  return (
+    <div
+      aria-hidden={!show}
+      className="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 transition-all duration-500"
+      style={{
+        transform: show ? "translateY(0)" : "translateY(120%)",
+        opacity: show ? 1 : 0,
+        pointerEvents: show ? "auto" : "none",
+      }}
+    >
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3 rounded-2xl border border-yellow-300/30 bg-[#060d1d]/95 px-4 py-3 shadow-2xl backdrop-blur sm:justify-between">
+        <p className="text-sm font-black">
+          See today&apos;s signals{" "}
+          <span className="font-bold text-slate-400">· from 1 coin ($1.50)</span>
+        </p>
+        <div className="flex gap-2">
+          <Link
+            href="/live-signals"
+            tabIndex={show ? 0 : -1}
+            className="rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+          >
+            See live signals
+          </Link>
+          <Link
+            href="/pricing"
+            tabIndex={show ? 0 : -1}
+            className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-black transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+          >
+            Pricing
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------- sections ------------------------------- */
+
+function SectionHeading({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow: string;
+  title: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div data-reveal className="ep-reveal mx-auto mb-12 max-w-3xl text-center">
+      <p className="mb-4 inline-flex rounded-full border border-yellow-400/25 bg-yellow-400/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-yellow-300">
+        {eyebrow}
+      </p>
+      <h2 className="text-4xl font-black tracking-tight sm:text-5xl">{title}</h2>
+      {children ? <p className="mt-4 leading-7 text-slate-300">{children}</p> : null}
+    </div>
+  );
+}
+
+const revealDelay = (ms: number): CSSProperties =>
+  ({ "--ep-delay": `${ms}ms` }) as CSSProperties;
+
+export default function LandingPage() {
+  const reduced = usePrefersReducedMotion();
+  const [signalType, setSignalType] = useState<"standard" | "premium">("premium");
+  useRevealOnScroll();
+
+  return (
+    <main className="min-h-screen overflow-x-clip bg-[#030811] text-white">
+      <ScrollProgress />
+      {/* Nav */}
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#030811]/85 backdrop-blur">
+        <nav
+          aria-label="Main"
+          className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8"
+        >
+          <Link href="/" className="flex items-center gap-2.5 text-xl font-black tracking-tight" aria-label="EasyPips AI home">
+            <LogoMark />
+            <span>
+              Easy<span className="text-yellow-300">Pips</span>{" "}
+              <span className="text-emerald-300">AI</span>
+            </span>
+          </Link>
+          <div className="hidden items-center gap-7 text-sm font-bold text-slate-300 md:flex">
+            <Link href="/live-signals" className="transition hover:text-yellow-300">Signals</Link>
+            <a href="#how-it-works" className="transition hover:text-yellow-300">How it works</a>
+            <a href="#pricing" className="transition hover:text-yellow-300">Pricing</a>
+            <a href="#faq" className="transition hover:text-yellow-300">FAQ</a>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/dashboard"
+              className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-black transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+            >
+              Dashboard
+            </Link>
+            <Link
+              href="/onboarding"
+              className="ep-cta-shine rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+            >
+              Start free
+            </Link>
+          </div>
+        </nav>
+      </header>
+
+      {/* Hero */}
+      <section className="relative">
+        <AmbientCanvas reduced={reduced} />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(250,204,21,0.14),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(52,211,153,0.10),transparent_50%)]"
+        />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pt-16 pb-16 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:pt-24 lg:pb-20">
+          <div>
+            <p
+              className="ep-hero-in mb-5 inline-flex items-center gap-2 rounded-full border border-yellow-400/25 bg-yellow-400/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-yellow-300"
+              style={{ animationDelay: "0ms" }}
+            >
+              <span className="ep-live-dot h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+              AI gold &amp; forex signals
+            </p>
+            <h1
+              className="ep-hero-in text-5xl leading-[1.02] font-black tracking-tight sm:text-6xl lg:text-7xl"
+              style={{ animationDelay: "110ms" }}
+            >
+              <WordReveal text="Trade gold with a" />{" "}
+              <span className="ep-animated-gradient bg-gradient-to-r from-yellow-300 via-emerald-300 to-yellow-300 bg-clip-text text-transparent">
+                clear plan,
+              </span>{" "}
+              <WordReveal text="not a guess." />
+            </h1>
+            <p
+              className="ep-hero-in mt-6 max-w-xl text-lg leading-8 text-slate-300"
+              style={{ animationDelay: "220ms" }}
+            >
+              EasyPips scans trend, momentum, levels and risk, then gives you one
+              decision card: entry, stop loss and take profit. Unlock signals
+              with coins — Standard for 1 coin, Premium for 2.
+            </p>
+            <div
+              className="ep-hero-in mt-8 flex flex-wrap gap-3"
+              style={{ animationDelay: "330ms" }}
+            >
+              <MagneticLink
+                href="/live-signals"
+                reduced={reduced}
+                className="ep-cta-shine inline-block rounded-2xl bg-yellow-400 px-7 py-4 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+              >
+                See live signals
+              </MagneticLink>
+              <Link
+                href="/pricing"
+                className="rounded-2xl border border-white/15 px-7 py-4 font-black transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+              >
+                View coin pricing
+              </Link>
+            </div>
+            <div className="ep-hero-in mt-7" style={{ animationDelay: "390ms" }}>
+              <SystemStatusPill />
+            </div>
+            <dl
+              className="ep-hero-in mt-8 grid max-w-xl grid-cols-3 gap-3 text-center"
+              style={{ animationDelay: "440ms" }}
+            >
+              {[
+                { k: "1 coin", v: "$1.50 launch price" },
+                { k: "1–2 coins", v: "per signal unlock" },
+                { k: "Entry · SL · TP", v: "on every signal" },
+              ].map((s) => (
+                <div key={s.k} className="rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-3">
+                  <dt className="sr-only">{s.v}</dt>
+                  <dd className="text-sm font-black text-yellow-300 sm:text-base">{s.k}</dd>
+                  <dd className="mt-0.5 text-[11px] font-bold text-slate-400">{s.v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div className="ep-hero-in" style={{ animationDelay: "260ms" }}>
+            <div className="relative mx-auto -mb-10 w-52 sm:w-64">
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(52,211,153,0.18)_55%,transparent_72%)] blur-2xl"
+              />
+              <Image
+                src="/easypips-bull-logo.svg"
+      unoptimized
+                alt="EasyPips gold bull — cracked gold with emerald light"
+                width={512}
+                height={512}
+                priority
+                sizes="(max-width: 640px) 208px, 256px"
+                className="ep-float relative object-contain drop-shadow-[0_25px_45px_rgba(250,204,21,0.45)] transition-transform duration-500 hover:scale-[1.03] hover:-rotate-1"
+              />
+            </div>
+            <DemoSignalCard reduced={reduced} />
+          </div>
+        </div>
+      </section>
+
+      <Ticker reduced={reduced} />
+
+      <div className="pt-20">
+        <LiveSignalsSection />
+      </div>
+
+      {/* How it works */}
+      <section id="how-it-works" className="scroll-mt-24 px-5 py-20 sm:px-8">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading
+            eyebrow="How it works"
+            title={
+              <>
+                Five checks.{" "}
+                <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">
+                  One verdict.
+                </span>
+              </>
+            }
+          >
+            Scroll through the same checks behind every EasyPips signal. If a
+            check fails, the honest answer is WAIT — not a forced trade.
+          </SectionHeading>
+          <ScanStory />
+        </div>
+      </section>
+
+      {/* Calculator */}
+      <section className="px-5 pb-20 sm:px-8" aria-label="Coin calculator">
+        <div className="mx-auto max-w-7xl">
+          <div data-reveal className="ep-reveal">
+            <CoinCalculator reduced={reduced} />
+          </div>
+        </div>
+      </section>
+
+      <section className="px-5 pb-20 sm:px-8" aria-label="Market sessions and risk">
+        <div className="mx-auto grid max-w-7xl gap-6">
+          <SessionClock />
+          <RiskSlider />
+        </div>
+      </section>
+
+      <NewsStrip />
+
+      {/* Pricing */}
+      <section id="pricing" className="scroll-mt-24 px-5 pb-20 sm:px-8">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading
+            eyebrow="EasyPips coins"
+            title={
+              <>
+                Buy coins.{" "}
+                <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">
+                  Unlock premium signals.
+                </span>
+              </>
+            }
+          >
+            Launch pricing: 1 coin = $1.50 · Standard signal = 1 coin · Premium
+            signal = 2 coins.
+          </SectionHeading>
+
+          <div className="mb-10 flex justify-center">
+            <div
+              className="relative grid grid-cols-2 rounded-full border border-white/15 bg-black/40 p-1.5"
+              role="group"
+              aria-label="Compare Standard and Premium signal costs"
+            >
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-1.5 w-[calc(50%-6px)] rounded-full bg-yellow-400 transition-all duration-300"
+                style={{ left: signalType === "standard" ? "6px" : "calc(50% + 0px)" }}
+              />
+              {(["standard", "premium"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setSignalType(t)}
+                  aria-pressed={signalType === t}
+                  className={`relative z-10 rounded-full px-5 py-2.5 text-sm font-black capitalize transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
+                    signalType === t ? "text-black" : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {t} · {t === "standard" ? "1 coin" : "2 coins"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {PACKS.map((pack, i) => {
+              const popular = pack.name === "Trader";
+              return (
+                <article
+                  key={pack.name}
+                  data-reveal
+                  {...spotlightProps()}
+                  style={revealDelay(i * 90)}
+                  className={`ep-reveal ep-card-lift ep-spotlight relative rounded-[1.75rem] border p-6 ${
+                    popular
+                      ? "border-yellow-300/70 bg-yellow-400/[0.08] shadow-[0_24px_60px_-24px_rgba(250,204,21,0.55)] lg:-translate-y-2"
+                      : "border-white/10 bg-white/[0.04]"
+                  }`}
+                >
+                  <p className="mb-4 inline-block rounded-full bg-yellow-400 px-3 py-1 text-xs font-black text-black">
+                    {pack.tag}
+                  </p>
+                  <h3 className="text-2xl font-black">{pack.name}</h3>
+                  <p className="mt-4 text-5xl font-black text-yellow-300">
+                    {pack.coins}
+                    <span className="ml-2 text-lg text-slate-300">coins</span>
+                  </p>
+                  <p className="mt-2 text-4xl font-black">{pack.priceLabel}</p>
+                  <p className="mt-3 text-sm text-slate-300">{pack.subtitle}</p>
+                  <p className="mt-4 text-sm font-bold text-slate-400" aria-live="polite">
+                    Unlocks{" "}
+                    <span className="text-yellow-300">
+                      {signalType === "standard"
+                        ? `${pack.coins} Standard`
+                        : `${Math.floor(pack.coins / 2)} Premium`}
+                    </span>{" "}
+                    signals · $
+                    {(pack.price / (signalType === "standard" ? pack.coins : Math.floor(pack.coins / 2))).toFixed(2)}{" "}
+                    per signal
+                  </p>
+                  <Link
+                    href="/pricing"
+                    className={`mt-7 block rounded-2xl px-5 py-4 text-center font-black transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 ${
+                      popular
+                        ? "ep-cta-shine bg-yellow-400 text-black hover:bg-yellow-300"
+                        : "border border-yellow-400/40 text-yellow-300 hover:bg-yellow-400/10"
+                    }`}
+                  >
+                    Buy {pack.coins} coins
+                  </Link>
+                </article>
+              );
+            })}
+          </div>
+
+          <div
+            data-reveal
+            className="ep-reveal mt-10 rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-6 sm:p-8"
+          >
+            <h3 className="text-center text-2xl font-black">Paying with USDT (TRC20)</h3>
+            <p className="mx-auto mt-2 max-w-2xl text-center text-sm leading-6 text-slate-300">
+              Coin packs are paid manually with USDT on the TRC20 network. Here
+              is exactly how it works before you spend anything:
+            </p>
+            <ol className="mt-8 grid gap-4 md:grid-cols-3">
+              {[
+                {
+                  step: "1",
+                  title: "Pay USDT",
+                  text: "Choose your pack on the pricing page and send the USDT (TRC20) amount shown there.",
+                },
+                {
+                  step: "2",
+                  title: "Submit transaction hash",
+                  text: "Paste your transaction hash with your Telegram username or email so your payment can be matched to you.",
+                },
+                {
+                  step: "3",
+                  title: "Coins credited",
+                  text: "Your payment is verified manually and your coins are credited to your account, ready to unlock signals.",
+                },
+              ].map((s) => (
+                <li key={s.step} className="rounded-2xl border border-white/10 bg-black/30 p-5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-yellow-400 font-black text-black">
+                    {s.step}
+                  </span>
+                  <h4 className="mt-3 font-black">{s.title}</h4>
+                  <p className="mt-1 text-sm leading-6 text-slate-300">{s.text}</p>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-8 text-center">
+              <Link
+                href="/pricing"
+                className="inline-block rounded-2xl bg-yellow-400 px-7 py-4 font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+              >
+                Go to pricing &amp; payment
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="scroll-mt-24 px-5 pb-24 sm:px-8">
+        <div className="mx-auto max-w-4xl">
+          <SectionHeading eyebrow="FAQ" title="Questions, answered straight">
+            Coins, payment, risk and who actually places the trade.
+          </SectionHeading>
+          <div data-reveal className="ep-reveal">
+            <Faq />
+          </div>
+
+          <div
+            data-reveal
+            className="ep-reveal mt-14 rounded-[1.75rem] border border-yellow-300/30 bg-gradient-to-br from-yellow-400/[0.12] to-emerald-400/[0.08] p-8 text-center"
+          >
+            <h2 className="text-3xl font-black sm:text-4xl">
+              <WordReveal text="See the signals for yourself" />
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl leading-7 text-slate-200">
+              Set up your preferences, open the live signals desk, and unlock
+              only the setups that fit your plan.
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/onboarding"
+                className="ep-cta-shine rounded-2xl bg-yellow-400 px-7 py-4 font-black text-black transition hover:-translate-y-0.5 hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+              >
+                Start free
+              </Link>
+              <Link
+                href="/dashboard"
+                className="rounded-2xl border border-white/20 px-7 py-4 font-black transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+              >
+                Open dashboard
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer id="site-footer" className="border-t border-white/10 bg-black/40 px-5 py-12 sm:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-wrap items-start justify-between gap-8">
+            <div>
+              <p className="flex items-center gap-2.5 text-xl font-black">
+                <LogoMark size={30} />
+                <span>
+                  Easy<span className="text-yellow-300">Pips</span>{" "}
+                  <span className="text-emerald-300">AI</span>
+                </span>
+              </p>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-slate-400">
+                AI-assisted gold and forex signal ideas with a clear entry, stop
+                loss and take profit plan on every signal.
+              </p>
+            </div>
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-3 text-sm font-bold text-slate-300">
+              <Link href="/live-signals" className="transition hover:text-yellow-300">Live signals</Link>
+              <Link href="/pricing" className="transition hover:text-yellow-300">Pricing</Link>
+              <Link href="/dashboard" className="transition hover:text-yellow-300">Dashboard</Link>
+              <Link href="/help-center" className="transition hover:text-yellow-300">Help Center</Link>
+              <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
+              <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>
+              <Link href="/legal/privacy" className="transition hover:text-yellow-300">Privacy</Link>
+              <Link href="/legal/refund-policy" className="transition hover:text-yellow-300">Refund policy</Link>
+            </nav>
+          </div>
+          <p className="mt-10 border-t border-white/10 pt-6 text-xs leading-6 text-slate-500">
+            Risk warning: Trading gold, forex and other leveraged instruments
+            carries a high level of risk and may not be suitable for all
+            investors. You could lose some or all of your capital. EasyPips
+            provides educational analysis and signal ideas only — it is not
+            financial advice, and no signal guarantees a profit. Demo content on
+            this page is illustrative only and is not a live signal or a
+            recommendation. Always do your own research and only trade money
+            you can afford to lose.
+          </p>
+        </div>
+      </footer>
+
+      <StickyCta />
+    </main>
+  );
+}
