@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLivePrices, useAnimatedPrice } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
+import CircleSignalCard from "../signals/CircleSignalCard";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 const POLL_MS = 15000;
@@ -112,16 +113,6 @@ function gradeOf(s: LiveSignal): string {
   const c = num(s.confidenceScore ?? s.confidence ?? s.score);
   if (c === null) return "—";
   return c >= 92 ? "A" : c >= 88 ? "B" : c >= 80 ? "C" : "D";
-}
-function lifecycle(s: LiveSignal): { label: string; cls: string } {
-  if (s.hit_tp3) return { label: "TP3 hit", cls: "bg-yellow-400/20 text-yellow-200 border-yellow-300/40" };
-  if (s.hit_tp2) return { label: "TP2 hit · running", cls: "bg-emerald-400/15 text-emerald-200 border-emerald-300/30" };
-  if (s.hit_tp1) return { label: "TP1 hit · protected", cls: "bg-emerald-400/15 text-emerald-200 border-emerald-300/30" };
-  if (s.hit_sl) return { label: "Stopped out", cls: "bg-rose-500/15 text-rose-200 border-rose-300/30" };
-  const st = String(s.status || "ACTIVE").toUpperCase();
-  if (st === "UPCOMING") return { label: "Publishing soon", cls: "bg-cyan-400/15 text-cyan-200 border-cyan-300/30" };
-  if (st === "CLOSED") return { label: s.outcome ? `Closed · ${s.outcome}` : "Closed", cls: "bg-white/10 text-slate-200 border-white/20" };
-  return { label: "Live · running", cls: "bg-emerald-400/15 text-emerald-200 border-emerald-300/30" };
 }
 function timeAgo(iso?: string | null): string {
   if (!iso) return "—";
@@ -577,7 +568,7 @@ export default function LiveSignalsExperience({
           <h3 className="text-sm font-black uppercase tracking-[0.2em] text-cyan-200">
             Publishing soon ({upcoming.length})
           </h3>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[...upcoming]
               .sort(
                 (a, b) =>
@@ -585,23 +576,15 @@ export default function LiveSignalsExperience({
                   new Date(b.scheduled_publish_time || b.created_at || 0).getTime()
               )
               .map((s, i) => (
-                <div key={signalKey(s)} className="rounded-2xl border border-white/10 bg-black/35 p-4">
-                  <p className="font-black text-white">
-                    <span className="mr-2 rounded-full bg-cyan-400/15 px-2 py-0.5 text-xs font-black text-cyan-200">
-                      #{i + 1} in queue
-                    </span>
-                    {s.symbol || s.pair_name} · {s.direction}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-300">
-                    {s.strategyName || s.strategy || "AI Engine"} · grade {gradeOf(s)}
-                  </p>
-                  <p className="mt-2 text-sm font-bold text-cyan-100">
-                    Publishes {localTime(s.scheduled_publish_time)}{" "}
-                    <span className="tabular-nums text-yellow-200">
-                      ({publishCountdown(s.scheduled_publish_time, nowMs)})
-                    </span>
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                <div key={signalKey(s)}>
+                  <CircleSignalCard
+                    s={s}
+                    variant="upcoming"
+                    index={i}
+                    queueLabel={`#${i + 1} in queue`}
+                    countdownLabel={`Publishes ${localTime(s.scheduled_publish_time)} (${publishCountdown(s.scheduled_publish_time, nowMs)})`}
+                  />
+                  <p className="mt-1 text-center text-xs text-slate-400">
                     Detected {localTime(s.created_at)} · your local time
                   </p>
                 </div>
@@ -614,7 +597,7 @@ export default function LiveSignalsExperience({
       {loading ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading signals">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.04]" />
+            <div key={i} className="mx-auto aspect-square w-[min(92vw,360px)] animate-pulse rounded-full border border-white/10 bg-white/[0.04]" />
           ))}
         </div>
       ) : visible.length === 0 ? (
@@ -626,7 +609,7 @@ export default function LiveSignalsExperience({
           </p>
         </section>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((s, i) => (
             <SignalCard
               key={signalKey(s)}
@@ -634,6 +617,7 @@ export default function LiveSignalsExperience({
               index={i}
               locked={isLocked(s, isPremium, unlockedSignals)}
               highlighted={highlight === signalKey(s)}
+              livePrice={num(prices[String(s.symbol || s.pair_name || "")])}
               onUnlocked={onUnlocked}
             />
           ))}
@@ -657,36 +641,17 @@ export default function LiveSignalsExperience({
               )}
             </p>
           )}
-          <div className="mt-3 space-y-1.5">
-            {protectedSignals.map((s) => (
-              <div
+          <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {protectedSignals.map((s, i) => (
+              <CircleSignalCard
                 key={`protected-${signalKey(s)}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300/30 bg-emerald-400/[0.06] px-4 py-2.5 text-sm"
-              >
-                <span className="font-black text-white">
-                  {s.symbol} · {s.direction}
-                  <span className="ml-2 font-bold text-slate-400">{s.strategyName || s.strategy || ""}</span>
-                </span>
-                <span className="font-black text-emerald-300">
-                  {s.protectedLabel || "TP1 hit — protected, still running"}
-                  {s.securedR != null ? ` · +${s.securedR}R secured` : ""}
-                </span>
-              </div>
+                s={s}
+                index={i}
+                livePrice={num(prices[String(s.symbol || s.pair_name || "")])}
+              />
             ))}
-            {closed.slice(0, 6).map((s) => (
-              <div
-                key={signalKey(s)}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/5 bg-black/30 px-4 py-2.5 text-sm"
-              >
-                <span className="font-black text-white">
-                  {s.symbol} · {s.direction}
-                  <span className="ml-2 font-bold text-slate-400">{s.strategyName || s.strategy || ""}</span>
-                </span>
-                <span className={`font-black ${s.outcome === "SL" ? "text-rose-300" : "text-emerald-300"}`}>
-                  {s.outcome || s.result || "Closed"}
-                  {s.rMultiple != null ? ` · ${s.rMultiple > 0 ? "+" : ""}${s.rMultiple}R` : ""}
-                </span>
-              </div>
+            {closed.slice(0, 6).map((s, i) => (
+              <CircleSignalCard key={signalKey(s)} s={s} variant="closed" index={i} />
             ))}
           </div>
         </section>
@@ -765,26 +730,18 @@ function SignalCard({
   index,
   locked,
   highlighted,
+  livePrice,
   onUnlocked,
 }: {
   s: LiveSignal;
   index: number;
   locked: boolean;
   highlighted: boolean;
+  livePrice?: number | null;
   onUnlocked: (signalId: string, coinBalance: number, message: string) => void;
 }) {
   const [unlocking, setUnlocking] = useState(false);
-  const buy = String(s.direction || "").toUpperCase().includes("BUY");
   const conf = num(s.confidenceScore ?? s.confidence ?? s.score);
-  const life = lifecycle(s);
-  const rr = s.riskRewardByTarget || {};
-  const ladder: { label: string; value: unknown; hit?: boolean; danger?: boolean; rr?: number | null }[] = [
-    { label: "Stop loss", value: s.sl, hit: s.hit_sl, danger: true },
-    { label: "Entry", value: s.entry },
-    { label: "TP1", value: s.tp1, hit: s.hit_tp1, rr: rr.tp1 },
-    { label: "TP2", value: s.tp2, hit: s.hit_tp2, rr: rr.tp2 },
-    { label: "TP3", value: s.tp3, hit: s.hit_tp3, rr: rr.tp3 },
-  ];
 
   async function unlock() {
     try {
@@ -817,109 +774,30 @@ function SignalCard({
   }
 
   return (
-    <article
+    <CircleSignalCard
       id={`signal-${signalKey(s)}`}
-      style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}
-      className={`ep-signal-in group relative overflow-hidden rounded-3xl border bg-gradient-to-b from-white/[0.07] to-white/[0.025] p-5 shadow-lg shadow-black/30 backdrop-blur-xl transition hover:-translate-y-1 hover:shadow-yellow-500/10 ${
-        highlighted ? "border-yellow-300 shadow-yellow-400/30" : "border-white/10 hover:border-yellow-300/40"
-      }`}
-    >
-      <div className={`absolute inset-x-0 top-0 h-1 ${buy ? "bg-gradient-to-r from-emerald-400 to-yellow-300" : "bg-gradient-to-r from-rose-500 to-yellow-300"}`} />
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-xl font-black tracking-tight text-white">{s.symbol || s.pair_name}</h3>
-          <p className="mt-0.5 text-xs font-bold text-slate-400">
-            {s.strategyName || s.strategy || "AI Engine"} · {s.timeframe || "15m"} · {timeAgo(s.created_at)}
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <span className={`rounded-full px-3 py-1 text-sm font-black ${buy ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200"}`}>
-            {buy ? "▲ BUY" : "▼ SELL"}
-          </span>
-          <span className="rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2.5 py-0.5 text-[11px] font-black text-yellow-200">
-            Grade {gradeOf(s)}{conf !== null ? ` · ${conf}%` : ""}
-          </span>
-          {FREE_MODE && (s.is_premium || (conf ?? 0) >= 90) && (
-            <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-black text-emerald-200">
-              High conviction · Free
-            </span>
-          )}
-        </div>
-      </div>
-
-      <span className={`mt-3 inline-block rounded-full border px-2.5 py-1 text-[11px] font-black uppercase tracking-widest ${life.cls}`}>
-        {life.label}
-      </span>
-
-      {conf !== null && (
-        <div className="mt-4">
-          <div className="flex justify-between text-[11px] font-black uppercase tracking-widest text-slate-400">
-            <span>Confidence</span>
-            <span className="text-yellow-200">{conf}%</span>
-          </div>
-          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="ep-bar-grow h-full rounded-full bg-gradient-to-r from-yellow-300 via-amber-400 to-emerald-300"
-              style={{ width: `${Math.max(0, Math.min(100, conf))}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {locked ? (
-        <div className="mt-4 rounded-2xl border border-yellow-300/30 bg-black/40 p-4 text-center">
-          <p className="text-2xl" aria-hidden>🔒</p>
-          <p className="mt-1 text-sm font-black text-white">Entry, SL and TP hidden</p>
-          <p className="mt-1 text-xs text-slate-400">Unlock this signal with EasyPips coins.</p>
+      s={s}
+      index={index}
+      locked={locked}
+      highlighted={highlighted}
+      livePrice={livePrice}
+      footer={
+        locked ? (
           <button
             type="button"
             onClick={unlock}
             disabled={unlocking}
-            className="mt-3 w-full rounded-xl bg-gradient-to-r from-yellow-300 to-amber-500 px-4 py-2.5 text-sm font-black text-black shadow-lg shadow-yellow-500/25 transition hover:scale-[1.02] disabled:opacity-60"
+            className="w-full rounded-full bg-gradient-to-r from-yellow-300 to-amber-500 px-4 py-2 text-sm font-black text-black shadow-lg shadow-yellow-500/25 transition hover:scale-[1.02] disabled:opacity-60"
           >
             {unlocking ? "Unlocking…" : `Unlock (${(conf ?? 0) >= 90 ? 2 : 1} coin${(conf ?? 0) >= 90 ? "s" : ""})`}
           </button>
-        </div>
-      ) : (
-        <ol className="mt-4 space-y-1.5">
-          {ladder.map((row) => (
-            <li
-              key={row.label}
-              className={`flex items-center justify-between rounded-xl border px-3 py-2 text-sm ${
-                row.hit
-                  ? row.danger
-                    ? "border-rose-300/40 bg-rose-500/15"
-                    : "border-emerald-300/40 bg-emerald-400/15"
-                  : "border-white/5 bg-black/35"
-              }`}
-            >
-              <span className={`text-[11px] font-black uppercase tracking-widest ${row.danger ? "text-rose-300" : "text-slate-400"}`}>
-                {row.label}
-                {row.hit ? " ✓" : ""}
-              </span>
-              <span className="font-black text-white">
-                {fmt(row.value)}
-                {row.rr != null ? <span className="ml-2 text-xs font-bold text-yellow-200">{row.rr}R</span> : null}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {(s.reason || s.note || s.pattern) && (
-        <p className="mt-4 text-sm leading-6 text-slate-300">{s.reason || s.note || s.pattern}</p>
-      )}
-      {s.checklist && s.checklist.length > 0 && (
-        <ul className="mt-3 space-y-1 text-xs font-bold text-slate-400">
-          {s.checklist.map((c) => (
-            <li key={c.check} className="flex justify-between gap-3">
-              <span>✓ {c.check}</span>
-              <span className="text-slate-200">{c.detail}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </article>
+        ) : FREE_MODE && (s.is_premium || (conf ?? 0) >= 90) ? (
+          <span className="block rounded-full border border-emerald-300/40 bg-emerald-400/10 px-3 py-1 text-[11px] font-black text-emerald-200">
+            High conviction · Free
+          </span>
+        ) : undefined
+      }
+    />
   );
 }
 

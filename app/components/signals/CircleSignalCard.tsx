@@ -1,0 +1,448 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+/**
+ * Circular signal card.
+ *
+ * - All signal details live inside the circle.
+ * - Above the circle: live positive/negative amount (pips/points, R,
+ *   % toward TP1 or SL) from the real live price.
+ * - Ring around the circle fills GREEN from the top as price moves
+ *   toward TP1 (full green ring on TP hit) and RED as price moves
+ *   toward SL (full red ring on stop-out). Upcoming signals get a
+ *   dashed gold ring. Closed signals get a full outcome-coloured ring.
+ *
+ * Progress is real: BUY (price-entry)/(tp1-entry) when positive,
+ * (entry-price)/(entry-sl) when negative; SELL is the inverse.
+ */
+
+export type CircleSignal = {
+  id?: string | number;
+  symbol?: string;
+  pair?: string;
+  pair_name?: string;
+  direction?: string;
+  type?: string;
+  entry?: string | number;
+  entry_price?: string | number;
+  sl?: string | number;
+  stop_loss?: string | number;
+  tp1?: string | number;
+  tp2?: string | number;
+  tp3?: string | number;
+  take_profit?: string | number;
+  confidence?: string | number;
+  score?: string | number;
+  confidenceScore?: number | null;
+  grade?: string | null;
+  strategy?: string;
+  strategyName?: string | null;
+  timeframe?: string;
+  reason?: string | null;
+  note?: string;
+  pattern?: string;
+  status?: string;
+  result?: string;
+  outcome?: string | null;
+  rMultiple?: number | null;
+  pips?: number | null;
+  is_premium?: boolean;
+  isProtected?: boolean;
+  protectedLabel?: string | null;
+  securedR?: number | null;
+  hit_tp1?: boolean;
+  hit_tp2?: boolean;
+  hit_tp3?: boolean;
+  hit_sl?: boolean;
+  created_at?: string;
+  closed_at?: string;
+  scheduled_publish_time?: string;
+  riskRewardByTarget?: Record<string, number | null>;
+};
+
+function num(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const x = Number(v);
+  return Number.isFinite(x) ? x : null;
+}
+function fmt(v: unknown): string {
+  const x = num(v);
+  if (x === null) return "—";
+  return Math.abs(x) >= 100
+    ? x.toLocaleString(undefined, { maximumFractionDigits: 2 })
+    : String(v);
+}
+function gradeOf(s: CircleSignal): string {
+  if (s.grade) return s.grade;
+  const c = num(s.confidenceScore ?? s.confidence ?? s.score);
+  if (c === null) return "—";
+  return c >= 92 ? "A" : c >= 88 ? "B" : c >= 80 ? "C" : "D";
+}
+function timeAgo(iso?: string | null): string {
+  if (!iso) return "—";
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return "—";
+  const diff = Math.round((t - Date.now()) / 1000);
+  const abs = Math.abs(diff);
+  const label = abs < 60 ? `${abs}s` : abs < 3600 ? `${Math.round(abs / 60)}m` : `${Math.round(abs / 3600)}h`;
+  return diff >= 0 ? `in ${label}` : `${label} ago`;
+}
+
+/** Pip/point size: FX pip, JPY pip, gold/BTC counted in points ($). */
+function unitFor(symbol: string): { size: number; label: string } {
+  if (symbol.includes("XAU") || symbol.includes("BTC")) return { size: 1, label: "pts" };
+  if (symbol.includes("JPY")) return { size: 0.01, label: "pips" };
+  return { size: 0.0001, label: "pips" };
+}
+
+export type SignalProgress = {
+  /** 0..1 ring fill */
+  fraction: number;
+  tone: "green" | "red" | "gold" | "neutral";
+  /** signed move in pips/points, null when no live price */
+  units: number | null;
+  unitLabel: string;
+  rMultiple: number | null;
+  /** signed % toward TP1 (positive) or toward SL (negative) */
+  pct: number | null;
+  headline: string;
+};
+
+export function signalProgress(
+  s: CircleSignal,
+  livePrice: number | null | undefined,
+  variant: "active" | "upcoming" | "closed"
+): SignalProgress {
+  const symbol = String(s.symbol || s.pair || s.pair_name || "");
+  const buy = String(s.direction || s.type || "").toUpperCase().includes("BUY");
+  const entry = num(s.entry ?? s.entry_price);
+  const sl = num(s.sl ?? s.stop_loss);
+  const tp1 = num(s.tp1 ?? s.take_profit);
+  const unit = unitFor(symbol);
+  const outcome = String(s.outcome || s.result || "").toUpperCase();
+  const closedTp = variant === "closed" && (outcome.startsWith("TP") || s.hit_tp1 || s.hit_tp2 || s.hit_tp3) && !s.hit_sl;
+  const closedSl = variant === "closed" && (outcome === "SL" || s.hit_sl);
+
+  if (variant === "upcoming") {
+    return { fraction: 0, tone: "gold", units: null, unitLabel: unit.label, rMultiple: null, pct: null, headline: "Publishing soon" };
+  }
+  if (closedTp || s.hit_tp3) {
+    const r = s.rMultiple ?? null;
+    return {
+      fraction: 1, tone: "green",
+      units: s.pips ?? (r !== null && entry !== null && sl !== null ? (r * Math.abs(entry - sl)) / unit.size : null),
+      unitLabel: unit.label, rMultiple: r, pct: 100,
+      headline: `TP hit${outcome && outcome !== "TP" ? ` · ${outcome}` : ""}`,
+    };
+  }
+  if (closedSl) {
+    const r = s.rMultiple ?? -1;
+    return {
+      fraction: 1, tone: "red",
+      units: s.pips ?? (entry !== null && sl !== null ? -Math.abs(entry - sl) / unit.size : null),
+      unitLabel: unit.label, rMultiple: r, pct: -100,
+      headline: "Stopped out · SL hit",
+    };
+  }
+  if (variant === "closed") {
+    const r = s.rMultiple ?? null;
+    return {
+      fraction: r === null ? 0 : Math.min(1, Math.abs(r)),
+      tone: r === null || r === 0 ? "gold" : r > 0 ? "green" : "red",
+      units: s.pips ?? null, unitLabel: unit.label, rMultiple: r,
+      pct: r === null ? null : Math.round(r * 100),
+      headline: outcome ? `Closed · ${outcome}` : "Closed",
+    };
+  }
+  // TP1 already banked: ring stays full green (protected, still running).
+  if (s.hit_tp1 || s.hit_tp2 || s.isProtected) {
+    const price = num(livePrice);
+    const move = price !== null && entry !== null ? (buy ? price - entry : entry - price) : null;
+    const risk = entry !== null && sl !== null ? Math.abs(entry - sl) : null;
+    return {
+      fraction: 1, tone: "green",
+      units: move !== null ? move / unit.size : null,
+      unitLabel: unit.label,
+      rMultiple: move !== null && risk ? move / risk : s.securedR ?? null,
+      pct: 100,
+      headline: s.protectedLabel || (s.hit_tp2 ? "TP2 hit · running" : "TP1 hit · protected"),
+    };
+  }
+  const price = num(livePrice);
+  if (price === null || entry === null || sl === null || tp1 === null) {
+    return { fraction: 0, tone: "neutral", units: null, unitLabel: unit.label, rMultiple: null, pct: null, headline: "Live price connecting…" };
+  }
+  const move = buy ? price - entry : entry - price; // signed, + is winning
+  const risk = Math.abs(entry - sl);
+  const reward = Math.abs(tp1 - entry);
+  const units = move / unit.size;
+  const rMultiple = risk > 0 ? move / risk : null;
+  if (move >= 0) {
+    const frac = reward > 0 ? Math.min(1, move / reward) : 0;
+    return {
+      fraction: frac, tone: "green", units, unitLabel: unit.label, rMultiple,
+      pct: Math.round(frac * 100),
+      headline: frac >= 1 ? "TP1 reached" : `${Math.round(frac * 100)}% to TP1`,
+    };
+  }
+  const frac = risk > 0 ? Math.min(1, -move / risk) : 0;
+  return {
+    fraction: frac, tone: "red", units, unitLabel: unit.label, rMultiple,
+    pct: -Math.round(frac * 100),
+    headline: frac >= 1 ? "SL reached" : `${Math.round(frac * 100)}% to SL`,
+  };
+}
+
+const RING_R = 47;
+const RING_C = 2 * Math.PI * RING_R;
+
+export default function CircleSignalCard({
+  s,
+  livePrice,
+  variant = "active",
+  index = 0,
+  highlighted = false,
+  locked = false,
+  queueLabel,
+  countdownLabel,
+  footer,
+  id,
+}: {
+  s: CircleSignal;
+  livePrice?: number | null;
+  variant?: "active" | "upcoming" | "closed";
+  index?: number;
+  highlighted?: boolean;
+  locked?: boolean;
+  queueLabel?: string;
+  countdownLabel?: string;
+  footer?: ReactNode;
+  id?: string;
+}) {
+  const symbol = s.symbol || s.pair || s.pair_name || "Signal";
+  const buy = String(s.direction || s.type || "").toUpperCase().includes("BUY");
+  const conf = num(s.confidenceScore ?? s.confidence ?? s.score);
+  const prog = signalProgress(s, livePrice, variant);
+  const entry = s.entry ?? s.entry_price;
+  const sl = s.sl ?? s.stop_loss;
+  const tp1 = s.tp1 ?? s.take_profit;
+  const rr = s.riskRewardByTarget || {};
+  const ringColor =
+    prog.tone === "green" ? "#34d399" : prog.tone === "red" ? "#fb7185" : prog.tone === "gold" ? "#facc15" : "#64748b";
+  const positive = (prog.units ?? prog.rMultiple ?? 0) >= 0;
+  const statusLabel =
+    variant === "upcoming"
+      ? "Publishing soon"
+      : variant === "closed"
+        ? prog.headline
+        : s.hit_tp2
+          ? "TP2 hit · running"
+          : s.hit_tp1 || s.isProtected
+            ? "TP1 hit · protected"
+            : "Live · running";
+  const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${gradeOf(s)}${conf !== null ? `, confidence ${conf}%` : ""}. Entry ${fmt(entry)}, stop loss ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}${prog.units !== null ? `, ${prog.units >= 0 ? "positive" : "negative"} ${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}.`;
+
+  const ladder: { label: string; value: unknown; hit?: boolean; danger?: boolean; rr?: number | null }[] = [
+    { label: "SL", value: sl, hit: s.hit_sl, danger: true },
+    { label: "Entry", value: entry },
+    { label: "TP1", value: tp1, hit: s.hit_tp1, rr: rr.tp1 },
+    { label: "TP2", value: s.tp2, hit: s.hit_tp2, rr: rr.tp2 },
+    { label: "TP3", value: s.tp3, hit: s.hit_tp3, rr: rr.tp3 },
+  ];
+
+  return (
+    <article
+      id={id}
+      aria-label={ariaSummary}
+      style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}
+      className="ep-signal-in mx-auto flex w-full max-w-[380px] flex-col items-center"
+    >
+      <style jsx global>{`
+        @keyframes ep-circle-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+        .ep-circle-ring { transition: stroke-dashoffset .8s cubic-bezier(.22,1,.36,1), stroke .4s ease; }
+        .ep-circle-card { animation: ep-circle-in .55s cubic-bezier(.22,1,.36,1) both; }
+        @media (prefers-reduced-motion: reduce) {
+          .ep-circle-ring { transition: none !important; }
+          .ep-circle-card { animation: none !important; }
+        }
+      `}</style>
+
+      {/* Live positive / negative amount ABOVE the card */}
+      <div
+        aria-live="off"
+        className={`mb-3 flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border px-4 py-2 text-center backdrop-blur ${
+          variant === "upcoming"
+            ? "border-yellow-300/40 bg-yellow-400/10 text-yellow-100"
+            : prog.units === null && prog.rMultiple === null
+              ? "border-white/15 bg-black/40 text-slate-300"
+              : positive
+                ? "border-emerald-300/40 bg-emerald-400/10 text-emerald-100"
+                : "border-rose-300/40 bg-rose-500/10 text-rose-100"
+        }`}
+      >
+        {variant === "upcoming" ? (
+          <span className="text-sm font-black tabular-nums">
+            {queueLabel ? `${queueLabel} · ` : ""}⏳ {countdownLabel || "Publishing soon"}
+          </span>
+        ) : prog.units === null && prog.rMultiple === null ? (
+          <span className="text-sm font-black">{prog.headline}</span>
+        ) : (
+          <>
+            <span className={`text-lg font-black tabular-nums ${positive ? "text-emerald-300" : "text-rose-300"}`}>
+              {positive ? "▲ +" : "▼ −"}
+              {prog.units !== null ? `${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}
+            </span>
+            {prog.rMultiple !== null && (
+              <span className="text-sm font-black tabular-nums">
+                {prog.rMultiple >= 0 ? "+" : "−"}{Math.abs(prog.rMultiple).toFixed(2)}R
+              </span>
+            )}
+            <span className="text-xs font-black uppercase tracking-wider opacity-90">{prog.headline}</span>
+          </>
+        )}
+      </div>
+
+      {/* The circle */}
+      <div
+        className={`ep-circle-card relative aspect-square w-[min(92vw,360px)] rounded-full ${
+          highlighted ? "drop-shadow-[0_0_28px_rgba(250,204,21,0.45)]" : ""
+        }`}
+        style={{
+          filter: highlighted
+            ? undefined
+            : prog.tone === "green" && prog.fraction > 0
+              ? `drop-shadow(0 0 ${Math.round(6 + prog.fraction * 22)}px rgba(52,211,153,${0.15 + prog.fraction * 0.35}))`
+              : prog.tone === "red" && prog.fraction > 0
+                ? `drop-shadow(0 0 ${Math.round(6 + prog.fraction * 22)}px rgba(251,113,133,${0.15 + prog.fraction * 0.35}))`
+                : "drop-shadow(0 14px 30px rgba(0,0,0,0.45))",
+        }}
+      >
+        <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+          <circle cx="50" cy="50" r={RING_R} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3.2" />
+          {variant === "upcoming" ? (
+            <circle
+              cx="50" cy="50" r={RING_R} fill="none" stroke="#facc15" strokeWidth="3.2"
+              strokeDasharray="3.5 3.5" strokeLinecap="round" opacity="0.85"
+            />
+          ) : (
+            <circle
+              className="ep-circle-ring"
+              cx="50" cy="50" r={RING_R} fill="none" stroke={ringColor} strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeDasharray={RING_C}
+              strokeDashoffset={RING_C * (1 - Math.max(0, Math.min(1, prog.fraction)))}
+            />
+          )}
+          {/* TP milestone markers on the ring: TP1 right, TP2 bottom, TP3 left */}
+          {variant !== "upcoming" &&
+            [
+              { hit: s.hit_tp1, angle: 90 },
+              { hit: s.hit_tp2, angle: 180 },
+              { hit: s.hit_tp3, angle: 270 },
+            ].map((m, i) => {
+              const rad = (m.angle * Math.PI) / 180;
+              return (
+                <circle
+                  key={i}
+                  cx={50 + RING_R * Math.cos(rad)}
+                  cy={50 + RING_R * Math.sin(rad)}
+                  r="2.1"
+                  fill={m.hit ? "#34d399" : "#0b1220"}
+                  stroke={m.hit ? "#a7f3d0" : "rgba(250,204,21,0.7)"}
+                  strokeWidth="0.8"
+                />
+              );
+            })}
+        </svg>
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(prog.fraction * 100)}
+          aria-label={
+            variant === "upcoming"
+              ? "Upcoming signal, not yet published"
+              : prog.tone === "red"
+                ? `Progress toward stop loss: ${Math.round(prog.fraction * 100)}%`
+                : `Progress toward take profit: ${Math.round(prog.fraction * 100)}%`
+          }
+          className="absolute inset-[4.5%] flex flex-col items-center justify-center overflow-hidden rounded-full border border-white/10 bg-gradient-to-b from-[#0d1626] via-[#081120] to-[#050b16] px-[13%] py-[9%] text-center shadow-inner"
+        >
+          <div
+            aria-hidden
+            className={`pointer-events-none absolute inset-x-8 top-0 h-16 rounded-full blur-2xl ${
+              buy ? "bg-emerald-400/15" : "bg-rose-500/15"
+            }`}
+          />
+          <h3 className="relative text-[clamp(1.05rem,5.5vw,1.45rem)] font-black leading-none tracking-tight text-white">
+            {symbol}
+          </h3>
+          <div className="relative mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-black ${buy ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200"}`}>
+              {buy ? "▲ BUY" : "▼ SELL"}
+            </span>
+            <span className="rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-0.5 text-[10px] font-black text-yellow-200">
+              Grade {gradeOf(s)}{conf !== null ? ` · ${conf}%` : ""}
+            </span>
+          </div>
+          <p className="relative mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {s.strategyName || s.strategy || "AI Engine"} · {s.timeframe || "15m"} ·{" "}
+            {variant === "closed" ? timeAgo(s.closed_at || s.created_at) : timeAgo(s.created_at)}
+          </p>
+
+          {locked ? (
+            <div className="relative mt-3">
+              <p className="text-2xl" aria-hidden>🔒</p>
+              <p className="mt-1 text-xs font-black text-white">Entry, SL and TP hidden</p>
+            </div>
+          ) : (
+            <ol className="relative mt-2.5 w-full space-y-1">
+              {ladder.map((row) => (
+                <li
+                  key={row.label}
+                  className={`flex items-center justify-between rounded-full border px-3 py-[3px] text-[clamp(0.68rem,3.4vw,0.82rem)] ${
+                    row.hit
+                      ? row.danger
+                        ? "border-rose-300/40 bg-rose-500/15"
+                        : "border-emerald-300/40 bg-emerald-400/15"
+                      : "border-white/5 bg-black/35"
+                  }`}
+                >
+                  <span className={`font-black uppercase tracking-widest ${row.danger ? "text-rose-300" : "text-slate-400"}`}>
+                    {row.label}{row.hit ? " ✓" : ""}
+                  </span>
+                  <span className="font-black tabular-nums text-white">
+                    {fmt(row.value)}
+                    {row.rr != null ? <span className="ml-1.5 text-[10px] font-bold text-yellow-200">{row.rr}R</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {(s.reason || s.note || s.pattern) && !locked && (
+            <p className="relative mt-2 line-clamp-2 max-w-[92%] text-[11px] leading-snug text-slate-300">
+              {s.reason || s.note || s.pattern}
+            </p>
+          )}
+          <span
+            className={`relative mt-2 inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest ${
+              variant === "upcoming"
+                ? "border-yellow-300/40 bg-yellow-400/10 text-yellow-200"
+                : prog.tone === "red"
+                  ? "border-rose-300/40 bg-rose-500/15 text-rose-200"
+                  : prog.tone === "green"
+                    ? "border-emerald-300/40 bg-emerald-400/15 text-emerald-200"
+                    : "border-white/20 bg-white/10 text-slate-200"
+            }`}
+          >
+            {statusLabel}
+          </span>
+          {footer && <div className="relative mt-2 w-[86%]">{footer}</div>}
+        </div>
+      </div>
+      <span className="sr-only">{ariaSummary}</span>
+    </article>
+  );
+}
