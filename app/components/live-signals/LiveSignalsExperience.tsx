@@ -60,7 +60,7 @@ type EngineHealth = {
   last_error?: string | null;
   strategyA?: StrategyScan | null;
   strategyC?: StrategyScan | null;
-  would_create?: { symbol: string; direction: string; strategy?: string }[];
+  would_create?: { symbol: string; direction: string; strategy?: string; entry?: string | number; detectedAt?: string }[];
   pairs_configured?: number;
 };
 type SystemStatus = {
@@ -69,6 +69,7 @@ type SystemStatus = {
   activeSignals?: number;
   engineHealth?: EngineHealth;
   databaseHealth?: { ok?: boolean; host?: string; error?: string | null };
+  serverTimeUTC?: string;
 };
 
 type Popup = {
@@ -142,6 +143,12 @@ export default function LiveSignalsExperience({
   const [popups, setPopups] = useState<Popup[]>([]);
   const [soundOn, setSoundOn] = useState(false);
   const [highlight, setHighlight] = useState<string>("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [goldTicks, setGoldTicks] = useState<{ t: number; v: number }[]>([]);
+  useEffect(() => {
+    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
   const seenActive = useRef<Set<string> | null>(null);
   const seenClosed = useRef<Set<string> | null>(null);
   const soundRef = useRef(false);
@@ -240,7 +247,16 @@ export default function LiveSignalsExperience({
       }
       setClosed(rows);
     }
-    if (pr) setPrices(pr);
+    if (pr) {
+      setPrices(pr);
+      const gold = num(pr["XAU/USD"]);
+      if (gold !== null) {
+        setGoldTicks((prev) => {
+          if (prev.length && prev[prev.length - 1].v === gold) return prev;
+          return [...prev, { t: Date.now(), v: gold }].slice(-40);
+        });
+      }
+    }
     if (st) setStatus(st);
     setLoading(false);
   }, [enqueuePopups]);
@@ -266,7 +282,7 @@ export default function LiveSignalsExperience({
 
   const engine = status?.engineHealth;
   const dbDown = status?.database && status.database !== "connected";
-  const wouldCreate = engine?.would_create || [];
+  const wouldCreate = useMemo(() => engine?.would_create || [], [engine]);
   const rejectSummary = useMemo(() => {
     const counts: Record<string, number> = {};
     [engine?.strategyA, engine?.strategyC].forEach((scan) => {
@@ -276,6 +292,34 @@ export default function LiveSignalsExperience({
     });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
   }, [engine]);
+
+  const topSignal = useMemo(() => {
+    if (!signals.length) return null;
+    return [...signals].sort((a, b) => {
+      const goldBoost = (x: LiveSignal) => (String(x.symbol || "").includes("XAU") ? 1000 : 0);
+      return goldBoost(b) + (num(b.confidenceScore ?? b.confidence ?? b.score) ?? 0)
+        - (goldBoost(a) + (num(a.confidenceScore ?? a.confidence ?? a.score) ?? 0));
+    })[0];
+  }, [signals]);
+  const breadth = useMemo(() => {
+    const pool = signals.length
+      ? signals.map((x) => String(x.direction || ""))
+      : wouldCreate.map((x) => String(x.direction || ""));
+    const buys = pool.filter((d) => d.toUpperCase().includes("BUY")).length;
+    const sells = pool.filter((d) => d.toUpperCase().includes("SELL")).length;
+    return { buys, sells, total: buys + sells, fromSignals: signals.length > 0 };
+  }, [signals, wouldCreate]);
+  const goldDetail = useMemo(() => {
+    const all = [...(engine?.strategyA?.details || []), ...(engine?.strategyC?.details || [])];
+    return all.find((d) => d.symbol === "XAU/USD") || null;
+  }, [engine]);
+  const nextScanMs = engine?.next_scan_due_at ? new Date(engine.next_scan_due_at).getTime() - nowMs : null;
+  const countdown =
+    nextScanMs === null || !Number.isFinite(nextScanMs)
+      ? "—"
+      : nextScanMs <= 0
+        ? "due now"
+        : `${String(Math.floor(nextScanMs / 60000)).padStart(2, "0")}:${String(Math.floor((nextScanMs % 60000) / 1000)).padStart(2, "0")}`;
 
   const viewSignal = (s: LiveSignal) => {
     const key = signalKey(s);
@@ -293,8 +337,14 @@ export default function LiveSignalsExperience({
         .ep-signal-in { animation: ep-signal-in .55s cubic-bezier(.22,1,.36,1) both; }
         .ep-popup-in { animation: ep-popup-in .45s cubic-bezier(.22,1,.36,1) both; }
         .ep-bar-grow { animation: ep-bar-grow .9s cubic-bezier(.22,1,.36,1) both; }
+        @keyframes ep-check-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+        @keyframes ep-verdict-glow { 0%,100% { box-shadow: 0 0 0 1px rgba(250,204,21,.25), 0 18px 50px -18px rgba(250,204,21,.45); } 50% { box-shadow: 0 0 0 1px rgba(250,204,21,.5), 0 18px 60px -14px rgba(250,204,21,.65); } }
+        @keyframes ep-scan-sweep { from { transform: translateX(-100%);} to { transform: translateX(240%);} }
+        .ep-check-in { animation: ep-check-in .5s cubic-bezier(.22,1,.36,1) both; }
+        .ep-verdict-glow { animation: ep-verdict-glow 3.2s ease-in-out infinite; }
+        .ep-scan-sweep { animation: ep-scan-sweep 2.6s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) {
-          .ep-signal-in, .ep-popup-in, .ep-bar-grow { animation: none !important; }
+          .ep-signal-in, .ep-popup-in, .ep-bar-grow, .ep-check-in, .ep-verdict-glow, .ep-scan-sweep { animation: none !important; }
         }
       `}</style>
 
@@ -342,6 +392,34 @@ export default function LiveSignalsExperience({
             </div>
           ))}
         </div>
+      </section>
+
+
+      {/* Decision terminal */}
+      <section className="grid gap-3 lg:grid-cols-5" aria-label="Signal decision terminal">
+        <VerdictCard
+          top={topSignal}
+          locked={topSignal ? isLocked(topSignal, isPremium, unlockedSignals) : false}
+          dbDown={!!dbDown}
+          wouldCount={wouldCreate.length}
+          goldWould={wouldCreate.find((w) => w.symbol === "XAU/USD") || null}
+          lastScan={engine?.last_scan_finished_at}
+          countdown={countdown}
+          onView={topSignal ? () => viewSignal(topSignal) : undefined}
+        />
+        <div className="space-y-3 lg:col-span-2">
+          <GoldPanel price={prices["XAU/USD"]} ticks={goldTicks} detail={goldDetail} />
+          <SessionClocks nowMs={nowMs} />
+          <BreadthPanel breadth={breadth} dbDown={!!dbDown} />
+        </div>
+        <AiChecklist
+          detail={goldDetail}
+          dbDown={!!dbDown}
+          wouldCount={wouldCreate.length}
+          hasSignal={!!topSignal}
+          engineStatus={engine?.status}
+          lastScan={engine?.last_scan_finished_at}
+        />
       </section>
 
       {/* Engine status */}
@@ -745,5 +823,234 @@ function SignalCard({
         </ul>
       )}
     </article>
+  );
+}
+
+const SESSIONS = [
+  { name: "Sydney", start: 21, end: 6 },
+  { name: "Tokyo", start: 0, end: 9 },
+  { name: "London", start: 8, end: 17 },
+  { name: "New York", start: 13, end: 22 },
+] as const;
+
+function sessionOpen(start: number, end: number, hourUtc: number): boolean {
+  return start < end ? hourUtc >= start && hourUtc < end : hourUtc >= start || hourUtc < end;
+}
+
+function SessionClocks({ nowMs }: { nowMs: number }) {
+  const d = new Date(nowMs);
+  const hour = d.getUTCHours() + d.getUTCMinutes() / 60;
+  const utc = d.toLocaleTimeString("en-GB", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl" aria-label="Market sessions">
+      <div className="flex items-center justify-between">
+        <h3 className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-300">Market sessions</h3>
+        <span className="font-mono text-xs font-bold text-yellow-200">{utc} UTC</span>
+      </div>
+      <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+        {SESSIONS.map((s) => {
+          const open = sessionOpen(s.start, s.end, hour);
+          return (
+            <div key={s.name} className={`rounded-2xl border px-1 py-2.5 ${open ? "border-emerald-300/35 bg-emerald-400/10" : "border-white/5 bg-black/30 opacity-60"}`}>
+              <span className={`mx-auto block h-1.5 w-1.5 rounded-full ${open ? "bg-emerald-400" : "bg-slate-600"}`} aria-hidden />
+              <p className="mt-1.5 text-[11px] font-black text-white">{s.name}</p>
+              <p className={`text-[10px] font-black uppercase tracking-widest ${open ? "text-emerald-300" : "text-slate-500"}`}>{open ? "Open" : "Closed"}</p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function GoldPanel({ price, ticks, detail }: { price: string | number | null | undefined; ticks: { t: number; v: number }[]; detail: ScanDetail | null }) {
+  const v = num(price);
+  const first = ticks[0]?.v;
+  const changePct = v !== null && first ? ((v - first) / first) * 100 : null;
+  const momentum = changePct === null ? null : Math.max(-100, Math.min(100, changePct * 40));
+  const points = useMemo(() => {
+    if (ticks.length < 2) return "";
+    const vals = ticks.map((x) => x.v);
+    const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
+    return ticks.map((x, i) => `${(i / (ticks.length - 1)) * 100},${34 - ((x.v - min) / span) * 30}`).join(" ");
+  }, [ticks]);
+  return (
+    <section className="relative overflow-hidden rounded-3xl border border-yellow-300/30 bg-gradient-to-br from-yellow-400/[0.14] via-black/40 to-emerald-400/[0.07] p-4" aria-label="Gold focus">
+      <div className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-yellow-200/[0.07] to-transparent ep-scan-sweep" aria-hidden />
+      <div className="relative flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-[11px] font-black uppercase tracking-[0.22em] text-yellow-300">Gold focus · XAU/USD</h3>
+          <p className="mt-1 text-3xl font-black tracking-tight text-white">{v !== null ? `$${fmt(v)}` : "Unavailable"}</p>
+          <p className="mt-0.5 text-xs font-bold text-slate-400">
+            {v === null ? "Live gold feed not responding — no price is invented." : detail?.trend ? `Scanner trend: ${detail.trend}${detail.rsi != null ? ` · RSI ${detail.rsi}` : ""}` : "Live spot price from the EasyPips API."}
+          </p>
+        </div>
+        {changePct !== null && (
+          <span className={`rounded-full border px-2.5 py-1 text-xs font-black ${changePct >= 0 ? "border-emerald-300/40 bg-emerald-400/10 text-emerald-200" : "border-rose-300/40 bg-rose-500/10 text-rose-200"}`}>
+            {changePct >= 0 ? "▲" : "▼"} {Math.abs(changePct).toFixed(3)}%
+          </span>
+        )}
+      </div>
+      {points ? (
+        <svg viewBox="0 0 100 38" className="relative mt-3 h-14 w-full" role="img" aria-label="Gold price ticks collected on this page">
+          <polyline points={points} fill="none" stroke="#facc15" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+      ) : (
+        <p className="relative mt-3 text-xs font-bold text-slate-500">Collecting live ticks… chart draws from real prices polled on this page.</p>
+      )}
+      <div className="relative mt-2">
+        <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-slate-400">
+          <span>Session tick momentum</span>
+          <span>{momentum === null ? "—" : momentum >= 0 ? "Bullish ticks" : "Bearish ticks"}</span>
+        </div>
+        <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="absolute inset-y-0 left-1/2 w-px bg-white/40" aria-hidden />
+          {momentum !== null && (
+            <div
+              className={`absolute inset-y-0 rounded-full transition-all duration-700 ${momentum >= 0 ? "left-1/2 bg-gradient-to-r from-yellow-300 to-emerald-300" : "bg-gradient-to-l from-yellow-300 to-rose-400"}`}
+              style={momentum >= 0 ? { width: `${momentum / 2}%` } : { right: "50%", width: `${Math.abs(momentum) / 2}%` }}
+            />
+          )}
+        </div>
+        <p className="mt-1 text-[10px] font-bold text-slate-500">Computed only from live gold ticks seen on this page — not crowd sentiment.</p>
+      </div>
+    </section>
+  );
+}
+
+function BreadthPanel({ breadth, dbDown }: { breadth: { buys: number; sells: number; total: number; fromSignals: boolean }; dbDown: boolean }) {
+  const buyPct = breadth.total ? Math.round((breadth.buys / breadth.total) * 100) : null;
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl" aria-label="Scanner breadth">
+      <h3 className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-300">Scanner breadth</h3>
+      {buyPct === null ? (
+        <p className="mt-2 text-sm font-bold text-slate-400">No passing setups on the last scan — no breadth to show.</p>
+      ) : (
+        <>
+          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${breadth.buys} buy setups, ${breadth.sells} sell setups`}>
+            <div className="bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-700" style={{ width: `${buyPct}%` }} />
+            <div className="bg-gradient-to-r from-rose-400 to-rose-600 transition-all duration-700" style={{ width: `${100 - buyPct}%` }} />
+          </div>
+          <div className="mt-2 flex justify-between text-xs font-black">
+            <span className="text-emerald-300">BUY setups · {breadth.buys}</span>
+            <span className="text-rose-300">{breadth.sells} · SELL setups</span>
+          </div>
+          <p className="mt-1 text-[10px] font-bold text-slate-500">
+            {breadth.fromSignals ? "From live published signals." : dbDown ? "From setups that passed the last scan but could not be saved — unpublished." : "From the last scan."} Real counts, not sentiment polling.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function AiChecklist({ detail, dbDown, wouldCount, hasSignal, engineStatus, lastScan }: {
+  detail: ScanDetail | null; dbDown: boolean; wouldCount: number; hasSignal: boolean; engineStatus?: string; lastScan?: string | null;
+}) {
+  const steps: { label: string; detail: string; state: "ok" | "warn" | "wait" }[] = [
+    { label: "Live data feed", detail: detail ? `Gold candles read · ${detail.outcome.replace(/_/g, " ")}` : "Waiting for scan detail", state: detail ? "ok" : "wait" },
+    { label: "Trend check", detail: detail?.trend ? `Gold trend is ${detail.trend}` : "No trend read yet", state: detail?.trend ? "ok" : "wait" },
+    { label: "Momentum (RSI)", detail: detail?.rsi != null ? `RSI ${detail.rsi}` : "RSI unavailable", state: detail?.rsi != null ? "ok" : "wait" },
+    { label: "Structure & quality gate", detail: wouldCount ? `${wouldCount} setup${wouldCount === 1 ? "" : "s"} passed every check` : "No setup passed the gate", state: wouldCount || hasSignal ? "ok" : "warn" },
+    { label: "Risk plan", detail: "Entry, stop and targets set before any publish", state: "ok" },
+    { label: "Publish verdict", detail: hasSignal ? "Signal live below" : dbDown ? "Blocked — database unreachable, nothing published" : "WAIT — quality over quantity", state: hasSignal ? "ok" : "warn" },
+  ];
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl lg:col-span-5" aria-label="AI checks">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[11px] font-black uppercase tracking-[0.22em] text-slate-300">AI checks · gold</h3>
+        <span className="text-[11px] font-bold text-slate-500">Engine {engineStatus || "—"} · scanned {timeAgo(lastScan)}</span>
+      </div>
+      <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {steps.map((step, i) => (
+          <li key={step.label} style={{ animationDelay: `${i * 140}ms` }} className="ep-check-in flex items-start gap-3 rounded-2xl border border-white/5 bg-black/30 px-3.5 py-2.5">
+            <span aria-hidden className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${step.state === "ok" ? "bg-emerald-400/20 text-emerald-200" : step.state === "warn" ? "bg-yellow-400/20 text-yellow-200" : "bg-white/10 text-slate-400"}`}>
+              {step.state === "ok" ? "✓" : step.state === "warn" ? "!" : "…"}
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-black text-white">{step.label}</span>
+              <span className="block text-xs font-bold leading-5 text-slate-400">{step.detail}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[11px] font-bold leading-5 text-slate-500">One verdict, no contradictions: if a check blocks publishing, the verdict says WAIT and says why.</p>
+    </section>
+  );
+}
+
+function VerdictCard({ top, locked, dbDown, wouldCount, goldWould, lastScan, countdown, onView }: {
+  top: LiveSignal | null; locked: boolean; dbDown: boolean; wouldCount: number;
+  goldWould: { symbol: string; direction: string } | null; lastScan?: string | null; countdown: string; onView?: () => void;
+}) {
+  const buy = top ? String(top.direction || "").toUpperCase().includes("BUY") : false;
+  const verdict = top ? (buy ? "BUY" : "SELL") : "WAIT";
+  const conf = top ? num(top.confidenceScore ?? top.confidence ?? top.score) : null;
+  return (
+    <section className="ep-verdict-glow relative overflow-hidden rounded-3xl border border-yellow-300/35 bg-gradient-to-br from-yellow-400/[0.16] via-[#0a0f16] to-emerald-400/[0.08] p-5 sm:p-6 lg:col-span-3" aria-label="Top signal verdict">
+      <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-yellow-400/15 blur-3xl" aria-hidden />
+      <div className="relative flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-black uppercase tracking-[0.24em] text-yellow-300">EasyPips verdict terminal</p>
+          <p className="mt-1 text-xs font-bold text-slate-400">Last scan {timeAgo(lastScan)} · next scan <span className="font-mono font-black text-yellow-200">{countdown}</span></p>
+        </div>
+        <span className={`rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-widest ${top ? "border-emerald-300/40 bg-emerald-400/10 text-emerald-200" : "border-yellow-300/40 bg-yellow-400/10 text-yellow-200"}`}>
+          {top ? "Live signal" : dbDown ? "Publishing blocked" : "Scanning"}
+        </span>
+      </div>
+
+      <div className="relative mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
+        <p className={`text-6xl font-black tracking-tight sm:text-7xl ${top ? (buy ? "text-emerald-300" : "text-rose-300") : "bg-gradient-to-r from-yellow-200 to-amber-400 bg-clip-text text-transparent"}`}>
+          {verdict}
+        </p>
+        <div className="pb-2">
+          <p className="text-xl font-black text-white">{top ? top.symbol || top.pair_name : "No published signal"}</p>
+          <p className="text-sm font-bold text-slate-400">
+            {top
+              ? `${top.strategyName || top.strategy || "AI Engine"} · Grade ${gradeOf(top)}${conf !== null ? ` · ${conf}% confidence` : ""}`
+              : dbDown
+                ? `${wouldCount} setup${wouldCount === 1 ? "" : "s"} passed the last scan${goldWould ? `, including gold ${goldWould.direction}` : ""} — unpublished while the database is unreachable.`
+                : "No setup passed every quality check on the last scan. Waiting is a position."}
+          </p>
+        </div>
+      </div>
+
+      {top && !locked && (
+        <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {[
+            ["Entry", top.entry], ["Stop loss", top.sl], ["TP1", top.tp1], ["TP2", top.tp2], ["TP3", top.tp3],
+          ].map(([label, value]) => (
+            <div key={String(label)} className="rounded-2xl border border-white/10 bg-black/40 px-3 py-2.5 text-center">
+              <p className={`text-[10px] font-black uppercase tracking-widest ${label === "Stop loss" ? "text-rose-300" : "text-slate-400"}`}>{label}</p>
+              <p className="mt-0.5 font-black text-white">{fmt(value)}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {top && locked && (
+        <p className="relative mt-5 rounded-2xl border border-yellow-300/30 bg-black/40 px-4 py-3 text-sm font-bold text-slate-300">
+          🔒 Entry, stop and targets are coin-locked on this signal — unlock it in the card below.
+        </p>
+      )}
+      {top && (top.reason || top.note) && !locked && (
+        <p className="relative mt-4 text-sm leading-6 text-slate-300">{top.reason || top.note}</p>
+      )}
+      <div className="relative mt-5 flex flex-wrap gap-2">
+        {top && onView && (
+          <button type="button" onClick={onView} className="rounded-xl bg-gradient-to-r from-yellow-300 to-amber-500 px-5 py-2.5 text-sm font-black text-black shadow-lg shadow-yellow-500/25 transition hover:scale-[1.03]">
+            View full signal ↓
+          </button>
+        )}
+        <Link href="/pricing" className="rounded-xl border border-yellow-300/40 bg-yellow-400/10 px-5 py-2.5 text-sm font-black text-yellow-200 transition hover:bg-yellow-400/20">
+          $1.50 a signal · no subscription
+        </Link>
+        <Link href="/" className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-black text-slate-200 transition hover:bg-white/10">
+          ← Home
+        </Link>
+      </div>
+      <p className="relative mt-4 text-[11px] font-bold leading-5 text-slate-500">
+        Signals are educational market analysis, not financial advice. Every signal carries a stop loss — never trade money you cannot afford to lose.
+      </p>
+    </section>
   );
 }
