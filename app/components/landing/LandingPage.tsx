@@ -1202,6 +1202,11 @@ function SystemStatusPill() {
       <span className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-slate-300">
         Active signals: {data.activeSignals ?? 0}
       </span>
+      {String(data.database || "").includes("local-sqlite") && (
+        <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-emerald-300">
+          Signals saving in EasyPips own setup ✓
+        </span>
+      )}
       <span
         className={`rounded-full border px-3.5 py-1.5 ${
           engineOk
