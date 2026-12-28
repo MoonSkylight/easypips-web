@@ -19,7 +19,7 @@ import requests
 import tempfile
 import matplotlib.pyplot as plt
 import yfinance as yf
-from strategy_c import generate_strategy_c_signal
+from strategy_c import generate_strategy_c_signal, explain_strategy_c_signal
 from strategy_b import generate_strategy_b_signal
 from strategy_d import generate_strategy_d_signal
 import pandas as pd
@@ -56,6 +56,80 @@ MAX_AI_SIGNALS_PER_STRATEGY = int(os.environ.get("MAX_AI_SIGNALS_PER_STRATEGY", 
 
 YAHOO_CACHE = {}
 YAHOO_CACHE_SECONDS = 1800
+YAHOO_FAILURE_CACHE = {}
+YAHOO_FAILURE_CACHE_SECONDS = 120
+# Per-symbol candle-feed diagnostics, surfaced in /system-status so it is
+# visible WHY the scanner produced no signals (feed down vs no setup).
+DATA_SOURCE_HEALTH = {}
+MAX_CANDLE_AGE_MINUTES = int(os.environ.get("MAX_CANDLE_AGE_MINUTES", "120"))
+
+
+def _record_data_health(yahoo_symbol, source, data=None, error=None):
+    rows = 0
+    last_candle = None
+    if data is not None:
+        try:
+            rows = int(len(data))
+            if rows:
+                last_candle = str(data.index[-1])
+        except Exception:
+            pass
+    DATA_SOURCE_HEALTH[yahoo_symbol] = {
+        "source": source,
+        "rows": rows,
+        "lastCandleAt": last_candle,
+        "error": str(error)[:200] if error else None,
+        "checkedAt": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def fetch_yahoo_chart_history(yahoo_symbol: str, period: str = "7d", interval: str = "15m"):
+    """Candles via Yahoo's chart API directly.
+
+    yfinance's cookie/crumb flow is routinely throttled/blocked from
+    datacenter IPs (Render), which left get_yahoo_history returning empty
+    frames and both strategies rejecting every pair with no explanation
+    (live /strategy-debug: "Not enough data" for all pairs, 28 Dec 2026).
+    The chart endpoint needs only a browser User-Agent.
+    """
+    response = requests.get(
+        f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_symbol}",
+        params={"range": period, "interval": interval},
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
+        timeout=12,
+    )
+    response.raise_for_status()
+    result = (response.json().get("chart") or {}).get("result") or []
+    if not result:
+        return pd.DataFrame()
+    node = result[0]
+    timestamps = node.get("timestamp") or []
+    quote = ((node.get("indicators") or {}).get("quote") or [{}])[0]
+    if not timestamps or not quote.get("close"):
+        return pd.DataFrame()
+    df = pd.DataFrame(
+        {
+            "Open": quote.get("open"),
+            "High": quote.get("high"),
+            "Low": quote.get("low"),
+            "Close": quote.get("close"),
+            "Volume": quote.get("volume") or [0] * len(timestamps),
+        },
+        index=pd.to_datetime(timestamps, unit="s", utc=True),
+    )
+    df = df.dropna(subset=["Open", "High", "Low", "Close"]).sort_index()
+    return df
+
+
+def candle_age_minutes(data):
+    """Age of the newest candle in minutes, or None if unknown."""
+    try:
+        if data is None or len(data) == 0:
+            return None
+        last = pd.to_datetime(data.index[-1], utc=True)
+        return max(0.0, (datetime.now(timezone.utc) - last.to_pydatetime()).total_seconds() / 60)
+    except Exception:
+        return None
 
 YAHOO_TO_FRANKFURTER = {
     "EURUSD=X": ("EUR", "USD"),
@@ -85,10 +159,26 @@ def get_yahoo_history(yahoo_symbol: str, period: str = "7d", interval: str = "15
     if cached and now - cached["time"] < YAHOO_CACHE_SECONDS:
         return cached["data"]
 
+    failed_at = YAHOO_FAILURE_CACHE.get(key)
+    if failed_at and now - failed_at < YAHOO_FAILURE_CACHE_SECONDS and not cached:
+        return pd.DataFrame()
+
+    try:
+        data = fetch_yahoo_chart_history(yahoo_symbol, period=period, interval=interval)
+        if data is not None and not data.empty and len(data) >= 60:
+            YAHOO_CACHE[key] = {"time": now, "data": data}
+            _record_data_health(yahoo_symbol, "yahoo-chart-api", data)
+            return data
+        _record_data_health(yahoo_symbol, "yahoo-chart-api", data, "fewer than 60 candles")
+    except Exception as e:
+        print("Yahoo chart API failed:", yahoo_symbol, str(e))
+        _record_data_health(yahoo_symbol, "yahoo-chart-api", None, e)
+
     try:
         data = yf.Ticker(yahoo_symbol).history(period=period, interval=interval)
         if data is not None and not data.empty and len(data) >= 60:
             YAHOO_CACHE[key] = {"time": now, "data": data}
+            _record_data_health(yahoo_symbol, "yfinance", data)
             return data
     except Exception as e:
         print("Yahoo ticker history failed:", yahoo_symbol, str(e))
@@ -150,9 +240,11 @@ def get_yahoo_history(yahoo_symbol: str, period: str = "7d", interval: str = "15
         print("TwelveData history failed:", yahoo_symbol, str(e))
 
     if cached:
-
+        _record_data_health(yahoo_symbol, "stale-cache", cached["data"], "live sources failed")
         return cached["data"]
 
+    YAHOO_FAILURE_CACHE[key] = now
+    _record_data_health(yahoo_symbol, "none", None, "all candle sources failed or returned <60 rows")
     return pd.DataFrame()
 
 supabase: Client | None = None
@@ -740,14 +832,18 @@ def count_today_approved_signals():
 
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
-    response = (
-        supabase.table("signals")
-        .select("id")
-        .eq("source", "AI Engine")
-        .eq("status", "ACTIVE")
-        .gte("created_at", today_start.isoformat())
-        .execute()
-    )
+    try:
+        response = (
+            supabase.table("signals")
+            .select("id")
+            .eq("source", "AI Engine")
+            .eq("status", "ACTIVE")
+            .gte("created_at", today_start.isoformat())
+            .execute()
+        )
+    except Exception as e:
+        print("count_today_approved_signals failed:", str(e))
+        return 0
 
     return len(response.data or [])
 
@@ -824,15 +920,19 @@ def cooldown_duplicate_exists(symbol: str, strategy: str, direction: str):
 
     since = datetime.now(timezone.utc) - timedelta(minutes=SIGNAL_COOLDOWN_MINUTES)
 
-    response = (
-        supabase.table("signals")
-        .select("id")
-        .eq("symbol", symbol)
-        .eq("strategy", strategy)
-        .eq("direction", direction)
-        .gte("created_at", since.isoformat())
-        .execute()
-    )
+    try:
+        response = (
+            supabase.table("signals")
+            .select("id")
+            .eq("symbol", symbol)
+            .eq("strategy", strategy)
+            .eq("direction", direction)
+            .gte("created_at", since.isoformat())
+            .execute()
+        )
+    except Exception as e:
+        print("cooldown_duplicate_exists failed:", str(e))
+        return False
 
     return len(response.data or []) > 0
 
@@ -961,23 +1061,42 @@ def insert_signal(signal: dict, send_alert: bool = True):
         return None
 
 def approve_and_insert_signal(signal: dict):
-    insert_signal(signal, send_alert=True)
+    """Quality-gate, then insert. Returns (saved, reason).
+
+    Previously this always returned Approved and callers counted the
+    signal as created even when the database insert failed, masking
+    outages. "created" now means actually saved.
+    """
+    approved, reason = quality_gate(signal)
+    if not approved:
+        return False, reason
+    saved = insert_signal(signal, send_alert=True)
+    if not saved:
+        return False, "database_unreachable: setup passed but could not be saved"
     return True, "Approved"
 
 
 
 def generate_strategy_c_signals():
-    """
-    Strategy C safe scanner.
-    Keeps all Strategy C features, but avoids repeated Supabase calls.
+    """Strategy C scanner with per-pair reject diagnostics.
+
+    Previously pairs with missing data or no setup were skipped with a
+    bare `continue`, so engineHealth showed created=0/rejected=0 and
+    there was no way to tell a dead data feed from a quiet market.
     """
     created = 0
     rejected = 0
+    would_create = []
+    reasons = {}
+    details = []
+
+    def note(symbol, outcome, reason):
+        key = reason.split(" (")[0].split(":")[0]
+        reasons[key] = reasons.get(key, 0) + 1
+        details.append({"symbol": symbol, "outcome": outcome, "reason": reason})
 
     try:
         existing_c = get_active_signals(source="AI Engine", strategy="Strategy C")
-        # Strategy C must scan all supported pairs.
-        # Do not cap Strategy C globally; only avoid duplicate active signals per symbol.
         existing_symbols = set([s.get("symbol") for s in existing_c])
     except Exception as e:
         print("Strategy C pre-check failed:", str(e))
@@ -987,26 +1106,37 @@ def generate_strategy_c_signals():
         try:
             if symbol in existing_symbols:
                 rejected += 1
+                note(symbol, "rejected", "duplicate_active_signal")
                 continue
 
             data = get_yahoo_history(yahoo_symbol, period="7d", interval="15m")
 
             if data is None or data.empty or len(data) < 100:
+                rejected += 1
+                note(symbol, "rejected", "insufficient_candle_data")
                 continue
 
-            setup = generate_strategy_c_signal(data, symbol)
+            age = candle_age_minutes(data)
+            if age is not None and age > MAX_CANDLE_AGE_MINUTES:
+                rejected += 1
+                note(symbol, "rejected", f"stale_candles_market_closed ({int(age)}m old)")
+                continue
+
+            setup, why = explain_strategy_c_signal(data, symbol)
 
             if not setup:
+                rejected += 1
+                note(symbol, "rejected", why or "no_setup")
                 continue
 
             entry = float(setup["entry"])
             sl = float(setup["sl"])
             direction = setup["direction"]
-
             risk = abs(entry - sl)
 
             if risk <= 0:
                 rejected += 1
+                note(symbol, "rejected", "invalid_risk_distance")
                 continue
 
             if direction == "BUY":
@@ -1042,15 +1172,41 @@ def generate_strategy_c_signals():
                 "telegram_sent": False,
             }
 
-            insert_signal(new_signal, send_alert=True)
-            created += 1
+            approved, reason = quality_gate(new_signal)
+            if not approved:
+                rejected += 1
+                note(symbol, "rejected", f"quality_gate: {reason}")
+                continue
+
+            saved = insert_signal(new_signal, send_alert=True)
+            if saved:
+                created += 1
+                note(symbol, "created", f"{direction} setup saved")
+            else:
+                rejected += 1
+                would_create.append({
+                    "symbol": symbol, "direction": direction,
+                    "entry": new_signal["entry"], "strategy": "Strategy C",
+                    "detectedAt": datetime.now(timezone.utc).isoformat(),
+                    "saved": False,
+                })
+                note(symbol, "would_create", "database_unreachable: setup passed but could not be saved")
 
         except Exception as e:
             print("Strategy C error for", symbol, str(e))
             rejected += 1
+            note(symbol, "rejected", f"error: {str(e)[:120]}")
             continue
 
-    return {"created": created, "rejected": rejected}
+    return {
+        "created": created,
+        "rejected": rejected,
+        "scanned": len(SYMBOLS),
+        "wouldCreate": would_create,
+        "rejectReasons": reasons,
+        "details": details,
+    }
+
 
 def build_ai_signal(symbol: str, analysis: dict):
     direction = str(analysis.get("direction") or "BUY").upper()
@@ -1146,8 +1302,14 @@ def calculate_rsi(close, period: int = 14):
     delta = close.diff()
     gain = delta.where(delta > 0, 0).rolling(period).mean()
     loss = (-delta.where(delta < 0, 0)).rolling(period).mean()
+    # Flat holiday/weekend candles make gain=loss=0 -> NaN RSI, which
+    # silently rejected pairs. Flat market = neutral 50; one-sided = 0/100.
     rs = gain / loss.replace(0, np.nan)
-    return 100 - (100 / (1 + rs))
+    rsi = 100 - (100 / (1 + rs))
+    rsi = rsi.where(~((gain == 0) & (loss == 0)), 50.0)
+    rsi = rsi.where(~((loss == 0) & (gain > 0)), 100.0)
+    rsi = rsi.where(~((gain == 0) & (loss > 0)), 0.0)
+    return rsi
 
 
 def calculate_atr(df, period: int = 14):
@@ -1158,23 +1320,32 @@ def calculate_atr(df, period: int = 14):
     return tr.rolling(period).mean()
 
 
-def analyze_strategy_a(symbol: str, yahoo_symbol: str):
+def analyze_strategy_a_detailed(symbol: str, yahoo_symbol: str):
+    """Returns (analysis_or_None, diagnostic_dict)."""
+    diag = {"symbol": symbol}
     try:
         data = get_yahoo_history(yahoo_symbol, period="7d", interval="15m")
 
         if data is None or data.empty or len(data) < 60:
-            return None
+            diag["reason"] = "insufficient_candle_data"
+            diag["rows"] = 0 if data is None else int(len(data))
+            return None, diag
+
+        age = candle_age_minutes(data)
+        diag["rows"] = int(len(data))
+        diag["lastCandleAt"] = str(data.index[-1])
+        diag["candleAgeMinutes"] = round(age) if age is not None else None
+        if age is not None and age > MAX_CANDLE_AGE_MINUTES:
+            diag["reason"] = f"stale_candles_market_closed ({int(age)}m old)"
+            return None, diag
 
         close = data["Close"]
         ema_fast = close.ewm(span=9, adjust=False).mean().iloc[-1]
         ema_slow = close.ewm(span=21, adjust=False).mean().iloc[-1]
         current = float(close.iloc[-1])
-
-        delta = close.diff()
-        gain = delta.where(delta > 0, 0).rolling(14).mean()
-        loss = (-delta.where(delta < 0, 0)).rolling(14).mean()
-        rs = gain / loss
-        rsi = float((100 - (100 / (1 + rs))).iloc[-1])
+        rsi = float(calculate_rsi(close).iloc[-1])
+        diag["rsi"] = round(rsi, 2) if rsi == rsi else None
+        diag["trend"] = "bullish" if ema_fast > ema_slow else "bearish" if ema_fast < ema_slow else "flat"
 
         if ema_fast > ema_slow and 45 <= rsi <= 78:
             return {
@@ -1183,7 +1354,7 @@ def analyze_strategy_a(symbol: str, yahoo_symbol: str):
                 "confidence": 88,
                 "pattern": "ema_rsi_momentum_buy",
                 "note": f"EMA bullish trend, RSI {rsi:.2f}, positive momentum.",
-            }
+            }, diag
 
         if ema_fast < ema_slow and 22 <= rsi <= 55:
             return {
@@ -1192,41 +1363,57 @@ def analyze_strategy_a(symbol: str, yahoo_symbol: str):
                 "confidence": 88,
                 "pattern": "ema_rsi_momentum_sell",
                 "note": f"EMA bearish trend, RSI {rsi:.2f}, negative momentum.",
-            }
+            }, diag
 
-
-
-
-
-
-
-
-
-
-        return None
+        diag["reason"] = (
+            f"no_setup: {diag['trend']} EMA trend with RSI {diag['rsi']} "
+            "outside BUY 45-78 / SELL 22-55 bands"
+        )
+        return None, diag
     except Exception as e:
         print("Strategy A analysis error:", symbol, str(e))
-        return None
+        diag["reason"] = f"error: {str(e)[:120]}"
+        return None, diag
+
+
+def analyze_strategy_a(symbol: str, yahoo_symbol: str):
+    analysis, _diag = analyze_strategy_a_detailed(symbol, yahoo_symbol)
+    return analysis
 
 def generate_strategy_a_signals():
     created = 0
     rejected = 0
+    would_create = []
+    reasons = {}
+    details = []
+
+    def note(symbol, outcome, reason, diag=None):
+        key = reason.split(" (")[0].split(":")[0]
+        reasons[key] = reasons.get(key, 0) + 1
+        entry = {"symbol": symbol, "outcome": outcome, "reason": reason}
+        if diag:
+            entry.update({k: diag.get(k) for k in ("rsi", "trend", "rows", "lastCandleAt", "candleAgeMinutes")})
+        details.append(entry)
 
     for symbol, yahoo_symbol in SYMBOLS.items():
         if symbol == "USD/CAD":
+            note(symbol, "skipped", "excluded_by_config")
             continue
 
         if active_strategy_signal_exists(symbol, "Strategy A"):
+            rejected += 1
+            note(symbol, "rejected", "duplicate_active_signal")
             continue
 
         if len(get_active_signals(source="AI Engine", strategy="Strategy A")) >= MAX_AI_SIGNALS_PER_STRATEGY:
+            note(symbol, "skipped", "max_active_strategy_a_signals_reached")
             break
 
-        analysis = analyze_strategy_a(symbol, yahoo_symbol)
+        analysis, diag = analyze_strategy_a_detailed(symbol, yahoo_symbol)
 
         if not analysis:
-            print("Strategy A skipped:", symbol, "No valid setup")
             rejected += 1
+            note(symbol, "rejected", diag.get("reason", "no_setup"), diag)
             continue
 
         signal = build_ai_signal(symbol, analysis)
@@ -1234,11 +1421,28 @@ def generate_strategy_a_signals():
 
         if approved:
             created += 1
+            note(symbol, "created", f"{signal['direction']} setup saved", diag)
+        elif reason.startswith("database_unreachable"):
+            rejected += 1
+            would_create.append({
+                "symbol": symbol, "direction": signal["direction"],
+                "entry": signal["entry"], "strategy": "Strategy A",
+                "detectedAt": datetime.now(timezone.utc).isoformat(),
+                "saved": False,
+            })
+            note(symbol, "would_create", reason, diag)
         else:
             rejected += 1
-            print("Strategy A rejected:", symbol, reason)
+            note(symbol, "rejected", f"quality_gate: {reason}", diag)
 
-    return {"created": created, "rejected": rejected}
+    return {
+        "created": created,
+        "rejected": rejected,
+        "scanned": len(SYMBOLS),
+        "wouldCreate": would_create,
+        "rejectReasons": reasons,
+        "details": details,
+    }
 
 
 def generate_strategy_b_signals():
@@ -1929,116 +2133,46 @@ def system_status():
         "lastSignalTime": signals[0].get("created_at") if signals else None,
         "engineHealth": ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else None,
         "databaseHealth": check_database_health(),
+        "dataSources": DATA_SOURCE_HEALTH,
+        # Presence only, never values.
+        "envConfigured": {
+            "SUPABASE_URL": bool(os.environ.get("SUPABASE_URL")),
+            "SUPABASE_KEY": bool(os.environ.get("SUPABASE_KEY")),
+            "TWELVEDATA_API_KEY": bool(os.environ.get("TWELVEDATA_API_KEY")),
+            "TELEGRAM_BOT_TOKEN": bool(os.environ.get("TELEGRAM_BOT_TOKEN")),
+            "TELEGRAM_CHAT_ID": bool(os.environ.get("TELEGRAM_CHAT_ID")),
+        },
         "newsBlackout": news_blackout_status(),
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
 @app.get("/strategy-debug")
 def strategy_debug():
-    results = []
+    """Last-scan diagnostics for every pair (no extra data fetching).
 
-    for symbol, yahoo_symbol in list(SYMBOLS.items())[:3]:
-        item = {
-            "symbol": symbol,
-            "strategyA": {},
-            "strategyB": {},
-        }
-
-        try:
-            data_a = get_yahoo_history(yahoo_symbol, period="5d", interval="15m")
-
-            if data_a.empty or len(data_a) < 80:
-                item["strategyA"] = {"status": "blocked", "reason": "Not enough data"}
-            else:
-                close = data_a["Close"]
-                ema20 = close.ewm(span=20, adjust=False).mean()
-                ema50 = close.ewm(span=50, adjust=False).mean()
-                rsi = calculate_rsi(close)
-
-                price = float(close.iloc[-1])
-                previous = float(close.iloc[-5])
-                e20 = float(ema20.iloc[-1])
-                e50 = float(ema50.iloc[-1])
-                current_rsi = float(rsi.iloc[-1])
-                momentum = price - previous
-
-                analysis_a = analyze_strategy_a(symbol, yahoo_symbol)
-
-                if analysis_a:
-                    reason = analysis_a.get("note")
-                else:
-                    reason = "EMA/RSI/Momentum conditions not aligned"
-
-                    if not (price > e50 and e20 > e50) and not (price < e50 and e20 < e50):
-                        reason = "Trend not aligned with EMA filters"
-                    elif not (30 <= current_rsi <= 70):
-                        reason = "RSI outside strategy range"
-                    elif abs(momentum) <= 0:
-                        reason = "Momentum is flat"
-
-                item["strategyA"] = {
-                    "status": "signal" if analysis_a else "blocked",
-                    "price": format_price(symbol, price),
-                    "ema20": round(e20, 5),
-                    "ema50": round(e50, 5),
-                    "rsi": round(current_rsi, 2),
-                    "momentum": round(momentum, 5),
-                    "reason": reason,
-                }
-
-        except Exception as e:
-            item["strategyA"] = {"status": "error", "reason": str(e)}
-
-        try:
-            data_b = get_yahoo_history(yahoo_symbol, period="15d", interval="15m")
-
-            if data_b.empty or len(data_b) < 220:
-                item["strategyB"] = {"status": "blocked", "reason": "Not enough data"}
-            else:
-                data_b = data_b.dropna().copy()
-                data_b["ema50"] = data_b["Close"].ewm(span=50, adjust=False).mean()
-                data_b["ema200"] = data_b["Close"].ewm(span=200, adjust=False).mean()
-                data_b["atr"] = calculate_atr(data_b)
-
-                latest = data_b.iloc[-1]
-                price = float(latest["Close"])
-                atr = float(latest["atr"])
-
-                trend = "sideways"
-                if price > float(latest["ema50"]) > float(latest["ema200"]):
-                    trend = "bullish"
-                elif price < float(latest["ema50"]) < float(latest["ema200"]):
-                    trend = "bearish"
-
-                analysis_b = generate_strategy_b_signal(data_b, symbol)
-
-                reason = "No valid Strategy B setup"
-
-                if trend == "sideways":
-                    reason = "Trend is sideways"
-                elif analysis_b:
-                    reason = analysis_b.get("pattern") or "Strategy B setup found"
-                else:
-                    reason = "Strategy B quality filters blocked setup"
-
-                item["strategyB"] = {
-                    "status": "signal" if analysis_b else "blocked",
-                    "price": format_price(symbol, price),
-                    "trend": trend,
-                    "atr": round(atr, 5),
-                    "swingLow": swing_low,
-                    "swingHigh": swing_high,
-                    "reason": reason,
-                }
-
-        except Exception as e:
-            item["strategyB"] = {"status": "error", "reason": str(e)}
-
-        results.append(item)
-
+    The old version re-fetched 3 pairs, used different EMA periods than
+    the real strategy, and referenced undefined swing variables.
+    """
+    health = ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else {}
     return {
         "status": "ok",
-        "message": "Strategy debug completed",
-        "results": results,
+        "database": database_status(),
+        "databaseHealth": check_database_health(),
+        "engine": {
+            "status": health.get("status"),
+            "lastScanStartedAt": health.get("last_scan_started_at"),
+            "lastScanFinishedAt": health.get("last_scan_finished_at"),
+            "nextScanDueAt": health.get("next_scan_due_at"),
+            "lastError": health.get("last_error"),
+        },
+        "strategyA": health.get("strategyA"),
+        "strategyC": health.get("strategyC"),
+        "wouldCreate": health.get("would_create") or [],
+        "dataSources": DATA_SOURCE_HEALTH,
+        "note": (
+            "wouldCreate lists setups that passed every strategy/quality "
+            "check but could not be saved because the database is "
+            "unreachable. They are NOT published signals."
+        ),
     }
 
 
@@ -5095,6 +5229,7 @@ ENGINE_HEALTH = {
     "last_error": None,
     "strategyA": None,
     "strategyC": None,
+    "would_create": [],
     "signals_created": 0,
     "pairs_configured": len(SYMBOLS),
     "strategies_scanned": ["Strategy A", "Strategy C"],
@@ -5156,6 +5291,10 @@ def engine_loop():
 
             ENGINE_HEALTH["strategyA"] = strategy_a
             ENGINE_HEALTH["strategyC"] = strategy_c
+            ENGINE_HEALTH["would_create"] = (
+                (strategy_a.get("wouldCreate") or [])
+                + (strategy_c.get("wouldCreate") or [])
+            )
             ENGINE_HEALTH["signals_created"] = int(strategy_a.get("created", 0) or 0) + int(strategy_c.get("created", 0) or 0)
             ENGINE_HEALTH["last_scan_finished_at"] = datetime.now(timezone.utc).isoformat()
             last_signal_check = now
