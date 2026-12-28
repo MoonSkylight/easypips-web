@@ -398,6 +398,10 @@ export default function LiveSignalsExperience({
             <Link href="/" className="rounded-xl border border-yellow-300/40 bg-yellow-400/10 px-4 py-2 text-sm font-black text-yellow-200 transition hover:bg-yellow-400/20">
               ← Home
             </Link>
+            <Link href="/live-stream" className="inline-flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-2 text-sm font-black text-rose-200 transition hover:bg-rose-500/20">
+              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
+              Watch Live
+            </Link>
             <button
               type="button"
               onClick={() => setSoundOn((v) => !v)}

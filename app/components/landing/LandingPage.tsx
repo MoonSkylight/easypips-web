@@ -2107,6 +2107,13 @@ function SiteNav() {
         </div>
         <div className="flex items-center gap-2">
           <Link
+            href="/live-stream"
+            className="hidden items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-2.5 text-sm font-black text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 sm:flex"
+          >
+            <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
+            Watch Live
+          </Link>
+          <Link
             href="/dashboard"
             className="hidden rounded-xl border border-white/15 px-4 py-2.5 text-sm font-black transition hover:border-yellow-300/50 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 sm:block"
           >
@@ -2157,6 +2164,9 @@ function SiteNav() {
           </Link>
           <Link href="/live-signals" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-200 transition hover:bg-white/[0.06] hover:text-yellow-300">
             Live signals desk
+          </Link>
+          <Link href="/live-stream" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-200 transition hover:bg-white/[0.06] hover:text-yellow-300">
+            Watch Live
           </Link>
         </div>
       </div>
@@ -2554,6 +2564,7 @@ export default function LandingPage() {
             </div>
             <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-3 text-sm font-bold text-slate-300">
               <Link href="/live-signals" className="transition hover:text-yellow-300">Live signals</Link>
+              <Link href="/live-stream" className="transition hover:text-yellow-300">Live stream</Link>
               <Link href="/pricing" className="transition hover:text-yellow-300">Pricing</Link>
               <Link href="/dashboard" className="transition hover:text-yellow-300">Dashboard</Link>
               <Link href="/help-center" className="transition hover:text-yellow-300">Help Center</Link>

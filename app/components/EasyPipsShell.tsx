@@ -98,6 +98,7 @@ const NAV = [
   { key: "home", label: "Home", href: "/", icon: "dashboard" },
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { key: "live-signals", label: "Live Signals", href: "/live-signals", icon: "activity" },
+  { key: "live-stream", label: "Live Stream", href: "/live-stream", icon: "activity" },
   { key: "performance", label: "Performance", href: "/performance", icon: "chart" },
 
   { key: "account", label: "Trading Account", href: "/account", icon: "account" },
