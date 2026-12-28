@@ -2,6 +2,9 @@
 
 :root {
   color-scheme: dark;
+  --ep-bg:#030811; --ep-surface:#07101b; --ep-card:rgba(255,255,255,.045);
+  --ep-gold:#facc15; --ep-gold-soft:#fde68a; --ep-emerald:#34d399;
+  --ep-border:rgba(250,204,21,.22); --ep-text:#fff; --ep-muted:#94a3b8;
 }
 
 * {
@@ -330,3 +333,27 @@ input[type="range"].ep-range {
     transition: none;
   }
 }
+
+/* ---- EasyPips unified design system (all pages) ---- */
+.ep-app{background:radial-gradient(900px 480px at 15% -10%,rgba(250,204,21,.10),transparent 60%),radial-gradient(900px 520px at 90% 0%,rgba(52,211,153,.09),transparent 60%),var(--ep-bg);color:var(--ep-text)}
+.ep-app h1,.ep-app h2,.ep-app h3{letter-spacing:-.02em}
+.ep-card{border:1px solid var(--ep-border);background:var(--ep-card);border-radius:1rem;box-shadow:0 18px 50px -24px rgba(0,0,0,.8);backdrop-filter:blur(14px)}
+.ep-btn-gold{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.85rem;border:1px solid rgba(253,230,138,.55);background:linear-gradient(90deg,#fde68a,#facc15,#f59e0b);color:#000;font-weight:900;padding:.65rem 1.1rem;box-shadow:0 12px 32px -12px rgba(250,204,21,.55);transition:transform .2s ease,box-shadow .2s ease}
+.ep-btn-gold:hover{transform:translateY(-1px);box-shadow:0 16px 38px -12px rgba(250,204,21,.7)}
+.ep-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.85rem;border:1px solid var(--ep-border);background:rgba(250,204,21,.08);color:var(--ep-gold-soft);font-weight:900;padding:.65rem 1.1rem;transition:background .2s ease,transform .2s ease}
+.ep-btn-ghost:hover{background:rgba(250,204,21,.16);transform:translateY(-1px)}
+.ep-badge{display:inline-flex;align-items:center;gap:.35rem;border-radius:999px;border:1px solid var(--ep-border);background:rgba(250,204,21,.10);color:var(--ep-gold-soft);font-size:.68rem;font-weight:900;letter-spacing:.14em;text-transform:uppercase;padding:.3rem .7rem}
+.ep-bull{object-fit:contain;filter:drop-shadow(0 6px 16px rgba(250,204,21,.45))}
+.ep-nav-link{transition:background .2s ease,color .2s ease,transform .2s ease}
+.ep-nav-link:hover{transform:translateX(2px)}
+.ep-app input,.ep-app select,.ep-app textarea{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:.8rem;color:#fff;outline:none;transition:border-color .2s ease,box-shadow .2s ease}
+.ep-app input:focus,.ep-app select:focus,.ep-app textarea:focus{border-color:rgba(250,204,21,.65);box-shadow:0 0 0 3px rgba(250,204,21,.15)}
+.ep-app table{border-collapse:collapse;width:100%}
+.ep-app th{font-size:.68rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ep-muted);text-align:left;padding:.6rem .75rem;border-bottom:1px solid var(--ep-border)}
+.ep-app td{padding:.65rem .75rem;border-bottom:1px solid rgba(255,255,255,.06)}
+.ep-app :focus-visible{outline:2px solid var(--ep-gold);outline-offset:2px}
+::selection{background:rgba(250,204,21,.85);color:#000}
+.ep-app ::-webkit-scrollbar{width:10px;height:10px}
+.ep-app ::-webkit-scrollbar-thumb{background:linear-gradient(#facc15,#34d399);border-radius:999px;border:2px solid var(--ep-bg)}
+.ep-app ::-webkit-scrollbar-track{background:rgba(255,255,255,.04)}
+@media (prefers-reduced-motion:reduce){.ep-btn-gold,.ep-btn-ghost,.ep-nav-link{transition:none}.ep-btn-gold:hover,.ep-btn-ghost:hover,.ep-nav-link:hover{transform:none}}

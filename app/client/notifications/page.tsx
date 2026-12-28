@@ -65,7 +65,7 @@ export default function NotificationsPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#030811] p-4 text-white">
+    <main className="min-h-screen ep-app p-4 text-white">
       <div className="mx-auto max-w-5xl space-y-4">
         <section className="rounded-2xl border border-yellow-300/20 bg-white/[0.04] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -9,7 +9,7 @@ export default function BillingPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#030811] px-6 py-10 text-white">
+    <main className="min-h-screen ep-app px-6 py-10 text-white">
       <section className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[2rem] border border-white/10 bg-white/[0.045] p-6 shadow-2xl shadow-black/30">
           <div>

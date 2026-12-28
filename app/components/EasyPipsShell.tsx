@@ -273,9 +273,9 @@ function StatCard({
   icon?: string;
 }) {
   const colors: Record<string, string> = {
-    cyan: "border-cyan-400/20 text-cyan-300",
+    cyan: "border-emerald-400/20 text-emerald-300",
     green: "border-emerald-400/20 text-emerald-300",
-    purple: "border-purple-400/20 text-purple-300",
+    purple: "border-yellow-400/20 text-yellow-300",
     yellow: "border-yellow-300/40  text-yellow-300",
     red: "border-red-400/20 text-red-300",
     orange: "border-orange-400/20 text-orange-300",
@@ -291,7 +291,7 @@ function StatCard({
       </div>
       <p className="mt-1 text-lg font-black leading-none text-white">{value}</p>
       <div className="mt-1.5 h-1 rounded-full bg-black/40">
-        <div className={`h-1 w-1/3 rounded-full ${color === "red" ? "bg-red-400" : color === "yellow" ? "bg-yellow-400" : color === "purple" ? "bg-purple-400" : "bg-emerald-400"}`} />
+        <div className={`h-1 w-1/3 rounded-full ${color === "red" ? "bg-red-400" : color === "yellow" ? "bg-yellow-400" : color === "purple" ? "bg-yellow-400" : "bg-emerald-400"}`} />
       </div>
     </div>
   );
@@ -661,7 +661,7 @@ function Badge({ children, color }: { children: React.ReactNode; color?: string 
   const cls =
     color === "red" ? "bg-red-500/15 text-red-300" :
     color === "yellow" ? "bg-yellow-500/15 text-yellow-300" :
-    color === "blue" ? "bg-cyan-500/15 text-cyan-300" :
+    color === "blue" ? "bg-emerald-500/15 text-emerald-300" :
     "bg-white/10 text-white";
   return <span className={`rounded-full px-3 py-1 text-sm font-black ${cls}`}>{children}</span>;
 }
@@ -1121,7 +1121,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
   );
 
   return (
-    <main className="min-h-screen overflow-y-auto bg-[#030811] text-white">
+    <main className="ep-app min-h-screen overflow-y-auto text-white">
 <style jsx global>{`
   @keyframes ticker {
   0% {
@@ -1136,13 +1136,13 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
       <div className="pointer-events-none fixed inset-0 z-0">
         <div className="absolute left-[-160px] top-[-160px] h-[190px] lg:h-[230px] w-[420px] rounded-full bg-yellow-400/10 blur-[120px]" />
         <div className="absolute right-[-180px] top-[120px] h-[190px] lg:h-[230px] w-[520px] rounded-full bg-emerald-400/10 blur-[140px]" />
-        <div className="absolute bottom-[-220px] left-[35%] h-[190px] lg:h-[230px] w-[520px] rounded-full bg-cyan-400/10 blur-[150px]" />
+        <div className="absolute bottom-[-220px] left-[35%] h-[190px] lg:h-[230px] w-[520px] rounded-full bg-emerald-400/10 blur-[150px]" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.06),transparent_35%)]" />
       </div>
 
       <aside className="fixed left-0 top-0 z-20 hidden h-screen w-[240px] border-r border-white/8 bg-[#07101b]/90 p-2 shadow-lg backdrop-blur-xl xl:block">
         <Link href="/" className="mb-5 flex items-center gap-1.5 px-1" aria-label="EasyPips AI home">
-          <div className="flex h-6 w-6 items-center justify-center rounded-xl bg-gradient-to-br from-yellow-300 to-emerald-300 font-black text-black shadow-lg shadow-yellow-400/15">EP</div>
+          <img src="/easypips-bull-logo.svg" alt="EasyPips golden bull" className="ep-bull h-11 w-11 shrink-0" />
           <div>
             <h1 className="text-sm font-black">
               Easy<span className="text-yellow-300">Pips</span> <span className="text-emerald-300">AI</span>
@@ -1158,7 +1158,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
               <Link
                 key={item.key}
                 href={item.href}
-                className={`group flex h-12 items-center gap-1.5 rounded-xl px-4 py-2 font-black tracking-tight ${
+                className={`ep-nav-link group flex h-12 items-center gap-1.5 rounded-xl px-4 py-2 font-black tracking-tight ${
                   active ? "border border-yellow-400/40 bg-yellow-400/15 text-yellow-300 shadow-lg shadow-yellow-500/5" : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
@@ -1206,10 +1206,10 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
   </div>
 </div>
 
-      <div className="mt-2 overflow-hidden rounded-xl border border-cyan-400/25 bg-gradient-to-br from-cyan-400/[0.10] via-white/[0.03] to-emerald-400/[0.08] p-[1px] shadow-lg shadow-cyan-500/10">
+      <div className="mt-2 overflow-hidden rounded-xl border border-emerald-400/25 bg-gradient-to-br from-emerald-400/[0.10] via-white/[0.03] to-emerald-400/[0.08] p-[1px] shadow-lg shadow-emerald-500/10">
   <div className="relative rounded-xl bg-[#07101b]/95 p-2.5">
     <div className="flex items-center justify-between">
-      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-cyan-300">
+      <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">
         AI Brain
       </p>
 
@@ -1219,7 +1219,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
     </div>
 
     <div className="relative mt-4 flex h-24 items-center justify-center">
-      <div className="absolute left-3 top-3 rounded-lg border border-cyan-400/20 bg-black/30 px-2 py-1 text-[8px] text-cyan-200">
+      <div className="absolute left-3 top-3 rounded-lg border border-emerald-400/20 bg-black/30 px-2 py-1 text-[8px] text-emerald-200">
         NEWS
       </div>
 
@@ -1231,20 +1231,20 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
         PRICE
       </div>
 
-      <div className="absolute right-3 bottom-3 rounded-lg border border-purple-400/20 bg-black/30 px-2 py-1 text-[8px] text-purple-200">
+      <div className="absolute right-3 bottom-3 rounded-lg border border-yellow-400/20 bg-black/30 px-2 py-1 text-[8px] text-yellow-200">
         AI
       </div>
 
-      <div className="absolute h-[1px] w-[82%] bg-gradient-to-r from-cyan-300/0 via-cyan-300/60 to-cyan-300/0"></div>
+      <div className="absolute h-[1px] w-[82%] bg-gradient-to-r from-emerald-300/0 via-emerald-300/60 to-emerald-300/0"></div>
 
       <div className="absolute h-[82%] w-[1px] bg-gradient-to-b from-emerald-300/0 via-emerald-300/60 to-emerald-300/0"></div>
 
-      <div className="relative flex h-14 w-14 items-center justify-center rounded-full border border-cyan-300/40 bg-cyan-400/10 shadow-lg shadow-cyan-400/20">
+      <div className="relative flex h-14 w-14 items-center justify-center rounded-full border border-emerald-300/40 bg-emerald-400/10 shadow-lg shadow-emerald-400/20">
         <div className="absolute h-20 w-20 animate-pulse rounded-full border border-emerald-400/20"></div>
 
-        <div className="absolute h-10 w-10 animate-ping rounded-full border border-cyan-300/20"></div>
+        <div className="absolute h-10 w-10 animate-ping rounded-full border border-emerald-300/20"></div>
 
-        <span className="text-sm font-black text-cyan-100">
+        <span className="text-sm font-black text-emerald-100">
           AI
         </span>
       </div>
@@ -1260,10 +1260,10 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
       </div>
 
       <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full w-[82%] animate-pulse rounded-full bg-gradient-to-r from-cyan-300 via-yellow-300 to-emerald-300"></div>
+        <div className="h-full w-[82%] animate-pulse rounded-full bg-gradient-to-r from-emerald-300 via-yellow-300 to-emerald-300"></div>
       </div>
 
-      <p className="rounded-lg border border-cyan-400/20 bg-black/30 p-2 text-[9px] leading-4 text-slate-400">
+      <p className="rounded-lg border border-emerald-400/20 bg-black/30 p-2 text-[9px] leading-4 text-slate-400">
         Every setup is filtered by score, cooldown, pair quality, volatility and risk controls before publication.
       </p>
     </div>
@@ -1288,12 +1288,12 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
     Forex Active
   </span>
 
-  <span className="rounded-full bg-cyan-400/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-cyan-300">
+  <span className="rounded-full bg-emerald-400/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300">
     Auto Updating
   </span>
 
-  <span className="rounded-full bg-slate-500/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-slate-400">
-    Live Feed
+  <span className="rounded-full bg-yellow-400/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-yellow-300">
+    XAU/USD {livePrices?.["XAU/USD"] ? `$${livePrices["XAU/USD"]}` : "—"}
   </span>
 </div>
   </div>
@@ -1526,9 +1526,9 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
     </p>
 
     <div className="flex flex-wrap items-center justify-center gap-4 font-bold">
-  <a href="/legal/privacy" className="text-emerald-300 hover:text-white">Privacy Policy</a>
-  <a href="/legal/terms" className="text-cyan-300 hover:text-white">Terms of Service</a>
-  <a href="/legal/disclaimer" className="text-red-300 hover:text-white">Risk Disclaimer</a>
+  <a href="/legal/privacy" className="text-yellow-300 hover:text-white">Privacy Policy</a>
+  <a href="/legal/terms" className="text-emerald-300 hover:text-white">Terms of Service</a>
+  <a href="/legal/disclaimer" className="text-slate-300 hover:text-white">Risk Disclaimer</a>
   <a href="/legal/refund-policy" className="text-yellow-300 hover:text-white">Refund Policy</a>
 </div>
   </div>
@@ -2656,7 +2656,7 @@ function HistoryPage({
                     <tr key={r.id || i} className="border-b border-white/5">
                       <td className="p-1.5">{formatDate(r.closed_at || r.created_at)}</td>
                       <td className="p-1.5 text-slate-400">{formatDate(r.published_at || r.created_at)}</td>
-                      <td className="p-1.5 text-cyan-300">{tradeDuration(r.published_at || r.created_at, r.closed_at || r.created_at)}</td>
+                      <td className="p-1.5 text-emerald-300">{tradeDuration(r.published_at || r.created_at, r.closed_at || r.created_at)}</td>
                       <td className="p-1.5 font-black">{r.symbol || r.pair_name}</td>
                       <td className={`p-1.5 font-black ${String(r.direction || "").toUpperCase().includes("SELL") ? "text-red-400" : "text-emerald-400"}`}>{r.direction}</td>
                       <td className="p-1.5">{r.strategy || r.desk}</td>

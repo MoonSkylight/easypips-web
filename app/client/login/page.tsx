@@ -11,7 +11,7 @@ export default function RedirectToAuthPage() {
   }, [router]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#030811] text-white">
+    <main className="flex min-h-screen items-center justify-center ep-app text-white">
       <p className="text-sm font-bold text-slate-400">Redirecting to EasyPips secure access...</p>
     </main>
   );

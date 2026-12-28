@@ -76,7 +76,7 @@ export default function ClientReferralsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#030811] p-4 text-white">
+    <main className="min-h-screen ep-app p-4 text-white">
       <div className="mx-auto max-w-6xl space-y-4">
         <section className="rounded-2xl border border-yellow-300/20 bg-white/[0.04] p-4">
           <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-300">

@@ -255,7 +255,7 @@ const pendingPayments = paymentSubmissions.filter(
 );
 if (!token) {
   return (
-    <main className="min-h-screen bg-[#030811] px-5 py-6 text-white">
+    <main className="min-h-screen ep-app px-5 py-6 text-white">
       <section className="mx-auto flex min-h-[80vh] max-w-xl items-center justify-center">
         <div className="w-full rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-black/30">
           <h1 className="text-3xl font-black">
@@ -303,7 +303,7 @@ if (!token) {
 }
 
 return (
-    <main className="min-h-screen bg-[#030811] px-5 py-6 text-white">
+    <main className="min-h-screen ep-app px-5 py-6 text-white">
       <section className="mx-auto max-w-[1700px]">
         <header className="mb-6 rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/30">
           <div className="flex flex-wrap items-center justify-between gap-4">

@@ -22,7 +22,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#030811] px-6 py-10 text-white">
+    <main className="min-h-screen overflow-hidden ep-app px-6 py-10 text-white">
       <div className="pointer-events-none fixed inset-0">
         <div className="absolute left-[-140px] top-[-140px] h-[420px] w-[420px] rounded-full bg-yellow-400/10 blur-[120px]" />
         <div className="absolute right-[-180px] top-[160px] h-[520px] w-[520px] rounded-full bg-emerald-400/10 blur-[140px]" />

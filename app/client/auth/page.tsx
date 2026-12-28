@@ -141,7 +141,7 @@ export default function ClientAuthPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#030811] px-4 py-8 text-white">
+    <main className="min-h-screen ep-app px-4 py-8 text-white">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl items-center justify-center">
         <div className="grid w-full overflow-hidden rounded-[2rem] border border-yellow-300/15 bg-white/[0.035] shadow-2xl shadow-black/50 lg:grid-cols-2">
           <section className="relative hidden overflow-hidden bg-gradient-to-br from-yellow-300/10 via-emerald-400/5 to-black p-10 lg:block">
