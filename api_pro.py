@@ -53,6 +53,13 @@ MIN_SIGNAL_SCORE = int(os.environ.get("MIN_SIGNAL_SCORE", "88"))
 MAX_SIGNALS_PER_DAY = int(os.environ.get("MAX_SIGNALS_PER_DAY", "5"))
 SIGNAL_COOLDOWN_MINUTES = int(os.environ.get("SIGNAL_COOLDOWN_MINUTES", "180"))
 MAX_AI_SIGNALS_PER_STRATEGY = int(os.environ.get("MAX_AI_SIGNALS_PER_STRATEGY", "4"))
+# Session-aware daily slot reserve (UTC windows, cumulative allowance):
+# Asia (Sydney/Tokyo) 00:00-08:00, London 08:00-13:00, New York 13:00-24:00.
+# EASYPIPS_SESSION_SLOTS="asia,london,newyork" splits MAX_SIGNALS_PER_DAY
+# across the windows; unused slots roll forward automatically because the
+# allowance is cumulative. Default 1/2/2 keeps London + New York supplied
+# instead of the whole cap being spent in the Asian session.
+SESSION_SLOT_BYPASS_SCORE = int(os.environ.get("SESSION_SLOT_BYPASS_SCORE", "92"))
 
 
 YAHOO_CACHE = {}
@@ -1167,6 +1174,59 @@ def get_active_signals(source=None, strategy=None, desk=None):
         print("get_active_signals failed:", str(e))
         return []
 
+def session_slot_allocation():
+    """Per-window slot quotas summing to MAX_SIGNALS_PER_DAY.
+
+    Env EASYPIPS_SESSION_SLOTS="asia,london,newyork" (e.g. "1,2,2").
+    Invalid/mismatched values are normalised: quotas are clamped at zero
+    and the New York window absorbs any remainder so the total daily cap
+    is always exactly MAX_SIGNALS_PER_DAY.
+    """
+    raw = os.environ.get("EASYPIPS_SESSION_SLOTS", "1,2,2")
+    try:
+        quotas = [max(0, int(x.strip())) for x in str(raw).split(",")]
+    except Exception:
+        quotas = []
+    if len(quotas) != 3:
+        quotas = [1, 2, 2]
+    # Scale the default split if the cap was changed without setting quotas.
+    if sum(quotas) != MAX_SIGNALS_PER_DAY and "EASYPIPS_SESSION_SLOTS" not in os.environ:
+        asia = max(1, round(MAX_SIGNALS_PER_DAY * 0.2)) if MAX_SIGNALS_PER_DAY else 0
+        london = max(0, round(MAX_SIGNALS_PER_DAY * 0.4))
+        quotas = [asia, london, max(0, MAX_SIGNALS_PER_DAY - asia - london)]
+    quotas[2] = max(0, MAX_SIGNALS_PER_DAY - quotas[0] - quotas[1])
+    return quotas
+
+
+def session_slot_state(now=None, used=None):
+    """Cumulative slot allowance for the current UTC session window.
+
+    Windows (UTC): Asia 00:00-08:00, London 08:00-13:00,
+    New York 13:00-24:00. Allowance accumulates, so slots unused in Asia
+    are still available in London/New York (roll-forward), while slots
+    reserved for later windows cannot be spent early.
+    """
+    now = now or datetime.now(timezone.utc)
+    quotas = session_slot_allocation()
+    windows = [("Asia (Sydney/Tokyo)", 0, 8), ("London", 8, 13),
+               ("New York", 13, 24)]
+    idx = 0 if now.hour < 8 else 1 if now.hour < 13 else 2
+    allowance = sum(quotas[:idx + 1])
+    reserved = MAX_SIGNALS_PER_DAY - allowance
+    return {
+        "window": windows[idx][0],
+        "windowUTC": f"{windows[idx][1]:02d}:00-{windows[idx][2]:02d}:00",
+        "quotas": {"asia": quotas[0], "london": quotas[1],
+                   "newYork": quotas[2]},
+        "allowance": allowance,
+        "reservedForLaterSessions": reserved,
+        "usedToday": used,
+        "availableNow": (max(0, allowance - used) if used is not None else None),
+        "maxSignalsPerDay": MAX_SIGNALS_PER_DAY,
+        "bypassScore": SESSION_SLOT_BYPASS_SCORE,
+    }
+
+
 def count_today_approved_signals():
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     try:
@@ -1178,6 +1238,12 @@ def count_today_approved_signals():
         # otherwise the cap could be bypassed while they await publishing.
         rows += query_signals(
             {"source": "AI Engine", "status": "UPCOMING"},
+            gte_created_at=today_start.isoformat(),
+        )
+        # Closed today also spent a slot; otherwise a stopped-out signal
+        # would silently refund the daily cap.
+        rows += query_signals(
+            {"source": "AI Engine", "status": "CLOSED"},
             gte_created_at=today_start.isoformat(),
         )
     except Exception as e:
@@ -1263,8 +1329,22 @@ def quality_gate(signal: dict):
     if score < MIN_SIGNAL_SCORE:
         return False, f"Score too low: {score}"
 
-    if count_today_approved_signals() >= MAX_SIGNALS_PER_DAY:
+    used_today = count_today_approved_signals()
+    if used_today >= MAX_SIGNALS_PER_DAY:
         return False, "Daily AI signal limit reached"
+
+    # Session reserve: do not spend London/New York slots in Asia.
+    # Premium signals and grade-A scores (>= SESSION_SLOT_BYPASS_SCORE)
+    # may borrow from the reserve, still within the total daily cap.
+    slots = session_slot_state(used=used_today)
+    may_borrow = bool(signal.get("is_premium")) or score >= SESSION_SLOT_BYPASS_SCORE
+    if used_today >= slots["allowance"] and not may_borrow:
+        return False, (
+            f"Daily slot reserve: {used_today}/{slots['allowance']} slots used "
+            f"in {slots['window']} window ({slots['windowUTC']} UTC); "
+            f"{slots['reservedForLaterSessions']} slot(s) reserved for "
+            "London/New York sessions"
+        )
 
     if cooldown_duplicate_exists(
         symbol=signal.get("symbol"),
@@ -2407,6 +2487,7 @@ def system_status():
             "TELEGRAM_CHAT_ID": bool(os.environ.get("TELEGRAM_CHAT_ID")),
         },
         "newsBlackout": news_blackout_status(),
+        "dailySlots": session_slot_state(used=count_today_approved_signals()),
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
 @app.get("/strategy-debug")
@@ -2609,16 +2690,25 @@ def all_paid_signals():
 
 @app.get("/closed-signals")
 def closed_signals():
-    rows, error = [], None
+    rows, active_rows, error = [], [], None
     try:
         rows = query_signals({"status": "CLOSED"}, order_by="closed_at",
                              desc=True, limit=150)
     except Exception as e:
         error = str(e)
         logger.error("closed-signals query failed: %s", e)
+    try:
+        active_rows = query_signals({"status": "ACTIVE"},
+                                    order_by="created_at", desc=True, limit=150)
+    except Exception as e:
+        logger.error("closed-signals active query failed: %s", e)
+    protected = [r for r in enrich_signals(active_rows) if r.get("isProtected")]
     result = {
         "closedSignals": enrich_signals(rows),
-        "summary": ledger_summary(rows),
+        # TP1/TP2 hit but still running: shown honestly, kept out of the
+        # closed win rate until they actually close.
+        "protectedSignals": protected,
+        "summary": ledger_summary(rows, active_rows),
         "updatedBy": "AI engine loop",
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
         "database": signal_store_status(),
@@ -2648,11 +2738,13 @@ def signals_export():
 
 @app.get("/results-summary")
 def results_summary():
-    """Public ledger summary from real closed rows only. winRate/totalR are
-    null until decided trades exist - never invented."""
+    """Public ledger summary from real rows only. Closed winRate/totalR use
+    closed rows; protectedCount/securedR report TP-hit still-running
+    signals separately. Null until real data exists - never invented."""
     payload = closed_signals()
     return {
         "summary": payload.get("summary") or ledger_summary([]),
+        "protectedSignals": payload.get("protectedSignals") or [],
         "database": payload.get("database", signal_store_status()),
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
@@ -2999,6 +3091,24 @@ def enrich_signal(row):
     outcome = signal_outcome(row)
     out["outcome"] = outcome
 
+    # TP1/TP2-protected: target hit but signal still running. Secured R is
+    # the R multiple locked in at the highest target hit so far; it is NOT
+    # a closed result and must never be counted in the closed win rate.
+    status = str(row.get("status") or "").upper()
+    protected_target = None
+    if status != "CLOSED":
+        if row.get("hit_tp2") or outcome == "TP2":
+            protected_target = "TP2"
+        elif row.get("hit_tp1") or outcome == "TP1":
+            protected_target = "TP1"
+    out["isProtected"] = protected_target is not None
+    out["protectedTarget"] = protected_target
+    out["securedR"] = (rr[protected_target.lower()]
+                       if protected_target else None)
+    out["protectedLabel"] = (
+        f"{protected_target} hit — protected, still running"
+        if protected_target else None)
+
     # R-multiple + pips, only when computable from real fields.
     r_multiple = None
     exit_price = _to_float(row.get("exit_price") or row.get("exit") or row.get("close_price"))
@@ -3006,7 +3116,7 @@ def enrich_signal(row):
         r_multiple = round(sign * (exit_price - entry) / risk, 2)
     elif outcome == "SL":
         r_multiple = -1.0
-    elif outcome in ("TP1", "TP2", "TP3"):
+    elif outcome in ("TP1", "TP2", "TP3") and status == "CLOSED":
         r_multiple = rr[outcome.lower()]
     elif outcome == "BREAKEVEN":
         r_multiple = 0.0
@@ -3027,10 +3137,16 @@ def enrich_signals(rows):
     return [enrich_signal(r) for r in (rows or [])]
 
 
-def ledger_summary(rows):
-    """Summary computed only from real closed rows. winRate is null (not 0,
-    not invented) when there are no decided trades yet."""
+def ledger_summary(rows, active_rows=None):
+    """Summary computed only from real rows. Closed win rate/totalR use
+    closed rows only; TP1/TP2-protected still-running signals are reported
+    separately (protectedCount/securedR) and never counted as closed wins,
+    so there is no double counting when they later close. winRate is null
+    (not 0, not invented) when there are no decided trades yet."""
     enriched = enrich_signals(rows)
+    active_enriched = enrich_signals(active_rows or [])
+    protected = [r for r in active_enriched if r.get("isProtected")]
+    secured = [r["securedR"] for r in protected if r.get("securedR") is not None]
     wins = [r for r in enriched if r.get("outcome") in ("TP1", "TP2", "TP3")]
     losses = [r for r in enriched if r.get("outcome") == "SL"]
     breakeven = [r for r in enriched if r.get("outcome") == "BREAKEVEN"]
@@ -3044,6 +3160,9 @@ def ledger_summary(rows):
         "winRate": round(len(wins) / decided * 100, 2) if decided else None,
         "totalR": round(sum(r_values), 2) if r_values else None,
         "averageR": round(sum(r_values) / len(r_values), 2) if r_values else None,
+        "openCount": len(active_enriched),
+        "protectedCount": len(protected),
+        "securedR": round(sum(secured), 2) if secured else None,
     }
 
 

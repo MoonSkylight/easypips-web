@@ -67,3 +67,32 @@ Supabase is connected when signals are served locally.
 
 Note: client accounts/coins/payments still use Supabase tables; only
 signal publishing/storage is fully self-contained.
+
+## Daily signal slots by session (reserve for London/New York)
+
+The daily cap (`MAX_SIGNALS_PER_DAY`, default 5, UTC day) is split across
+session windows so it cannot all be spent in the Asian session:
+
+| Window (UTC) | Session | Default slots |
+|---|---|---|
+| 00:00-08:00 | Asia (Sydney/Tokyo) | 1 |
+| 08:00-13:00 | London | +2 (cumulative 3) |
+| 13:00-24:00 | New York | +2 (cumulative 5) |
+
+Allowance is cumulative, so unused Asia slots roll forward to London/New
+York automatically. Premium signals and grade-A scores
+(`SESSION_SLOT_BYPASS_SCORE`, default 92) may borrow from the reserve,
+still within the total cap. Configure the split with
+`EASYPIPS_SESSION_SLOTS="asia,london,newyork"` (e.g. `"1,2,2"`); the
+total always normalises to `MAX_SIGNALS_PER_DAY`. Rejections explain the
+reserve, and `/system-status` exposes `dailySlots` (window, allowance,
+used, reserved).
+
+## TP1-protected ledger
+
+Signals that hit TP1/TP2 but are still running are exposed as
+`protectedSignals` on `/closed-signals` and `/results-summary`, with
+`protectedLabel` ("TP1 hit — protected, still running") and `securedR`
+computed from entry/SL/target. Summary fields `protectedCount`,
+`securedR` and `openCount` are separate from the closed win rate/totalR,
+so a protected signal is never double-counted when it later closes.

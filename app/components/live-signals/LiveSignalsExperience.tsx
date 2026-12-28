@@ -39,6 +39,10 @@ export type LiveSignal = {
   created_at?: string;
   closed_at?: string;
   scheduled_publish_time?: string;
+  isProtected?: boolean;
+  protectedTarget?: string | null;
+  securedR?: number | null;
+  protectedLabel?: string | null;
   hit_tp1?: boolean;
   hit_tp2?: boolean;
   hit_tp3?: boolean;
@@ -136,6 +140,11 @@ export default function LiveSignalsExperience({
   const [signals, setSignals] = useState<LiveSignal[]>([]);
   const [upcoming, setUpcoming] = useState<LiveSignal[]>([]);
   const [closed, setClosed] = useState<LiveSignal[]>([]);
+  const [protectedSignals, setProtectedSignals] = useState<LiveSignal[]>([]);
+  const [ledgerSummary, setLedgerSummary] = useState<{
+    wins?: number; losses?: number; winRate?: number | null;
+    totalR?: number | null; protectedCount?: number; securedR?: number | null;
+  } | null>(null);
   const [polledPrices, setPrices] = useState<Record<string, string | number | null>>({});
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [filter, setFilter] = useState<string>("All");
@@ -249,6 +258,8 @@ export default function LiveSignalsExperience({
         );
       }
       setClosed(rows);
+      setProtectedSignals(Array.isArray(cl.protectedSignals) ? cl.protectedSignals : []);
+      setLedgerSummary(cl.summary ?? null);
     }
     if (pr) {
       setPrices(pr);
@@ -573,10 +584,38 @@ export default function LiveSignalsExperience({
       )}
 
       {/* Recent outcomes */}
-      {closed.length > 0 && (
+      {(closed.length > 0 || protectedSignals.length > 0) && (
         <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
           <h3 className="text-sm font-black uppercase tracking-[0.2em] text-white">Recent outcomes</h3>
+          {ledgerSummary && (
+            <p className="mt-2 text-sm font-bold text-slate-300">
+              Closed: {ledgerSummary.wins ?? 0}W / {ledgerSummary.losses ?? 0}L
+              {ledgerSummary.winRate != null ? ` · ${ledgerSummary.winRate}%` : ""}
+              {ledgerSummary.totalR != null ? ` · ${ledgerSummary.totalR > 0 ? "+" : ""}${ledgerSummary.totalR}R` : ""}
+              {(ledgerSummary.protectedCount ?? 0) > 0 && (
+                <span className="text-emerald-300">
+                  {" "}· TP hit protected, still running: {ledgerSummary.protectedCount}
+                  {ledgerSummary.securedR != null ? ` (+${ledgerSummary.securedR}R secured, not counted as a closed win)` : ""}
+                </span>
+              )}
+            </p>
+          )}
           <div className="mt-3 space-y-1.5">
+            {protectedSignals.map((s) => (
+              <div
+                key={`protected-${signalKey(s)}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300/30 bg-emerald-400/[0.06] px-4 py-2.5 text-sm"
+              >
+                <span className="font-black text-white">
+                  {s.symbol} · {s.direction}
+                  <span className="ml-2 font-bold text-slate-400">{s.strategyName || s.strategy || ""}</span>
+                </span>
+                <span className="font-black text-emerald-300">
+                  {s.protectedLabel || "TP1 hit — protected, still running"}
+                  {s.securedR != null ? ` · +${s.securedR}R secured` : ""}
+                </span>
+              </div>
+            ))}
             {closed.slice(0, 6).map((s) => (
               <div
                 key={signalKey(s)}
