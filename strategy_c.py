@@ -1,4 +1,4 @@
-﻿# strategy_c.py
+# strategy_c.py
 # EasyPips Strategy C
 # Smart Money / ICT High RR Scanner
 # Version 1 Architecture
@@ -50,10 +50,20 @@ def detect_swings(df, lookback=3):
 # =========================================================
 
 def detect_asian_range(df):
-    asian = df[
+    # Most recent Asian session only. Previously this pooled 00:00-06:00
+    # candles from every day in the 7d window, so the "range" was the
+    # whole week's extreme high/low and a liquidity sweep of it on the
+    # latest candle was almost impossible.
+    asian_all = df[
         (df.index.hour >= ASIAN_SESSION_START) &
         (df.index.hour <= ASIAN_SESSION_END)
     ]
+
+    if len(asian_all) == 0:
+        return None
+
+    last_day = asian_all.index[-1].date()
+    asian = asian_all[asian_all.index.date == last_day]
 
     if len(asian) == 0:
         return None
@@ -168,7 +178,7 @@ def calculate_rr(entry, sl, tp):
 # STRATEGY C SIGNAL ENGINE
 # =========================================================
 
-def generate_strategy_c_signal(df, symbol="UNKNOWN"):
+def _generate_strategy_c_signal(df, symbol="UNKNOWN"):
     asian = detect_asian_range(df)
 
     if not asian:
@@ -249,3 +259,35 @@ def generate_strategy_c_signal(df, symbol="UNKNOWN"):
 
 
 
+
+
+def explain_strategy_c_signal(df, symbol="UNKNOWN"):
+    """Returns (setup_or_None, reason). Reason explains a non-signal so
+    the scanner can report why instead of silently skipping the pair."""
+    setup = _generate_strategy_c_signal(df, symbol)
+    if setup:
+        return setup, f"{setup['direction']} setup: {setup.get('reason', 'Strategy C')}"
+
+    asian = detect_asian_range(df)
+    if not asian:
+        return None, "no_asian_session_range"
+    bos = detect_bos(df)
+    zone = detect_supply_demand_zone(df)
+    sweep = detect_liquidity_sweep(df, asian)
+    missing = []
+    if not (bos["bullish_bos"] or bos["bearish_bos"]):
+        missing.append("no break of structure")
+    if not zone:
+        missing.append("no supply/demand zone")
+    elif bos["bullish_bos"] and zone["type"] != "demand":
+        missing.append("bullish BOS but zone is supply")
+    elif bos["bearish_bos"] and zone["type"] != "supply":
+        missing.append("bearish BOS but zone is demand")
+    if not (sweep["buy_side_liquidity_taken"] or sweep["sell_side_liquidity_taken"]):
+        missing.append("no Asian-range liquidity sweep")
+    return None, "no_setup: " + ("; ".join(missing) if missing else "conditions not aligned")
+
+
+def generate_strategy_c_signal(df, symbol="UNKNOWN"):
+    setup, _reason = explain_strategy_c_signal(df, symbol)
+    return setup

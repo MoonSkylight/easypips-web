@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import LiveSignalsExperience from "./live-signals/LiveSignalsExperience";
 function UTCClock() {
   const [time, setTime] = useState("--:--:--");
 
@@ -1392,7 +1393,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
             />
           )}
 
-          {page !== "settings" && page !== "history" && page !== "reports" && stats}
+          {page !== "settings" && page !== "history" && page !== "reports" && page !== "live-signals" && stats}
 
           {page === "dashboard" && (
   <div className="space-y-0.5">
@@ -1461,34 +1462,18 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
 )}
 
           {page === "live-signals" && (
-            <div className="space-y-0.5">
-              <LiveSignalsPanel
-                signals={visibleLive}
-                filter={filter}
-                setFilter={setFilter}
-                isPremium={effectivePremium}
-                unlockedSignals={unlockedSignals}
-                onUnlocked={(signalId, newBalance, message) => {
-                  setUnlockedSignals((prev) =>
-                    prev.includes(String(signalId)) ? prev : [...prev, String(signalId)]
-                  );
-                  setCoinBalance(Number(newBalance || 0));
-                  setUnlockMessage(message || "Premium signal unlocked successfully.");
-                  setTimeout(() => setUnlockMessage(""), 3000);
-                }}
-              />
-              {unlockMessage && (
-                <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm font-black text-emerald-300">
-                  {unlockMessage}
-                </div>
-              )}
-              {!isPremium && (
-                <PremiumLock
-                  title="Full Live Signals Locked"
-                  message="Free users can preview a few Strategy A signals. Premium unlocks all active real-time AI signals, Strategy C, AI Engine signals, and Telegram delivery."
-                />
-              )}
-            </div>
+            <LiveSignalsExperience
+              isPremium={effectivePremium}
+              unlockedSignals={unlockedSignals}
+              onUnlocked={(signalId, newBalance, message) => {
+                setUnlockedSignals((prev) =>
+                  prev.includes(String(signalId)) ? prev : [...prev, String(signalId)]
+                );
+                setCoinBalance(Number(newBalance || 0));
+                setUnlockMessage(message || "Signal unlocked.");
+                setTimeout(() => setUnlockMessage(""), 3000);
+              }}
+            />
           )}
 
           {page === "performance" && <PerformancePage closed={closed} allSignals={allSignals} />}
