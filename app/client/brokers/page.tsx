@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PageTopNav from "../../components/PageTopNav";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 
@@ -113,6 +114,7 @@ export default function ClientBrokersPage() {
   return (
     <main className="min-h-screen ep-app p-4 text-white">
       <div className="mx-auto max-w-6xl space-y-4">
+          <PageTopNav />
         <div className="rounded-2xl border border-yellow-300/20 bg-white/[0.04] p-4">
           <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-300">
             EasyPips Recommended Brokers

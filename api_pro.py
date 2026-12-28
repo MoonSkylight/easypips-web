@@ -1487,6 +1487,51 @@ def send_new_signal_with_chart(saved: dict):
 def signal_message(signal: dict):
     return format_signal_message(signal)
 
+def next_publish_slot(now=None):
+    """Next real publish time for an UPCOMING AI signal.
+
+    Signals found in one scan batch used to all get now+1 minute, so
+    every upcoming card showed the identical timeline. Instead each
+    signal takes the next queue slot: base delay after detection, and
+    at least UPCOMING_SIGNAL_STAGGER_SECONDS after the latest already
+    scheduled upcoming signal. Times are real stored schedule times,
+    staggered in creation order — never invented per-card in the UI.
+    """
+    now = now or datetime.now(timezone.utc)
+    try:
+        delay_minutes = int(os.environ.get("UPCOMING_SIGNAL_DELAY_MINUTES", "1"))
+    except ValueError:
+        delay_minutes = 1
+    try:
+        stagger = int(os.environ.get("UPCOMING_SIGNAL_STAGGER_SECONDS", "45"))
+    except ValueError:
+        stagger = 45
+    stagger = min(max(stagger, 5), 600)
+    earliest = now + timedelta(minutes=max(delay_minutes, 1))
+    try:
+        queued = query_signals({"status": "UPCOMING"},
+                               order_by="scheduled_publish_time", desc=True,
+                               limit=50)
+    except Exception:
+        queued = []
+    latest = None
+    for row in queued:
+        raw = row.get("scheduled_publish_time")
+        if not raw:
+            continue
+        try:
+            when = parse_datetime(str(raw))
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=timezone.utc)
+        except Exception:
+            continue
+        if latest is None or when > latest:
+            latest = when
+    if latest is not None and latest + timedelta(seconds=stagger) > earliest:
+        return latest + timedelta(seconds=stagger)
+    return earliest
+
+
 def insert_signal(signal: dict, send_alert: bool = True):
     """
     Insert a new signal and send Telegram only after DB insert succeeds.
@@ -1501,8 +1546,7 @@ def insert_signal(signal: dict, send_alert: bool = True):
         is_ai_signal = signal.get("source") == "AI Engine"
 
         if is_ai_signal and send_alert:
-            delay_minutes = int(os.environ.get("UPCOMING_SIGNAL_DELAY_MINUTES", "1"))
-            publish_at = datetime.now(timezone.utc) + timedelta(minutes=max(delay_minutes, 1))
+            publish_at = next_publish_slot()
 
             signal["status"] = "UPCOMING"
             signal["scheduled_publish_time"] = publish_at.isoformat()
@@ -2742,7 +2786,7 @@ def upcoming_signals():
     try:
         rows = query_signals({"status": "UPCOMING"},
                              order_by="scheduled_publish_time", desc=False,
-                             limit=3)
+                             limit=10)
     except Exception as e:
         error = str(e)
         logger.error("upcoming-signals query failed: %s", e)

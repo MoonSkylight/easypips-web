@@ -126,6 +126,27 @@ function timeAgo(iso?: string | null): string {
   return diff >= 0 ? `in ${label}` : `${label} ago`;
 }
 
+function localTime(iso?: string | null): string {
+  if (!iso) return "—";
+  const t = new Date(iso);
+  if (!Number.isFinite(t.getTime())) return "—";
+  return t.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short",
+  });
+}
+function publishCountdown(iso: string | undefined, nowMs: number): string {
+  if (!iso) return "—";
+  const diff = Math.round((new Date(iso).getTime() - nowMs) / 1000);
+  if (!Number.isFinite(diff)) return "—";
+  if (diff <= 0) return "publishing now…";
+  const m = Math.floor(diff / 60);
+  const s = diff % 60;
+  return m > 0 ? `in ${m}m ${String(s).padStart(2, "0")}s` : `in ${s}s`;
+}
+
 const FILTERS = ["All", "Strategy A", "Strategy C", "BUY", "SELL"] as const;
 
 export default function LiveSignalsExperience({
@@ -536,17 +557,34 @@ export default function LiveSignalsExperience({
             Publishing soon ({upcoming.length})
           </h3>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {upcoming.map((s) => (
-              <div key={signalKey(s)} className="rounded-2xl border border-white/10 bg-black/35 p-4">
-                <p className="font-black text-white">
-                  {s.symbol || s.pair_name} · {s.direction}
-                </p>
-                <p className="mt-1 text-sm text-slate-300">
-                  {s.strategyName || s.strategy || "AI Engine"} · grade {gradeOf(s)} · publishes{" "}
-                  {timeAgo(s.scheduled_publish_time)}
-                </p>
-              </div>
-            ))}
+            {[...upcoming]
+              .sort(
+                (a, b) =>
+                  new Date(a.scheduled_publish_time || a.created_at || 0).getTime() -
+                  new Date(b.scheduled_publish_time || b.created_at || 0).getTime()
+              )
+              .map((s, i) => (
+                <div key={signalKey(s)} className="rounded-2xl border border-white/10 bg-black/35 p-4">
+                  <p className="font-black text-white">
+                    <span className="mr-2 rounded-full bg-cyan-400/15 px-2 py-0.5 text-xs font-black text-cyan-200">
+                      #{i + 1} in queue
+                    </span>
+                    {s.symbol || s.pair_name} · {s.direction}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-300">
+                    {s.strategyName || s.strategy || "AI Engine"} · grade {gradeOf(s)}
+                  </p>
+                  <p className="mt-2 text-sm font-bold text-cyan-100">
+                    Publishes {localTime(s.scheduled_publish_time)}{" "}
+                    <span className="tabular-nums text-yellow-200">
+                      ({publishCountdown(s.scheduled_publish_time, nowMs)})
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-400">
+                    Detected {localTime(s.created_at)} · your local time
+                  </p>
+                </div>
+              ))}
           </div>
         </section>
       )}

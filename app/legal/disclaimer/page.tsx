@@ -1,6 +1,9 @@
-﻿export default function RiskDisclaimerPage() {
+import PageTopNav from "../../components/PageTopNav";
+
+export default function RiskDisclaimerPage() {
   return (
     <main className="min-h-screen bg-[#05070D] px-6 py-12 text-white">
+      <div className="mx-auto mb-4 max-w-4xl"><PageTopNav /></div>
       <div className="mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.04] p-8">
         <h1 className="text-4xl font-black text-yellow-300">Risk Disclaimer</h1>
 

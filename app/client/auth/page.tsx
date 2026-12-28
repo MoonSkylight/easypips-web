@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import PageTopNav from "../../components/PageTopNav";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 
@@ -142,7 +143,8 @@ export default function ClientAuthPage() {
 
   return (
     <main className="min-h-screen ep-app px-4 py-8 text-white">
-      <div className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-6xl items-center justify-center">
+      <div className="mx-auto max-w-6xl"><PageTopNav /></div>
+      <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-6xl items-center justify-center">
         <div className="grid w-full overflow-hidden rounded-[2rem] border border-yellow-300/15 bg-white/[0.035] shadow-2xl shadow-black/50 lg:grid-cols-2">
           <section className="relative hidden overflow-hidden bg-gradient-to-br from-yellow-300/10 via-emerald-400/5 to-black p-10 lg:block">
             <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-yellow-300/10 blur-3xl" />
