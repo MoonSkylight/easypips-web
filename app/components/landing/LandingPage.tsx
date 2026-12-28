@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
+import CircleSignalCard, { type CircleSignal } from "../signals/CircleSignalCard";
 
 /* ------------------------------------------------------------------ */
 /* Data — pricing is the real EasyPips pricing. No performance stats. */
@@ -1222,48 +1223,52 @@ function SystemStatusPill() {
 
 /* ------------------------ real API: live signals ------------------------ */
 
-type LiveSignal = {
-  id?: string | number;
-  pair?: string;
-  symbol?: string;
-  direction?: string;
-  type?: string;
-  entry?: string | number;
-  entry_price?: string | number;
-  stop_loss?: string | number;
-  take_profit?: string | number;
-  status?: string;
-};
+type LiveSignal = CircleSignal;
 
 function LiveSignalsSection() {
   const [signals, setSignals] = useState<LiveSignal[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const { ticks } = useLivePrices();
 
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
-      for (const path of ["/upcoming-signals", "/all-paid-signals"]) {
-        try {
-          const json = (await fetchJson(path)) as
-            | LiveSignal[]
-            | { signals?: LiveSignal[]; data?: LiveSignal[] };
-          const list = Array.isArray(json) ? json : (json.signals ?? json.data ?? []);
+      try {
+        const json = (await fetchJson("/all-paid-signals")) as Record<string, unknown>;
+        const merged = [
+          ...((json.strategyASignals as LiveSignal[]) || []),
+          ...((json.strategyCSignals as LiveSignal[]) || []),
+          ...((json.desk1Signals as LiveSignal[]) || []),
+          ...((json.desk2Signals as LiveSignal[]) || []),
+          ...((json.aiSignals as LiveSignal[]) || []),
+        ].filter(
+          (s, i, arr) =>
+            arr.findIndex((x) => String(x.id || `${x.symbol}-${x.direction}-${x.entry}`) === String(s.id || `${s.symbol}-${s.direction}-${s.entry}`)) === i
+        );
+        const active = merged.filter((s) =>
+          ["ACTIVE", "LIVE", ""].includes(String(s.status || "").toUpperCase())
+        );
+        if (active.length) {
           if (!cancelled) {
-            setSignals(list.slice(0, 6));
+            setSignals(active.slice(0, 6));
             setUnavailable(false);
           }
           return;
-        } catch {
-          // try next endpoint, then show honest empty state
         }
-      }
-      if (!cancelled) {
-        setSignals([]);
-        setUnavailable(true);
+        const up = (await fetchJson("/upcoming-signals")) as { upcoming?: LiveSignal[] };
+        if (!cancelled) {
+          setSignals((up.upcoming || []).slice(0, 6));
+          setUnavailable(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setSignals([]);
+          setUnavailable(true);
+        }
       }
     };
     load();
-    const poll = setInterval(load, 60000);
+    const poll = setInterval(load, 30000);
     return () => {
       cancelled = true;
       clearInterval(poll);
@@ -1291,7 +1296,7 @@ function LiveSignalsSection() {
         {signals === null ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-44 animate-pulse rounded-[1.5rem] border border-white/10 bg-white/[0.04]" />
+              <div key={i} className="mx-auto aspect-square w-[min(92vw,360px)] animate-pulse rounded-full border border-white/10 bg-white/[0.04]" />
             ))}
             <span className="sr-only">Loading live signals…</span>
           </div>
@@ -1322,55 +1327,31 @@ function LiveSignalsSection() {
             </div>
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {signals.map((s, i) => {
-              const dir = (s.direction ?? s.type ?? "").toUpperCase();
+              const upcoming = String(s.status || "").toUpperCase() === "UPCOMING";
+              const symbol = String(s.symbol || s.pair || s.pair_name || "");
               return (
-                <article
-                  key={String(s.id ?? i)}
-                  className="ep-card-lift rounded-[1.5rem] border border-white/10 bg-white/[0.04] p-6"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-xl font-black">{s.pair ?? s.symbol ?? "Signal"}</h3>
-                    {dir && (
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-black ${
-                          dir.includes("SELL")
-                            ? "bg-rose-400/15 text-rose-300"
-                            : "bg-emerald-400/15 text-emerald-300"
-                        }`}
-                      >
-                        {dir}
-                      </span>
-                    )}
-                  </div>
-                  <dl className="mt-4 space-y-1.5 text-sm font-bold text-slate-300">
-                    {(s.entry ?? s.entry_price) !== undefined && (
-                      <div className="flex justify-between">
-                        <dt>Entry</dt>
-                        <dd className="tabular-nums">{String(s.entry ?? s.entry_price)}</dd>
-                      </div>
-                    )}
-                    {s.stop_loss !== undefined && (
-                      <div className="flex justify-between">
-                        <dt>Stop loss</dt>
-                        <dd className="tabular-nums text-rose-300">{String(s.stop_loss)}</dd>
-                      </div>
-                    )}
-                    {s.take_profit !== undefined && (
-                      <div className="flex justify-between">
-                        <dt>Take profit</dt>
-                        <dd className="tabular-nums text-emerald-300">{String(s.take_profit)}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  <Link
-                    href="/live-signals"
-                    className="mt-5 block rounded-xl bg-yellow-400 px-4 py-3 text-center text-sm font-black text-black transition hover:bg-yellow-300"
-                  >
-                    Unlock in the desk
-                  </Link>
-                </article>
+                <CircleSignalCard
+                  key={String(s.id ?? `${symbol}-${i}`)}
+                  s={s}
+                  index={i}
+                  variant={upcoming ? "upcoming" : "active"}
+                  livePrice={ticks[symbol]?.price ?? null}
+                  countdownLabel={
+                    upcoming && s.scheduled_publish_time
+                      ? `Publishes ${new Date(s.scheduled_publish_time).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}`
+                      : undefined
+                  }
+                  footer={
+                    <Link
+                      href="/live-signals"
+                      className="block rounded-full bg-yellow-400 px-4 py-2 text-center text-sm font-black text-black transition hover:bg-yellow-300"
+                    >
+                      {FREE_MODE ? "Open in the live desk — free" : "Open in the live desk"}
+                    </Link>
+                  }
+                />
               );
             })}
           </div>
