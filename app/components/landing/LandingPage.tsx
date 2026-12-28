@@ -1659,20 +1659,37 @@ function MethodologySection() {
 type LedgerSignal = LiveSignal & {
   result?: string; profit_loss?: string | number; closed_at?: string; created_at?: string;
   sl?: string | number; tp1?: string | number;
+  outcome?: string | null; rMultiple?: number | null;
+  isProtected?: boolean; protectedTarget?: string | null;
+  securedR?: number | null; protectedLabel?: string | null;
+};
+type LedgerSummary = {
+  closedCount?: number; wins?: number; losses?: number;
+  winRate?: number | null; totalR?: number | null;
+  openCount?: number; protectedCount?: number; securedR?: number | null;
 };
 
 function ResultsLedger() {
   const [rows, setRows] = useState<LedgerSignal[] | null>(null);
+  const [protectedRows, setProtectedRows] = useState<LedgerSignal[]>([]);
+  const [summary, setSummary] = useState<LedgerSummary | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       try {
-        const json = (await fetchJson("/closed-signals")) as { closedSignals?: LedgerSignal[] } | LedgerSignal[];
+        const json = (await fetchJson("/closed-signals")) as
+          | { closedSignals?: LedgerSignal[]; protectedSignals?: LedgerSignal[]; summary?: LedgerSummary }
+          | LedgerSignal[];
         const list = Array.isArray(json) ? json : (json.closedSignals ?? []);
-        if (!cancelled) { setRows(list.slice(0, 8)); setUnavailable(false); }
+        if (!cancelled) {
+          setRows(list.slice(0, 8));
+          setProtectedRows(Array.isArray(json) ? [] : (json.protectedSignals ?? []));
+          setSummary(Array.isArray(json) ? null : (json.summary ?? null));
+          setUnavailable(false);
+        }
       } catch {
-        if (!cancelled) { setRows([]); setUnavailable(true); }
+        if (!cancelled) { setRows([]); setProtectedRows([]); setSummary(null); setUnavailable(true); }
       }
     };
     load();
@@ -1684,15 +1701,44 @@ function ResultsLedger() {
       <div className="mx-auto max-w-5xl">
         <SectionHeading eyebrow="Public results ledger" title="Every closed signal. Losses included.">
           This ledger reads closed signals straight from the EasyPips API —
-          wins and stopped-out losses alike. Judge us on the full record, not
-          a highlight reel.
+          wins and stopped-out losses alike. Signals that hit TP1 and are
+          still running are shown separately as protected, never counted as
+          closed wins. Judge us on the full record, not a highlight reel.
         </SectionHeading>
+        {summary && (summary.closedCount ?? 0) > 0 && (
+          <div className="mb-5 flex flex-wrap justify-center gap-2 text-sm font-black" aria-live="polite">
+            <span className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2">
+              Closed: {summary.wins ?? 0}W / {summary.losses ?? 0}L
+              {summary.winRate != null ? ` · ${summary.winRate}%` : ""}
+              {summary.totalR != null ? ` · ${summary.totalR > 0 ? "+" : ""}${summary.totalR}R` : ""}
+            </span>
+            {(summary.protectedCount ?? 0) > 0 && (
+              <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-4 py-2 text-emerald-200">
+                TP hit · protected, still running: {summary.protectedCount}
+                {summary.securedR != null ? ` · +${summary.securedR}R secured` : ""}
+              </span>
+            )}
+          </div>
+        )}
+        {protectedRows.length > 0 && (
+          <div className="mb-5 space-y-2" aria-label="Protected signals still running">
+            {protectedRows.map((r, i) => (
+              <div key={String(r.id ?? i)} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300/30 bg-emerald-400/[0.06] px-5 py-3 text-sm">
+                <span className="font-black">{r.pair ?? r.symbol ?? "—"} · {String(r.direction ?? "").toUpperCase()}</span>
+                <span className="font-black text-emerald-300">
+                  {r.protectedLabel ?? "TP1 hit — protected, still running"}
+                  {r.securedR != null ? ` · +${r.securedR}R secured` : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {rows === null ? (
           <div className="space-y-3" aria-live="polite">
             {[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />)}
             <span className="sr-only">Loading results ledger…</span>
           </div>
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 && protectedRows.length === 0 ? (
           <div data-reveal className="ep-reveal rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-8 text-center">
             <p className="text-2xl font-black">No closed signals in the ledger yet</p>
             <p className="mx-auto mt-3 max-w-xl leading-7 text-slate-300">
@@ -1701,7 +1747,7 @@ function ResultsLedger() {
                 : "When signals close — at take profit or stop loss — they will be listed here automatically, losses included. Until then, we would rather show an empty ledger than a fabricated one."}
             </p>
           </div>
-        ) : (
+        ) : rows.length === 0 ? null : (
           <div data-reveal className="ep-reveal overflow-x-auto rounded-[1.75rem] border border-white/10 bg-white/[0.04]">
             <table className="w-full min-w-[620px] text-left text-sm">
               <caption className="sr-only">Closed EasyPips signals from the live API</caption>
