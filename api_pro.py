@@ -2630,6 +2630,7 @@ def system_status():
     signals = get_all_signals()
     return {
         "status": "running",
+        "freeMode": FREE_MODE,
         "database": signal_store_status(),
         "telegram": "connected" if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID else "not connected",
         "totalSignals": len(signals),
@@ -3004,6 +3005,7 @@ def daily_brief():
             "strategiesScanned": engine.get("strategies_scanned"),
         },
         "database": signal_store_status(),
+        "freeMode": FREE_MODE,
         "signals": {
             "active": len([x for x in signals if x.get("status") == "ACTIVE"]),
             "upcoming": len([x for x in signals if x.get("status") == "UPCOMING"]),
