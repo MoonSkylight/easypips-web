@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLivePrices } from "../../../lib/useLivePrices";
+import { FREE_MODE } from "../../../lib/freeMode";
 
 /* ------------------------------------------------------------------ */
 /* Data — pricing is the real EasyPips pricing. No performance stats. */
@@ -61,7 +62,30 @@ const SCAN_STEPS = [
   },
 ];
 
-const FAQS = [
+const FAQS = FREE_MODE
+  ? [
+      {
+        q: "Are EasyPips signals really free?",
+        a: "Yes. Every published signal is free and fully unlocked — entry, stop loss and take profit included. No sign-up, no login, no card. EasyPips may introduce paid options in the future, and if that day comes we will say so clearly first.",
+      },
+      {
+        q: "Do I need an account?",
+        a: "No. There is no sign-up or login. Open the live signals desk or the live stream and everything is there.",
+      },
+      {
+        q: "What is a high-conviction signal?",
+        a: "Some setups pass the full set of checks with stronger scores. They are labelled high conviction — and in free mode they cost exactly the same as every other signal: nothing.",
+      },
+      {
+        q: "Is this financial advice?",
+        a: "No. EasyPips provides educational market analysis and signal ideas, not personalised financial advice. Trading forex and gold carries substantial risk and you can lose money. Past or simulated performance does not guarantee future results.",
+      },
+      {
+        q: "Who places the trades?",
+        a: "You do. EasyPips never trades on your account. You review each signal, decide whether it fits your plan and risk tolerance, and execute it yourself with your own broker.",
+      },
+    ]
+  : [
   {
     q: "What is an EasyPips coin?",
     a: "Coins are how you unlock signals inside EasyPips. At launch pricing, 1 coin = $1.50. You buy a coin pack once and spend coins only on the signals you choose to unlock.",
@@ -440,9 +464,9 @@ function DemoSignalCard({ reduced }: { reduced: boolean }) {
               <p className="rounded-full bg-yellow-400/15 px-3 py-1 text-xs font-black text-yellow-300">
                 {pair.direction === "WAIT"
                   ? "No trade — checks not met"
-                  : pair.premium
-                    ? "Premium · 2 coins"
-                    : "Standard · 1 coin"}
+                  : FREE_MODE
+                    ? pair.premium ? "High conviction · Free" : "Free signal"
+                    : pair.premium ? "Premium · 2 coins" : "Standard · 1 coin"}
               </p>
             </div>
 
@@ -1274,8 +1298,8 @@ function LiveSignalsSection() {
             <p className="text-2xl font-black">No live signals published right now</p>
             <p className="mt-3 leading-7 text-slate-300">
               {unavailable
-                ? "The signal feed is not responding at the moment. The scanner only publishes when a setup passes every check — check the live desk, or unlock the next Premium signal when it lands."
-                : "The scanner only publishes when a setup passes every check. Check the live desk, or unlock the next Premium signal when it lands."}
+                ? FREE_MODE ? "The signal feed is not responding at the moment. The scanner only publishes when a setup passes every check — check the live desk for the next free signal." : "The signal feed is not responding at the moment. The scanner only publishes when a setup passes every check — check the live desk, or unlock the next Premium signal when it lands."
+                : FREE_MODE ? "The scanner only publishes when a setup passes every check. Check the live desk for the next free signal." : "The scanner only publishes when a setup passes every check. Check the live desk, or unlock the next Premium signal when it lands."}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
@@ -1285,10 +1309,10 @@ function LiveSignalsSection() {
                 Open live signals desk
               </Link>
               <Link
-                href="/pricing"
+                href={FREE_MODE ? "/live-stream" : "/pricing"}
                 className="rounded-2xl border border-white/15 px-6 py-3.5 font-black transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
-                Get coins ready
+                {FREE_MODE ? "Watch live stream" : "Get coins ready"}
               </Link>
             </div>
           </div>
@@ -1438,32 +1462,43 @@ const VIP_BENCHMARKS = [
 ] as const;
 
 function ComparisonSection() {
-  const rows = [
+  const rows = FREE_MODE
+    ? [
+        ["How you pay", "You don't — signals are free", "Monthly subscription, used or not"],
+        ["Starting cost", "$0, no sign-up", "$59.99–$199.99 for the first month*"],
+        ["Cost per signal", "Free, fully unlocked", "Bundled — you pay for signals you skip too"],
+        ["Quiet month", "Nothing to cancel", "Subscription still renews"],
+        ["Results proof", "Public ledger, losses included", "Often headline win rates, losses hard to find"],
+        ["Losing signals", "Shown in the ledger, labelled stopped", "Rarely shown in free channels"],
+        ["Your broker account", "You trade it yourself — we never ask for your password", "Some services ask for account access"],
+      ]
+    : [
     ["How you pay", "Coins, per signal you unlock", "Monthly subscription, used or not"],
     ["Starting cost", "$7.50 starter pack (5 coins)", "$59.99–$199.99 for the first month*"],
     ["Cost per signal", "$1.50 Standard · $3.00 Premium", "Bundled — you pay for signals you skip too"],
     ["Quiet month", "Coins wait until you use them", "Subscription still renews"],
     ["Results proof", "Public ledger, losses included", "Often headline win rates, losses hard to find"],
     ["Losing signals", "Shown in the ledger, labelled stopped", "Rarely shown in free channels"],
-    ["Your broker account", "You trade it yourself — we never ask for login", "Some services ask for account access"],
+    ["Your broker account", "You trade it yourself — we never ask for your password", "Some services ask for account access"],
   ];
   return (
     <section className="px-5 pb-20 sm:px-8" aria-label="EasyPips compared with typical VIP subscriptions">
       <div className="mx-auto max-w-5xl">
         <SectionHeading
           eyebrow="No subscription trap"
-          title={<>$1.50 a signal. <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">No subscription.</span></>}
+          title={FREE_MODE ? <>Free signals. <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">No sign-up.</span></> : <>$1.50 a signal. <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">No subscription.</span></>}
         >
-          Most signal providers sell a monthly VIP whether you trade or not.
-          EasyPips sells coins — you only spend on signals you actually unlock.
+          {FREE_MODE
+            ? "Most signal providers sell a monthly VIP whether you trade or not. EasyPips signals are free and fully unlocked while we grow — no account, no card."
+            : "Most signal providers sell a monthly VIP whether you trade or not. EasyPips sells coins — you only spend on signals you actually unlock."}
         </SectionHeading>
         <div data-reveal className="ep-reveal overflow-x-auto rounded-[1.75rem] border border-white/10 bg-white/[0.04]">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <caption className="sr-only">EasyPips coin pricing compared with typical VIP signal subscriptions</caption>
+            <caption className="sr-only">{FREE_MODE ? "EasyPips free signals compared with typical VIP signal subscriptions" : "EasyPips coin pricing compared with typical VIP signal subscriptions"}</caption>
             <thead>
               <tr className="border-b border-white/10">
                 <th scope="col" className="px-5 py-4 font-black text-slate-400">Compare</th>
-                <th scope="col" className="px-5 py-4 font-black text-yellow-300">EasyPips coins</th>
+                <th scope="col" className="px-5 py-4 font-black text-yellow-300">{FREE_MODE ? "EasyPips (free)" : "EasyPips coins"}</th>
                 <th scope="col" className="px-5 py-4 font-black text-slate-300">Typical VIP subscription</th>
               </tr>
             </thead>
@@ -1481,8 +1516,7 @@ function ComparisonSection() {
         <p className="mt-4 text-xs leading-5 text-slate-500">
           *Typical competitor VIP pricing observed across gold/forex signal
           providers in December 2026 (commonly $59.99–$199.99/month). Prices
-          change; check any provider before paying. EasyPips launch pricing:
-          1 coin = $1.50.
+          change; check any provider before paying.{FREE_MODE ? " EasyPips is free for now; paid options may come later and will be announced clearly." : " EasyPips launch pricing: 1 coin = $1.50."}
         </p>
       </div>
     </section>
@@ -1790,8 +1824,8 @@ function ResultsLedger() {
 function TrustPanel() {
   const items = [
     { title: "We never DM you first", text: "EasyPips will never message you first on Telegram or WhatsApp offering VIP deals, recovery services or guaranteed profits. Anyone who does is impersonating us." },
-    { title: "We never ask for your broker login", text: "No passwords, no account management, no trading on your behalf. You keep full control of your money and your account, always." },
-    { title: "Official channels only", text: "Buy coins only through this website's pricing page and get support through the Help Center. Payments sent anywhere else are not payments to EasyPips." },
+    { title: FREE_MODE ? "We never ask for your broker password" : "We never ask for your broker login", text: "No passwords, no account management, no trading on your behalf. You keep full control of your money and your account, always." },
+    { title: "Official channels only", text: FREE_MODE ? "EasyPips signals are free on this website — anyone asking you to pay for access or VIP upgrades right now is not us. Get support through the Help Center." : "Buy coins only through this website's pricing page and get support through the Help Center. Payments sent anywhere else are not payments to EasyPips." },
     { title: "Losses stay on the record", text: "Closed signals — including stopped-out losses — belong in the public ledger. If a provider hides losses, ask why before you pay them." },
   ];
   return (
@@ -1833,7 +1867,7 @@ function StickyCta() {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
 
-    const targets = ["pricing", "site-footer"]
+    const targets = ((FREE_MODE ? ["site-footer"] : ["pricing", "site-footer"]) as string[])
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));
     const io = new IntersectionObserver(
@@ -1863,7 +1897,7 @@ function StickyCta() {
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3 rounded-2xl border border-yellow-300/30 bg-[#060d1d]/95 px-4 py-3 shadow-2xl backdrop-blur sm:justify-between">
         <p className="text-sm font-black">
           See today&apos;s signals{" "}
-          <span className="font-bold text-slate-400">· from 1 coin ($1.50)</span>
+          <span className="font-bold text-slate-400">{FREE_MODE ? "· free, no sign-up" : "· from 1 coin ($1.50)"}</span>
         </p>
         <div className="flex gap-2">
           <Link
@@ -1874,11 +1908,11 @@ function StickyCta() {
             See live signals
           </Link>
           <Link
-            href="/pricing"
+            href={FREE_MODE ? "/live-stream" : "/pricing"}
             tabIndex={show ? 0 : -1}
             className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-black transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
           >
-            Pricing
+            {FREE_MODE ? "Watch Live" : "Pricing"}
           </Link>
         </div>
       </div>
@@ -2008,7 +2042,7 @@ function DailyBrief() {
                 <p className="text-xs font-black uppercase tracking-widest text-amber-300">News warning</p>
                 <p className="mt-2 text-sm leading-6 font-bold text-slate-200">
                   {data?.newsBlackout?.active
-                    ? "High-impact news window — blackout in force. The scanner sits out rather than gamble your coins."
+                    ? FREE_MODE ? "High-impact news window — blackout in force. The scanner sits out rather than gamble." : "High-impact news window — blackout in force. The scanner sits out rather than gamble your coins."
                     : "No news blackout in force."}
                 </p>
                 <p className="mt-2 text-xs leading-5 text-slate-400">
@@ -2034,7 +2068,7 @@ function DailyBrief() {
 
 /* ------------------------------ site nav ------------------------------ */
 
-const NAV_LINKS = [
+const ALL_NAV_LINKS = [
   { href: "#home", label: "Home", id: "home" },
   { href: "#daily-brief", label: "Daily brief", id: "daily-brief" },
   { href: "#live-signals", label: "Live", id: "live-signals" },
@@ -2043,6 +2077,10 @@ const NAV_LINKS = [
   { href: "#pricing", label: "Pricing", id: "pricing" },
   { href: "#faq", label: "FAQ", id: "faq" },
 ] as const;
+
+const NAV_LINKS = FREE_MODE
+  ? ALL_NAV_LINKS.filter((l) => l.id !== "pricing")
+  : ALL_NAV_LINKS;
 
 function SiteNav() {
   const [scrolled, setScrolled] = useState(false);
@@ -2120,10 +2158,10 @@ function SiteNav() {
             Dashboard
           </Link>
           <Link
-            href="/onboarding"
+            href={FREE_MODE ? "/live-signals" : "/onboarding"}
             className="ep-cta-shine rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-black text-black transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
           >
-            Start free
+            {FREE_MODE ? "Free signals" : "Start free"}
           </Link>
           <button
             type="button"
@@ -2241,26 +2279,35 @@ export default function LandingPage() {
             >
               EasyPips scans trend, momentum, levels and risk, then gives you one
               decision card: entry, stop loss and take profit.{" "}
-              <strong className="text-yellow-300">$1.50 a signal. No subscription.</strong>{" "}
-              Start with the $7.50 starter pack and only spend coins on setups
-              you choose.
+              {FREE_MODE ? (
+                <>
+                  <strong className="text-yellow-300">Free gold &amp; forex signals. No sign-up.</strong>{" "}
+                  Every signal fully unlocked — just open the desk and trade your plan.
+                </>
+              ) : (
+                <>
+                  <strong className="text-yellow-300">$1.50 a signal. No subscription.</strong>{" "}
+                  Start with the $7.50 starter pack and only spend coins on setups
+                  you choose.
+                </>
+              )}
             </p>
             <div
               className="ep-hero-in mt-8 flex flex-wrap gap-3"
               style={{ animationDelay: "330ms" }}
             >
               <MagneticLink
-                href="/pricing"
+                href={FREE_MODE ? "/live-signals" : "/pricing"}
                 reduced={reduced}
                 className="ep-cta-shine inline-block rounded-2xl bg-yellow-400 px-7 py-4 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
-                Start for $7.50 — 5 coins
+                {FREE_MODE ? "See free live signals" : "Start for $7.50 — 5 coins"}
               </MagneticLink>
               <Link
-                href="/live-signals"
+                href={FREE_MODE ? "/live-stream" : "/live-signals"}
                 className="rounded-2xl border border-white/15 px-7 py-4 font-black transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
-                See live signals
+                {FREE_MODE ? "Watch live stream" : "See live signals"}
               </Link>
             </div>
             <div className="ep-hero-in mt-7" style={{ animationDelay: "390ms" }}>
@@ -2270,11 +2317,18 @@ export default function LandingPage() {
               className="ep-hero-in mt-8 grid max-w-xl grid-cols-3 gap-3 text-center"
               style={{ animationDelay: "440ms" }}
             >
-              {[
-                { k: "1 coin", v: "$1.50 launch price" },
-                { k: "1–2 coins", v: "per signal unlock" },
-                { k: "Entry · SL · TP", v: "on every signal" },
-              ].map((s) => (
+              {(FREE_MODE
+                ? [
+                    { k: "Free", v: "every signal unlocked" },
+                    { k: "No sign-up", v: "no login, no card" },
+                    { k: "Entry · SL · TP", v: "on every signal" },
+                  ]
+                : [
+                    { k: "1 coin", v: "$1.50 launch price" },
+                    { k: "1–2 coins", v: "per signal unlock" },
+                    { k: "Entry · SL · TP", v: "on every signal" },
+                  ]
+              ).map((s) => (
                 <div key={s.k} className="rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-3">
                   <dt className="sr-only">{s.v}</dt>
                   <dd className="text-sm font-black text-yellow-300 sm:text-base">{s.k}</dd>
@@ -2340,6 +2394,7 @@ export default function LandingPage() {
       </section>
 
       {/* Calculator */}
+      {!FREE_MODE && (
       <section className="px-5 pb-20 sm:px-8" aria-label="Coin calculator">
         <div className="mx-auto max-w-7xl">
           <div data-reveal className="ep-reveal">
@@ -2347,6 +2402,7 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      )}
 
       <section className="px-5 pb-20 sm:px-8" aria-label="Market sessions and risk">
         <div className="mx-auto grid max-w-7xl gap-6">
@@ -2358,11 +2414,12 @@ export default function LandingPage() {
       <NewsStrip />
 
       <ComparisonSection />
-      <BreakEvenCalculator />
-      <TierMatrix />
+      {!FREE_MODE && <BreakEvenCalculator />}
+      {!FREE_MODE && <TierMatrix />}
       <TrustPanel />
 
       {/* Pricing */}
+      {!FREE_MODE && (
       <section id="pricing" className="scroll-mt-24 px-5 pb-20 sm:px-8">
         <div className="mx-auto max-w-7xl">
           <SectionHeading
@@ -2505,12 +2562,13 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* FAQ */}
       <section id="faq" className="scroll-mt-24 px-5 pb-24 sm:px-8">
         <div className="mx-auto max-w-4xl">
           <SectionHeading eyebrow="FAQ" title="Questions, answered straight">
-            Coins, payment, risk and who actually places the trade.
+            {FREE_MODE ? "Free access, risk and who actually places the trade." : "Coins, payment, risk and who actually places the trade."}
           </SectionHeading>
           <div data-reveal className="ep-reveal">
             <Faq />
@@ -2524,15 +2582,16 @@ export default function LandingPage() {
               <WordReveal text="See the signals for yourself" />
             </h2>
             <p className="mx-auto mt-3 max-w-xl leading-7 text-slate-200">
-              Set up your preferences, open the live signals desk, and unlock
-              only the setups that fit your plan.
+              {FREE_MODE
+                ? "Open the live signals desk — every signal is free and fully unlocked, no account needed."
+                : "Set up your preferences, open the live signals desk, and unlock only the setups that fit your plan."}
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Link
-                href="/onboarding"
+                href={FREE_MODE ? "/live-signals" : "/onboarding"}
                 className="ep-cta-shine rounded-2xl bg-yellow-400 px-7 py-4 font-black text-black transition hover:-translate-y-0.5 hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
-                Start free
+                {FREE_MODE ? "See free signals" : "Start free"}
               </Link>
               <Link
                 href="/dashboard"
@@ -2565,13 +2624,13 @@ export default function LandingPage() {
             <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-3 text-sm font-bold text-slate-300">
               <Link href="/live-signals" className="transition hover:text-yellow-300">Live signals</Link>
               <Link href="/live-stream" className="transition hover:text-yellow-300">Live stream</Link>
-              <Link href="/pricing" className="transition hover:text-yellow-300">Pricing</Link>
+              {!FREE_MODE && <Link href="/pricing" className="transition hover:text-yellow-300">Pricing</Link>}
               <Link href="/dashboard" className="transition hover:text-yellow-300">Dashboard</Link>
               <Link href="/help-center" className="transition hover:text-yellow-300">Help Center</Link>
               <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
               <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>
               <Link href="/legal/privacy" className="transition hover:text-yellow-300">Privacy</Link>
-              <Link href="/legal/refund-policy" className="transition hover:text-yellow-300">Refund policy</Link>
+              {!FREE_MODE && <Link href="/legal/refund-policy" className="transition hover:text-yellow-300">Refund policy</Link>}
             </nav>
           </div>
           <p className="mt-10 border-t border-white/10 pt-6 text-xs leading-6 text-slate-500">

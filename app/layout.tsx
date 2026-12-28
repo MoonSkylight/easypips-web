@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../lib/seo";
+import { FREE_MODE } from "../lib/freeMode";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    default: FREE_MODE ? "EasyPips AI — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
     template: "%s | EasyPips AI",
   },
   description: SITE_DESCRIPTION,
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
     "gold signals",
     "XAUUSD signals",
     "forex signals",
-    "pay per signal",
+    FREE_MODE ? "free forex signals" : "pay per signal",
     "gold trading signals",
     "forex trading signals",
     "AI trading signals",
@@ -27,14 +28,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    title: "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    title: FREE_MODE ? "EasyPips AI — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
     description: SITE_DESCRIPTION,
     url: "/",
     images: [{ url: OG_IMAGE, alt: "EasyPips AI gold bull logo" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    title: FREE_MODE ? "EasyPips AI — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
     description: SITE_DESCRIPTION,
     images: [OG_IMAGE],
   },
@@ -77,12 +78,14 @@ const structuredData = {
       applicationCategory: "FinanceApplication",
       operatingSystem: "Web",
       description: SITE_DESCRIPTION,
-      offers: [
-        { "@type": "Offer", name: "Starter — 5 coins", price: "7.50", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
-        { "@type": "Offer", name: "Trader — 10 coins", price: "15.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
-        { "@type": "Offer", name: "Pro — 25 coins", price: "35.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
-        { "@type": "Offer", name: "Elite — 60 coins", price: "75.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
-      ],
+      offers: FREE_MODE
+        ? [{ "@type": "Offer", name: "Free signals — fully unlocked, no sign-up", price: "0", priceCurrency: "USD", url: `${SITE_URL}/live-signals` }]
+        : [
+            { "@type": "Offer", name: "Starter — 5 coins", price: "7.50", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+            { "@type": "Offer", name: "Trader — 10 coins", price: "15.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+            { "@type": "Offer", name: "Pro — 25 coins", price: "35.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+            { "@type": "Offer", name: "Elite — 60 coins", price: "75.00", priceCurrency: "USD", url: `${SITE_URL}/pricing` },
+          ],
     },
   ],
 };

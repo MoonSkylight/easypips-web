@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FREE_MODE } from "../../lib/freeMode";
 
 const pairs = ["XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD", "NAS100"];
 
@@ -32,7 +33,7 @@ export default function OnboardingPage() {
             <p className="text-sm font-black uppercase tracking-widest text-yellow-300">
               EasyPips AI Setup
             </p>
-            <h1 className="mt-2 text-4xl font-black">Welcome to EasyPips AI</h1>
+            <h1 className="mt-2 text-4xl font-black">{FREE_MODE ? "Welcome to EasyPips — free signals" : "Welcome to EasyPips AI"}</h1>
           </div>
 
           <div className="rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-2 text-sm font-black text-yellow-300">
@@ -84,7 +85,7 @@ export default function OnboardingPage() {
           <div className="rounded-[2rem] border border-yellow-400/30 bg-yellow-400/[0.05] p-8 text-center">
             <h2 className="text-4xl font-black">Join Telegram Updates</h2>
             <p className="mx-auto mt-4 max-w-2xl text-slate-300">
-              Get instant signal delivery, TP updates, and premium trading notifications.
+              {FREE_MODE ? "Get instant signal delivery and TP updates — free, no account needed." : "Get instant signal delivery, TP updates, and premium trading notifications."}
             </p>
             <a
               href="https://t.me/"
@@ -97,7 +98,21 @@ export default function OnboardingPage() {
           </div>
         )}
 
-        {step === 4 && (
+        {step === 4 && FREE_MODE && (
+          <div className="rounded-[2rem] border border-emerald-400/30 bg-emerald-400/[0.05] p-8 text-center">
+            <h2 className="text-4xl font-black">Everything is free</h2>
+            <p className="mx-auto mt-4 max-w-2xl leading-7 text-slate-300">
+              Every EasyPips signal is fully unlocked — entry, stop loss and take profit.
+              No sign-up, no login, no card. Just open the desk.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/live-signals" className="rounded-2xl bg-yellow-400 px-6 py-4 font-black text-black hover:bg-yellow-300">See free live signals</Link>
+              <Link href="/live-stream" className="rounded-2xl border border-white/15 px-6 py-4 font-black hover:bg-white/10">Watch live stream</Link>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && !FREE_MODE && (
           <div>
             <h2 className="text-3xl font-black">Upgrade to Premium</h2>
             <div className="mt-6 grid gap-5 md:grid-cols-2">

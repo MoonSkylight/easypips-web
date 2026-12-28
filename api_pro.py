@@ -459,6 +459,9 @@ import sqlite3 as _sqlite3
 import uuid as _uuid
 
 SIGNAL_STORE_MODE = os.environ.get("EASYPIPS_SIGNAL_STORE", "auto").strip().lower()
+# Free mode (default ON): signals are free and fully unlocked, no coin
+# paywall. Set EASYPIPS_FREE_MODE=false to restore paid coin behaviour.
+FREE_MODE = os.environ.get("EASYPIPS_FREE_MODE", "true").strip().lower() != "false"
 _LOCAL_DB_LOCK = threading.Lock()
 _LOCAL_DB_PATH = None
 _LOCAL_DB_ERROR = None
@@ -2535,6 +2538,7 @@ def root():
     return {
         "service": "EasyPips Pro Signals API",
         "status": "running",
+        "freeMode": FREE_MODE,
         "database": signal_store_status(),
         "telegram": "enabled" if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID else "disabled",
         "optimization": {
@@ -3275,6 +3279,10 @@ def enrich_signal(row):
     if confidence is None:
         confidence = _to_float(row.get("score"))
 
+    if FREE_MODE:
+        out["coin_cost"] = 0
+        out["is_free"] = True
+        out["access"] = "free"
     out["grade"] = signal_grade(confidence)
     out["confidenceScore"] = confidence
     out["strategyName"] = row.get("strategy")

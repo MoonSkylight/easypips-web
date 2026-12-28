@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FREE_MODE } from "../../../lib/freeMode";
 import { useEffect, useMemo, useState } from "react";
 import PageTopNav from "../PageTopNav";
 import { useLivePrices } from "../../../lib/useLivePrices";
@@ -217,7 +218,7 @@ export default function LiveStreamHub() {
           <PageTopNav />
           <nav aria-label="Live stream" className="flex flex-wrap gap-2 text-sm font-black">
             <Link href="/live-signals" className="ep-btn-ghost text-sm">Live Signals</Link>
-            <Link href="/pricing" className="ep-btn-ghost text-sm">Buy Coins</Link>
+            {FREE_MODE ? <Link href="/live-signals" className="ep-btn-ghost text-sm">Free Signals</Link> : <Link href="/pricing" className="ep-btn-ghost text-sm">Buy Coins</Link>}
             <Link href="/dashboard" className="ep-btn-gold text-sm">Dashboard</Link>
           </nav>
         </div>
