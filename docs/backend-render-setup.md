@@ -1,70 +1,69 @@
-# EasyPips API — Render / Supabase setup
+# EasyPips signal setup — built-in, host anywhere
 
-## Why the signal endpoints returned 500 (Dec 2026)
+**No Render database add-on. No Supabase dependency for signal
+publishing. Zero extra services, zero extra cost.**
 
-`/upcoming-signals`, `/closed-signals`, `/all-paid-signals` (and
-`/rejected-signals`, `/signal-stats`, `/client-accounts`) returned
-`500 Internal Server Error`, and `/system-status` reported
-`engineHealth.status: "failed"`, `last_error: "[Errno -2] Name or service not known"`,
-`totalSignals: 0` — while claiming `database: "connected"`.
+Signals are stored in EasyPips' own built-in SQLite store (Python
+standard library only) inside the API process. Our own Strategy A
+(EMA/RSI) + Strategy C (smart-money) logic runs live end-to-end:
+scan → create → UPCOMING → publish ACTIVE → popup data via
+`/all-paid-signals` → TP/SL close → public ledger. Nothing is copied
+from any competitor; no fake/seeded signals.
 
-Root cause chain:
-
-1. The database host configured in `SUPABASE_URL` on Render does not
-   resolve (DNS failure). Likely causes: wrong project ref in the URL,
-   the Supabase project is **paused** (free projects pause after
-   inactivity and their host stops resolving), or `SUPABASE_URL` was set
-   to a `postgres://` connection string / dashboard URL instead of the
-   project API URL.
-2. Several endpoints ran Supabase queries with no `try/except`, so the
-   DNS exception became a 500. Endpoints that did catch errors silently
-   returned empty lists, and `database: "connected"` only meant the env
-   vars existed — masking the outage.
-3. The engine loop ran TP/SL update + publish before the strategy scan
-   in one big `try`, so the first DB exception aborted every iteration
-   before scanning (`last_scan_started_at` stayed `null`).
-
-Code fixes in `api_pro.py` make all of this degrade gracefully and report
-honestly (`database: "unreachable"`, `databaseHealth` detail, engine
-`status: "degraded"` with backoff), **but real signals will only flow
-once the database is reachable again** — that part is dashboard config:
-
-## What to check/set in Render (service: easypips-api → Environment)
-
-| Variable | Expected value |
-|---|---|
-| `SUPABASE_URL` | `https://<project-ref>.supabase.co` — from Supabase dashboard → Project Settings → API → Project URL. No trailing path, **not** a `postgres://` string. |
-| `SUPABASE_KEY` | The `service_role` key from the same page (server-side only; never expose in the frontend). |
-| `TWELVEDATA_API_KEY` | Optional but recommended: enables the TwelveData price fallback, including reliable `XAU/USD` for `/live-prices`. Free key from twelvedata.com. |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | As before. |
-
-Also in the **Supabase dashboard**: if the project shows **Paused**,
-click **Restore project** and wait until it is healthy, then redeploy /
-restart the Render service.
-
-After redeploy, verify:
+## Run it anywhere (one command)
 
 ```bash
-curl https://easypips-api.onrender.com/system-status
-# expect: "database": "connected", databaseHealth.ok = true,
-# engineHealth.status = "running" (after first scan)
-curl https://easypips-api.onrender.com/upcoming-signals
-curl https://easypips-api.onrender.com/all-paid-signals
-curl https://easypips-api.onrender.com/closed-signals
-curl https://easypips-api.onrender.com/live-prices   # now includes XAU/USD
+pip install -r requirements.txt
+python api_pro.py            # or ./start.sh
+# Docker: docker build -t easypips-api . && docker run -p 8000:8000 -v easypips-data:/var/data easypips-api
 ```
 
-## Optional: ensure signal columns exist
+Then point the frontend at it: set `NEXT_PUBLIC_API_URL` in Vercel to
+your API's public URL (e.g. `https://api.yourdomain.com`) and redeploy.
+Until then the frontend fallback still points at the current live API
+host so the live site keeps working — **hosting the API elsewhere +
+setting `NEXT_PUBLIC_API_URL` is the step that removes Render fully.**
+No code path is Render-specific; `PORT` env is honoured if your host
+sets one.
 
-The code now falls back gracefully if these columns are missing, but for
-full behaviour run this once in Supabase → SQL Editor:
+## Signal store modes (`EASYPIPS_SIGNAL_STORE`)
 
-```sql
-alter table public.signals add column if not exists scheduled_publish_time timestamptz;
-alter table public.signals add column if not exists published_at timestamptz;
-alter table public.signals add column if not exists closed_at timestamptz;
-alter table public.signals add column if not exists pair_name text;
-alter table public.signals add column if not exists is_premium boolean default false;
-alter table public.signals add column if not exists coin_cost int default 1;
-alter table public.signals add column if not exists telegram_sent boolean default false;
-```
+- `auto` (default): Supabase primary **only if healthy**; otherwise the
+  built-in store. Reads merge both, so locally created signals never
+  disappear if Supabase comes back. A Supabase insert failure falls
+  back to built-in automatically.
+- `local`: built-in store only. Supabase is never used for signals.
+- `supabase`: legacy behaviour, no fallback.
+
+`/system-status` reports honestly, e.g.
+`database: "local-sqlite (supabase unreachable)"` — it never claims
+Supabase is connected when signals are served locally.
+
+## Where the data lives / durability warning
+
+- Path: `EASYPIPS_DB_PATH`, default `./data/easypips-signals.db`
+  (falls back to the system temp dir if unwritable). WAL mode on.
+- ⚠️ On Render **without a persistent disk** the filesystem is
+  ephemeral: the store survives process restarts but is wiped on
+  deploy/instance recycle. For durability either attach a persistent
+  disk and set `EASYPIPS_DB_PATH=/var/data/easypips-signals.db`, or
+  self-host with a Docker volume (see Dockerfile).
+- Backup/migration: `GET /signals-export` returns every locally stored
+  signal as JSON (signal rows only, no secrets/account data). Import
+  those rows into Supabase later if desired; ids are UUIDs and fields
+  mirror the `signals` table.
+
+## Optional env vars
+
+| Var | Purpose |
+|---|---|
+| `EASYPIPS_SIGNAL_STORE` | `auto` / `local` / `supabase` |
+| `EASYPIPS_DB_PATH` | SQLite file path (put on persistent disk/volume) |
+| `PORT` | API port (default 8000) |
+| `SUPABASE_URL` / `SUPABASE_KEY` | Optional; only for Supabase-primary mode and client-account/coin features |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Optional signal alerts |
+| `TWELVEDATA_API_KEY` | Optional primary gold price source |
+| `UPCOMING_SIGNAL_DELAY_MINUTES` | UPCOMING → ACTIVE delay (default 1) |
+
+Note: client accounts/coins/payments still use Supabase tables; only
+signal publishing/storage is fully self-contained.

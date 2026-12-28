@@ -117,7 +117,7 @@ export default function PricingPage() {
 
       const fd = new FormData(e.currentTarget);
 
-      const res = await fetch("https://easypips-api.onrender.com/payment-submissions", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com"}/payment-submissions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

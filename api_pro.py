@@ -426,6 +426,359 @@ def database_status() -> str:
         return "not connected"
     return "connected" if check_database_health()["ok"] else "unreachable"
 
+# ---------------------------------------------------------------------------
+# EasyPips' OWN built-in signal store (SQLite, Python stdlib only).
+#
+# No Render database add-on, no Supabase dependency for signal publishing,
+# zero extra services and zero extra cost: signals live in a SQLite file
+# inside this same API process. Strategy A + C (our own logic) scan ->
+# create -> publish -> TP/SL close entirely against this store when
+# Supabase is unreachable or not configured. When Supabase IS healthy it
+# stays primary (EASYPIPS_SIGNAL_STORE=auto, the default); reads merge
+# both stores so locally-created signals never vanish if Supabase returns.
+# Force the built-in store with EASYPIPS_SIGNAL_STORE=local.
+#
+# Storage location: EASYPIPS_DB_PATH, default ./data/easypips-signals.db
+# (falls back to /tmp if the working directory is not writable). NOTE:
+# on Render without a persistent disk the filesystem is ephemeral - the
+# file survives restarts of the process only until the next deploy /
+# instance recycle. Attach a Render persistent disk and point
+# EASYPIPS_DB_PATH at it (e.g. /var/data/easypips-signals.db) for
+# durability, and use GET /signals-export for backup/migration.
+# ---------------------------------------------------------------------------
+import json as _json
+import sqlite3 as _sqlite3
+import uuid as _uuid
+
+SIGNAL_STORE_MODE = os.environ.get("EASYPIPS_SIGNAL_STORE", "auto").strip().lower()
+_LOCAL_DB_LOCK = threading.Lock()
+_LOCAL_DB_PATH = None
+_LOCAL_DB_ERROR = None
+
+_SIGNAL_COLUMNS = [
+    "id", "created_at", "symbol", "pair_name", "direction", "entry", "sl",
+    "tp1", "tp2", "tp3", "confidence", "score", "strategy", "source",
+    "desk", "pattern", "timeframe", "analyst", "note", "status", "result",
+    "final_result", "highest_tp_hit", "progress_status", "hit_tp1",
+    "hit_tp2", "hit_tp3", "hit_sl", "telegram_sent", "telegram_tp1_sent",
+    "telegram_tp2_sent", "telegram_tp3_sent", "telegram_sl_sent",
+    "scheduled_publish_time", "published_at", "closed_at", "is_premium",
+    "coin_cost", "reject_reason",
+]
+_SIGNAL_BOOL_COLUMNS = {
+    "hit_tp1", "hit_tp2", "hit_tp3", "hit_sl", "telegram_sent",
+    "telegram_tp1_sent", "telegram_tp2_sent", "telegram_tp3_sent",
+    "telegram_sl_sent", "is_premium",
+}
+
+
+def _local_db_candidates():
+    env_path = os.environ.get("EASYPIPS_DB_PATH")
+    if env_path:
+        yield env_path
+    yield os.path.join(os.getcwd(), "data", "easypips-signals.db")
+    yield os.path.join(tempfile.gettempdir(), "easypips-signals.db")
+
+
+def _local_db_connect():
+    """Open (creating if needed) the built-in SQLite signal store."""
+    global _LOCAL_DB_PATH, _LOCAL_DB_ERROR
+    paths = [_LOCAL_DB_PATH] if _LOCAL_DB_PATH else list(_local_db_candidates())
+    last_error = None
+    for path in paths:
+        if not path:
+            continue
+        try:
+            directory = os.path.dirname(os.path.abspath(path))
+            os.makedirs(directory, exist_ok=True)
+            conn = _sqlite3.connect(path, timeout=10, check_same_thread=False)
+            conn.row_factory = _sqlite3.Row
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=5000")
+            columns_sql = ", ".join(
+                f'"{c}" TEXT' if c not in _SIGNAL_BOOL_COLUMNS else f'"{c}" INTEGER'
+                for c in _SIGNAL_COLUMNS if c != "id"
+            )
+            conn.execute(
+                f'CREATE TABLE IF NOT EXISTS signals '
+                f'("id" TEXT PRIMARY KEY, {columns_sql}, "payload" TEXT)'
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_signals_status_created "
+                "ON signals(status, created_at)"
+            )
+            conn.commit()
+            _LOCAL_DB_PATH = path
+            _LOCAL_DB_ERROR = None
+            return conn
+        except Exception as e:  # unwritable dir etc. -> try next candidate
+            last_error = e
+            continue
+    _LOCAL_DB_ERROR = str(last_error) if last_error else "no writable path"
+    raise RuntimeError(f"Built-in signal store unavailable: {_LOCAL_DB_ERROR}")
+
+
+def local_store_info() -> dict:
+    try:
+        with _LOCAL_DB_LOCK:
+            conn = _local_db_connect()
+            try:
+                count = conn.execute("SELECT COUNT(*) FROM signals").fetchone()[0]
+            finally:
+                conn.close()
+        return {"ok": True, "path": _LOCAL_DB_PATH, "signals": count,
+                "mode": SIGNAL_STORE_MODE}
+    except Exception as e:
+        return {"ok": False, "path": _LOCAL_DB_PATH, "error": str(e),
+                "mode": SIGNAL_STORE_MODE}
+
+
+def _row_to_signal(row) -> dict:
+    data = dict(row)
+    payload = data.pop("payload", None)
+    signal = {}
+    if payload:
+        try:
+            signal = _json.loads(payload) or {}
+        except Exception:
+            signal = {}
+    # Payload is authoritative (preserves numeric types); columns are the
+    # query index and fill anything the payload lacks.
+    for key, value in data.items():
+        if value is None or key in signal:
+            continue
+        signal[key] = bool(value) if key in _SIGNAL_BOOL_COLUMNS else value
+    signal.setdefault("id", data.get("id"))
+    signal["storage"] = "local-sqlite"
+    return signal
+
+
+def _signal_column_values(signal: dict) -> dict:
+    values = {}
+    for column in _SIGNAL_COLUMNS:
+        value = signal.get(column)
+        if column in _SIGNAL_BOOL_COLUMNS:
+            values[column] = 1 if value else 0
+        elif value is None:
+            values[column] = None
+        else:
+            values[column] = str(value)
+    return values
+
+
+def local_insert_signal(signal: dict) -> dict:
+    signal = dict(signal)
+    signal.setdefault("id", str(_uuid.uuid4()))
+    signal.setdefault("created_at", datetime.now(timezone.utc).isoformat())
+    values = _signal_column_values(signal)
+    columns = list(_SIGNAL_COLUMNS) + ["payload"]
+    placeholders = ", ".join("?" for _ in columns)
+    with _LOCAL_DB_LOCK:
+        conn = _local_db_connect()
+        try:
+            conn.execute(
+                f"INSERT INTO signals ({', '.join(columns)}) VALUES ({placeholders})",
+                [values[c] for c in _SIGNAL_COLUMNS] + [_json.dumps(signal, default=str)],
+            )
+            conn.commit()
+            row = conn.execute(
+                "SELECT * FROM signals WHERE id = ?", (signal["id"],)
+            ).fetchone()
+        finally:
+            conn.close()
+    return _row_to_signal(row)
+
+
+def local_update_signal(signal_id, updates: dict):
+    if not signal_id:
+        return None
+    with _LOCAL_DB_LOCK:
+        conn = _local_db_connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM signals WHERE id = ?", (str(signal_id),)
+            ).fetchone()
+            if row is None:
+                return None
+            current = _row_to_signal(row)
+            current.pop("storage", None)
+            current.update(updates)
+            values = _signal_column_values(current)
+            assignments = ", ".join(f'"{c}" = ?' for c in _SIGNAL_COLUMNS if c != "id")
+            conn.execute(
+                f"UPDATE signals SET {assignments}, payload = ? WHERE id = ?",
+                [values[c] for c in _SIGNAL_COLUMNS if c != "id"]
+                + [_json.dumps(current, default=str), str(signal_id)],
+            )
+            conn.commit()
+            row = conn.execute(
+                "SELECT * FROM signals WHERE id = ?", (str(signal_id),)
+            ).fetchone()
+        finally:
+            conn.close()
+    return _row_to_signal(row)
+
+
+def local_query_signals(filters=None, order_by="created_at", desc=True,
+                        limit=None, gte_created_at=None, neq_status=None):
+    filters = filters or {}
+    clauses, params = [], []
+    for key, value in filters.items():
+        if key not in _SIGNAL_COLUMNS or value is None:
+            continue
+        if key in _SIGNAL_BOOL_COLUMNS:
+            clauses.append(f'"{key}" = ?')
+            params.append(1 if value else 0)
+        else:
+            clauses.append(f'CAST("{key}" AS TEXT) = ?')
+            params.append(str(value))
+    if neq_status is not None:
+        clauses.append('status IS NOT ?')
+        params.append(neq_status)
+    if gte_created_at:
+        clauses.append("created_at >= ?")
+        params.append(gte_created_at)
+    if order_by not in _SIGNAL_COLUMNS:
+        order_by = "created_at"
+    sql = "SELECT * FROM signals"
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += f' ORDER BY "{order_by}" {"DESC" if desc else "ASC"}'
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    with _LOCAL_DB_LOCK:
+        conn = _local_db_connect()
+        try:
+            rows = conn.execute(sql, params).fetchall()
+        finally:
+            conn.close()
+    return [_row_to_signal(r) for r in rows]
+
+
+def local_get_signal(signal_id):
+    rows = local_query_signals({"id": str(signal_id)}, limit=1) if signal_id else []
+    return rows[0] if rows else None
+
+
+def supabase_healthy() -> bool:
+    if SIGNAL_STORE_MODE == "local":
+        return False
+    if not db_enabled():
+        return False
+    try:
+        return bool(check_database_health().get("ok"))
+    except Exception:
+        return False
+
+
+def signal_store_status() -> str:
+    """Honest database label for status endpoints. Never claims Supabase
+    is connected when signals are actually served by the built-in store."""
+    if SIGNAL_STORE_MODE != "supabase" and not supabase_healthy():
+        info = local_store_info()
+        if info.get("ok"):
+            if db_enabled():
+                return "local-sqlite (supabase unreachable)"
+            return "local-sqlite (built-in, no external database)"
+        return "unreachable"
+    return database_status()
+
+
+def query_signals(filters=None, order_by="created_at", desc=True, limit=None,
+                  gte_created_at=None, neq_status=None):
+    """Read signals merging Supabase (when healthy) + built-in store,
+    de-duplicated by id, newest first unless order says otherwise."""
+    rows, seen = [], set()
+    if supabase_healthy():
+        try:
+            query = supabase.table("signals").select("*")
+            for key, value in (filters or {}).items():
+                if value is not None:
+                    query = query.eq(key, value)
+            if neq_status is not None:
+                query = query.neq("status", neq_status)
+            if gte_created_at:
+                query = query.gte("created_at", gte_created_at)
+            try:
+                query = query.order(order_by, desc=desc)
+            except Exception:
+                query = query.order("created_at", desc=desc)
+            if limit:
+                query = query.limit(int(limit) * 2)
+            for row in (query.execute().data or []):
+                row = dict(row)
+                row.setdefault("storage", "supabase")
+                if str(row.get("id")) not in seen:
+                    seen.add(str(row.get("id")))
+                    rows.append(row)
+        except Exception as e:
+            logger.error("Supabase signal query failed, using built-in store: %s", e)
+    if SIGNAL_STORE_MODE != "supabase":
+        try:
+            for row in local_query_signals(filters, order_by, desc, None,
+                                           gte_created_at, neq_status):
+                if str(row.get("id")) not in seen:
+                    seen.add(str(row.get("id")))
+                    rows.append(row)
+        except Exception as e:
+            logger.error("Built-in signal query failed: %s", e)
+    rows.sort(key=lambda r: str(r.get(order_by) or r.get("created_at") or ""),
+              reverse=desc)
+    return rows[:int(limit)] if limit else rows
+
+
+def insert_signal_row(signal: dict):
+    """Insert into Supabase when healthy, else the built-in store.
+    A Supabase failure mid-insert falls back to built-in, so a passing
+    Strategy A/C setup is never lost to a database outage again."""
+    if supabase_healthy():
+        try:
+            response = supabase.table("signals").insert(signal).execute()
+            if response.data:
+                inserted = dict(response.data[0])
+                inserted.setdefault("storage", "supabase")
+                return inserted
+            inserted = dict(signal)
+            inserted.setdefault("storage", "supabase")
+            return inserted
+        except Exception as e:
+            logger.error("Supabase insert failed (%s); saving to built-in store", e)
+    if SIGNAL_STORE_MODE == "supabase":
+        return None
+    try:
+        return local_insert_signal(signal)
+    except Exception as e:
+        logger.error("Built-in signal insert failed: %s", e)
+        return None
+
+
+def update_signal_row(signal_id, updates: dict):
+    """Update wherever the signal actually lives (built-in first)."""
+    if not signal_id:
+        return None
+    if SIGNAL_STORE_MODE != "supabase":
+        try:
+            updated = local_update_signal(signal_id, updates)
+            if updated is not None:
+                return updated
+        except Exception as e:
+            logger.error("Built-in signal update failed: %s", e)
+    if supabase_healthy():
+        try:
+            response = (
+                supabase.table("signals").update(updates)
+                .eq("id", signal_id).execute()
+            )
+            if response.data:
+                updated = dict(response.data[0])
+                updated.setdefault("storage", "supabase")
+                return updated
+            return {**updates, "id": signal_id, "storage": "supabase"}
+        except Exception as e:
+            logger.error("Supabase signal update failed: %s", e)
+    return None
+
+
 
 
 def log_action(account_id: str, action: str, details: dict):
@@ -800,154 +1153,105 @@ def result_message(signal: dict, result: str):
 
 
 def get_active_signals(source=None, strategy=None, desk=None):
-    if not db_enabled():
-        return []
-
+    filters = {"status": "ACTIVE"}
+    if source:
+        filters["source"] = source
+    if strategy:
+        filters["strategy"] = strategy
+    if desk:
+        filters["desk"] = desk
     try:
-        query = (
-            supabase.table("signals")
-            .select("*")
-            .eq("status", "ACTIVE")
-        )
-
-        if source:
-            query = query.eq("source", source)
-
-        if strategy:
-            query = query.eq("strategy", strategy)
-
-        if desk:
-            query = query.eq("desk", desk)
-
-        response = query.order("created_at", desc=True).limit(50).execute()
-        return response.data or []
-
+        return query_signals(filters, limit=50)
     except Exception as e:
         print("get_active_signals failed:", str(e))
         return []
 
 def count_today_approved_signals():
-    if not db_enabled():
-        return 0
-
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-
     try:
-        response = (
-            supabase.table("signals")
-            .select("id")
-            .eq("source", "AI Engine")
-            .eq("status", "ACTIVE")
-            .gte("created_at", today_start.isoformat())
-            .execute()
+        rows = query_signals(
+            {"source": "AI Engine", "status": "ACTIVE"},
+            gte_created_at=today_start.isoformat(),
+        )
+        # UPCOMING signals created today also count toward the daily cap,
+        # otherwise the cap could be bypassed while they await publishing.
+        rows += query_signals(
+            {"source": "AI Engine", "status": "UPCOMING"},
+            gte_created_at=today_start.isoformat(),
         )
     except Exception as e:
         print("count_today_approved_signals failed:", str(e))
         return 0
-
-    return len(response.data or [])
-
+    return len(rows)
 
 
 
 def active_duplicate_signal_exists(signal: dict):
     """
     Prevent repeated active duplicates from being inserted/broadcast.
-    Duplicate definition: same source/desk/strategy/symbol/direction/entry and ACTIVE.
+    Duplicate definition: same source/desk/strategy/symbol/direction/entry
+    and ACTIVE or UPCOMING (checked in the built-in store too).
     """
-    if not db_enabled():
-        return None
-
     try:
-        query = (
-            supabase.table("signals")
-            .select("*")
-            .eq("status", "ACTIVE")
-            .eq("symbol", signal.get("symbol"))
-            .eq("direction", signal.get("direction"))
-            .eq("entry", str(signal.get("entry")))
-        )
-
-        if signal.get("source"):
-            query = query.eq("source", signal.get("source"))
-        if signal.get("desk"):
-            query = query.eq("desk", signal.get("desk"))
-        if signal.get("strategy"):
-            query = query.eq("strategy", signal.get("strategy"))
-
-        response = query.order("created_at", desc=True).limit(1).execute()
-        rows = response.data or []
-        return rows[0] if rows else None
+        for status in ("ACTIVE", "UPCOMING"):
+            filters = {
+                "status": status,
+                "symbol": signal.get("symbol"),
+                "direction": signal.get("direction"),
+            }
+            if signal.get("source"):
+                filters["source"] = signal.get("source")
+            if signal.get("desk"):
+                filters["desk"] = signal.get("desk")
+            if signal.get("strategy"):
+                filters["strategy"] = signal.get("strategy")
+            for row in query_signals(filters, limit=20):
+                if str(row.get("entry")) == str(signal.get("entry")):
+                    return row
+        return None
     except Exception as e:
         print("Duplicate check failed:", str(e))
         return None
 
 
 def mark_signal_telegram_sent(signal_id: str):
-    if not db_enabled() or not signal_id:
-        return
-
-    try:
-        supabase.table("signals").update({"telegram_sent": True}).eq("id", signal_id).execute()
-    except Exception as e:
-        print("telegram_sent update failed:", str(e))
+    if signal_id:
+        update_signal_row(signal_id, {"telegram_sent": True})
 
 
 def active_strategy_signal_exists(symbol: str, strategy: str):
-    if not db_enabled():
-        return False
-
     try:
-        response = (
-            supabase.table("signals")
-            .select("id")
-            .eq("status", "ACTIVE")
-            .eq("symbol", symbol)
-            .eq("strategy", strategy)
-            .limit(1)
-            .execute()
-        )
-
-        return bool(response.data)
-
+        for status in ("ACTIVE", "UPCOMING"):
+            if query_signals({"status": status, "symbol": symbol,
+                              "strategy": strategy}, limit=1):
+                return True
+        return False
     except Exception as e:
         print("active_strategy_signal_exists failed:", str(e))
         return False
 
 def cooldown_duplicate_exists(symbol: str, strategy: str, direction: str):
-    if not db_enabled():
-        return False
-
     since = datetime.now(timezone.utc) - timedelta(minutes=SIGNAL_COOLDOWN_MINUTES)
-
     try:
-        response = (
-            supabase.table("signals")
-            .select("id")
-            .eq("symbol", symbol)
-            .eq("strategy", strategy)
-            .eq("direction", direction)
-            .gte("created_at", since.isoformat())
-            .execute()
+        rows = query_signals(
+            {"symbol": symbol, "strategy": strategy, "direction": direction},
+            gte_created_at=since.isoformat(),
         )
+        # A REJECTED record must not block a fresh valid setup.
+        rows = [r for r in rows if r.get("status") != "REJECTED"]
     except Exception as e:
         print("cooldown_duplicate_exists failed:", str(e))
         return False
-
-    return len(response.data or []) > 0
+    return len(rows) > 0
 
 
 def save_rejected_signal(signal: dict, reason: str):
-    if not db_enabled():
-        return
-
     rejected = signal.copy()
     rejected["status"] = "REJECTED"
     rejected["result"] = "REJECTED"
     rejected["reject_reason"] = reason
-
     try:
-        supabase.table("signals").insert(rejected).execute()
+        insert_signal_row(rejected)
     except Exception as e:
         print("Rejected signal save error:", e)
 
@@ -989,10 +1293,6 @@ def insert_signal(signal: dict, send_alert: bool = True):
     Insert a new signal and send Telegram only after DB insert succeeds.
     telegram_sent=True is saved only if Telegram actually succeeds.
     """
-    if not db_enabled():
-        print("Insert skipped: database disabled")
-        return None
-
     try:
         signal = dict(signal)
 
@@ -1021,13 +1321,10 @@ def insert_signal(signal: dict, send_alert: bool = True):
         signal.setdefault("hit_tp3", False)
         signal.setdefault("hit_sl", False)
 
-        response = supabase.table("signals").insert(signal).execute()
-
-        inserted = None
-        if response.data and len(response.data) > 0:
-            inserted = response.data[0]
-        else:
-            inserted = signal
+        inserted = insert_signal_row(signal)
+        if not inserted:
+            print("Insert failed in both Supabase and built-in store")
+            return None
 
         telegram_ok = False
 
@@ -1040,9 +1337,7 @@ def insert_signal(signal: dict, send_alert: bool = True):
 
             if telegram_ok and inserted.get("id"):
                 try:
-                    supabase.table("signals").update(
-                        {"telegram_sent": True}
-                    ).eq("id", inserted["id"]).execute()
+                    update_signal_row(inserted["id"], {"telegram_sent": True})
                     inserted["telegram_sent"] = True
                 except Exception as e:
                     print("Failed to update telegram_sent:", str(e))
@@ -1072,7 +1367,7 @@ def approve_and_insert_signal(signal: dict):
         return False, reason
     saved = insert_signal(signal, send_alert=True)
     if not saved:
-        return False, "database_unreachable: setup passed but could not be saved"
+        return False, "storage_unreachable: setup passed but could not be saved"
     return True, "Approved"
 
 
@@ -1190,7 +1485,7 @@ def generate_strategy_c_signals():
                     "detectedAt": datetime.now(timezone.utc).isoformat(),
                     "saved": False,
                 })
-                note(symbol, "would_create", "database_unreachable: setup passed but could not be saved")
+                note(symbol, "would_create", "storage_unreachable: setup passed but could not be saved")
 
         except Exception as e:
             print("Strategy C error for", symbol, str(e))
@@ -1422,7 +1717,7 @@ def generate_strategy_a_signals():
         if approved:
             created += 1
             note(symbol, "created", f"{signal['direction']} setup saved", diag)
-        elif reason.startswith("database_unreachable"):
+        elif reason.startswith(("database_unreachable", "storage_unreachable")):
             rejected += 1
             would_create.append({
                 "symbol": symbol, "direction": signal["direction"],
@@ -1620,18 +1915,8 @@ def update_all_running_results():
     - TP3 hit -> CLOSED, result TP3
     - SL hit  -> CLOSED, result SL
     """
-    if not db_enabled():
-        return []
-
     try:
-        running_signals = (
-            supabase.table("signals")
-            .select("*")
-            .eq("status", "ACTIVE")
-            .execute()
-            .data
-            or []
-        )
+        running_signals = query_signals({"status": "ACTIVE"})
     except Exception as e:
         logger.error("update_all_running_results: could not load ACTIVE signals: %s", e)
         return []
@@ -1844,7 +2129,7 @@ def update_all_running_results():
 
             if updates:
                 try:
-                    supabase.table("signals").update(updates).eq("id", signal["id"]).execute()
+                    update_signal_row(signal["id"], updates)
                     signal.update(updates)
 
                     # Telegram result update idempotency:
@@ -1863,9 +2148,7 @@ def update_all_running_results():
                             try:
                                 ok = send_telegram(result_message(signal, final_result))
                                 if ok:
-                                    supabase.table("signals").update({
-                                        event_flag: True
-                                    }).eq("id", signal["id"]).execute()
+                                    update_signal_row(signal["id"], {event_flag: True})
                                     signal[event_flag] = True
                                 else:
                                     print("Telegram result send returned false:", signal.get("id"), final_result)
@@ -2009,7 +2292,7 @@ def root():
     return {
         "service": "EasyPips Pro Signals API",
         "status": "running",
-        "database": database_status(),
+        "database": signal_store_status(),
         "telegram": "enabled" if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID else "disabled",
         "optimization": {
             "minScore": MIN_SIGNAL_SCORE,
@@ -2024,54 +2307,30 @@ def root():
 def health():
     return {
         "status": "ok",
-        "database": database_status(),
+        "database": signal_store_status(),
     }
 
 
 @app.get("/admin/resend-unsent-telegram")
 def resend_unsent_telegram():
     """
-    Admin utility: resend Telegram messages for ACTIVE signals where telegram_sent is False.
-    Useful after Telegram outage/rate-limit.
+    Admin utility: resend Telegram messages for ACTIVE signals where
+    telegram_sent is False. Works against the built-in store too.
     """
-    if not db_enabled():
-        return {"success": False, "message": "Database disabled", "sent": 0}
-
     try:
-        response = (
-            supabase.table("signals")
-            .select("*")
-            .eq("status", "ACTIVE")
-            .eq("telegram_sent", False)
-            .order("created_at", desc=True)
-            .limit(20)
-            .execute()
-        )
-
-        rows = response.data or []
+        rows = [r for r in query_signals({"status": "ACTIVE"}, limit=50)
+                if not r.get("telegram_sent")][:20]
         sent = 0
         failed = 0
-
         for signal in rows:
             ok = send_telegram(signal_message(signal))
             if ok:
                 sent += 1
-                try:
-                    supabase.table("signals").update(
-                        {"telegram_sent": True}
-                    ).eq("id", signal["id"]).execute()
-                except Exception as e:
-                    print("Failed marking resent signal:", str(e))
+                update_signal_row(signal.get("id"), {"telegram_sent": True})
             else:
                 failed += 1
-
-        return {
-            "success": True,
-            "sent": sent,
-            "failed": failed,
-            "checked": len(rows),
-        }
-
+        return {"success": True, "sent": sent, "failed": failed,
+                "checked": len(rows)}
     except Exception as e:
         print("Resend unsent Telegram failed:", str(e))
         return {"success": False, "message": str(e), "sent": 0}
@@ -2124,7 +2383,7 @@ def system_status():
     signals = get_all_signals()
     return {
         "status": "running",
-        "database": database_status(),
+        "database": signal_store_status(),
         "telegram": "connected" if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID else "not connected",
         "totalSignals": len(signals),
         "activeSignals": len([s for s in signals if s.get("status") == "ACTIVE"]),
@@ -2132,10 +2391,14 @@ def system_status():
         "rejectedSignals": len([s for s in signals if s.get("status") == "REJECTED"]),
         "lastSignalTime": signals[0].get("created_at") if signals else None,
         "engineHealth": ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else None,
-        "databaseHealth": check_database_health(),
+        "databaseHealth": {**check_database_health(),
+                           "signalStore": local_store_info(),
+                           "activeStore": signal_store_status()},
         "dataSources": DATA_SOURCE_HEALTH,
         # Presence only, never values.
         "envConfigured": {
+            "EASYPIPS_SIGNAL_STORE": SIGNAL_STORE_MODE,
+            "EASYPIPS_DB_PATH": bool(os.environ.get("EASYPIPS_DB_PATH")),
             "SUPABASE_URL": bool(os.environ.get("SUPABASE_URL")),
             "SUPABASE_KEY": bool(os.environ.get("SUPABASE_KEY")),
             "TWELVEDATA_API_KEY": bool(os.environ.get("TWELVEDATA_API_KEY")),
@@ -2155,7 +2418,7 @@ def strategy_debug():
     health = ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else {}
     return {
         "status": "ok",
-        "database": database_status(),
+        "database": signal_store_status(),
         "databaseHealth": check_database_health(),
         "engine": {
             "status": health.get("status"),
@@ -2170,8 +2433,8 @@ def strategy_debug():
         "dataSources": DATA_SOURCE_HEALTH,
         "note": (
             "wouldCreate lists setups that passed every strategy/quality "
-            "check but could not be saved because the database is "
-            "unreachable. They are NOT published signals."
+            "check but could not be saved in any store. With the built-in "
+            "SQLite store this should normally be empty."
         ),
     }
 
@@ -2212,73 +2475,42 @@ def strategy_b_signals():
 
 @app.get("/rejected-signals")
 def rejected_signals():
-    if not db_enabled():
-        return {"signals": []}
-
     try:
-        response = (
-            supabase.table("signals")
-            .select("*")
-            .eq("status", "REJECTED")
-            .order("created_at", desc=True)
-            .limit(50)
-            .execute()
-        )
-        return {"signals": enrich_signals(response.data or [])}
+        rows = query_signals({"status": "REJECTED"}, limit=50)
+        return {"signals": enrich_signals(rows),
+                "database": signal_store_status()}
     except Exception as e:
         logger.error("rejected-signals query failed: %s", e)
-        return {"signals": [], "database": database_status(), "error": str(e)}
+        return {"signals": [], "database": signal_store_status(), "error": str(e)}
 
 
 
 def publish_due_upcoming_signals():
     """Publish UPCOMING signals whose scheduled time has passed.
 
-    Never raises: a database outage (e.g. unresolvable Supabase host) or a
-    missing scheduled_publish_time/published_at column must not 500 the
-    public signal endpoints or kill the engine loop.
+    Works against the built-in SQLite store with no external database:
+    UPCOMING -> ACTIVE, published_at stamped, Telegram alert sent once.
+    Never raises, so endpoints/engine loop survive any store outage.
     """
-    if not db_enabled():
-        return []
-
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
-
     try:
-        due = (
-            supabase.table("signals")
-            .select("*")
-            .eq("status", "UPCOMING")
-            .lte("scheduled_publish_time", now_iso)
-            .execute()
-            .data
-            or []
-        )
+        rows = query_signals({"status": "UPCOMING"})
     except Exception as e:
-        logger.warning("publish_due: scheduled query failed (%s); falling back to status-only query", e)
+        logger.error("publish_due: could not load UPCOMING signals: %s", e)
+        return []
+
+    due = []
+    for row in rows:
+        when = row.get("scheduled_publish_time") or row.get("created_at")
         try:
-            rows = (
-                supabase.table("signals")
-                .select("*")
-                .eq("status", "UPCOMING")
-                .execute()
-                .data
-                or []
-            )
-        except Exception as e2:
-            logger.error("publish_due: database unreachable, skipping publish: %s", e2)
-            return []
-        due = []
-        for row in rows:
-            when = row.get("scheduled_publish_time") or row.get("created_at")
-            try:
-                due_at = parse_datetime(when) if when else now
-                if due_at.tzinfo is None:
-                    due_at = due_at.replace(tzinfo=timezone.utc)
-            except Exception:
-                due_at = now
-            if due_at <= now:
-                due.append(row)
+            due_at = parse_datetime(when) if when else now
+            if due_at.tzinfo is None:
+                due_at = due_at.replace(tzinfo=timezone.utc)
+        except Exception:
+            due_at = now
+        if due_at <= now:
+            due.append(row)
 
     published = []
     for signal in due:
@@ -2287,82 +2519,41 @@ def publish_due_upcoming_signals():
             "published_at": now_iso,
             "result": signal.get("result") or "RUNNING",
         }
-        try:
-            response = (
-                supabase.table("signals")
-                .update(updates)
-                .eq("id", signal.get("id"))
-                .execute()
-            )
-        except Exception as e:
-            logger.warning("publish_due: update with published_at failed (%s); retrying without it", e)
-            try:
-                response = (
-                    supabase.table("signals")
-                    .update({"status": "ACTIVE", "result": updates["result"]})
-                    .eq("id", signal.get("id"))
-                    .execute()
-                )
-            except Exception as e2:
-                logger.error("publish_due: could not publish signal %s: %s", signal.get("id"), e2)
-                continue
-
-        updated = response.data[0] if response.data else {**signal, **updates}
-
+        updated = update_signal_row(signal.get("id"), updates)
+        if updated is None:
+            logger.error("publish_due: could not publish signal %s", signal.get("id"))
+            continue
         try:
             if not bool(updated.get("telegram_sent")):
                 ok = send_new_signal_with_chart(updated)
                 if ok and updated.get("id"):
-                    supabase.table("signals").update({"telegram_sent": True}).eq("id", updated.get("id")).execute()
+                    update_signal_row(updated["id"], {"telegram_sent": True})
                     updated["telegram_sent"] = True
         except Exception as e:
             logger.error("Telegram publish alert failed: %s", e)
-
         published.append(updated)
-
     return published
 
 
 @app.get("/upcoming-signals")
 def upcoming_signals():
-    if not db_enabled():
-        return {
-            "success": True,
-            "server_time": datetime.now(timezone.utc).isoformat(),
-            "upcoming": [],
-            "published": [],
-            "database": database_status(),
-        }
-
     published = publish_due_upcoming_signals()
-    rows = []
-    error = None
-    for order_col in ("scheduled_publish_time", "created_at"):
-        try:
-            rows = (
-                supabase.table("signals")
-                .select("*")
-                .eq("status", "UPCOMING")
-                .order(order_col)
-                .limit(3)
-                .execute()
-                .data
-                or []
-            )
-            error = None
-            break
-        except Exception as e:
-            error = str(e)
-            logger.error("upcoming-signals query (order=%s) failed: %s", order_col, e)
-
+    rows, error = [], None
+    try:
+        rows = query_signals({"status": "UPCOMING"},
+                             order_by="scheduled_publish_time", desc=False,
+                             limit=3)
+    except Exception as e:
+        error = str(e)
+        logger.error("upcoming-signals query failed: %s", e)
     result = {
         "success": True,
         "server_time": datetime.now(timezone.utc).isoformat(),
         "upcoming": enrich_signals(rows),
         "published": enrich_signals(published),
+        "database": signal_store_status(),
     }
     if error:
-        result["database"] = database_status()
         result["error"] = error
     return result
 
@@ -2417,39 +2608,41 @@ def all_paid_signals():
 
 @app.get("/closed-signals")
 def closed_signals():
-    if not db_enabled():
-        return {"closedSignals": [], "summary": ledger_summary([]),
-                "database": database_status()}
-
-    rows = []
-    error = None
-    for order_col in ("closed_at", "created_at"):
-        try:
-            response = (
-                supabase.table("signals")
-                .select("*")
-                .eq("status", "CLOSED")
-                .order(order_col, desc=True)
-                .limit(150)
-                .execute()
-            )
-            rows = response.data or []
-            error = None
-            break
-        except Exception as e:
-            error = str(e)
-            logger.error("closed-signals query (order=%s) failed: %s", order_col, e)
-
+    rows, error = [], None
+    try:
+        rows = query_signals({"status": "CLOSED"}, order_by="closed_at",
+                             desc=True, limit=150)
+    except Exception as e:
+        error = str(e)
+        logger.error("closed-signals query failed: %s", e)
     result = {
         "closedSignals": enrich_signals(rows),
         "summary": ledger_summary(rows),
         "updatedBy": "AI engine loop",
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
+        "database": signal_store_status(),
     }
     if error:
-        result["database"] = database_status()
         result["error"] = error
     return result
+
+
+@app.get("/signals-export")
+def signals_export():
+    """JSON export of the built-in signal store for backup/migration
+    (e.g. into Supabase later). Signal rows only - no secrets, no
+    client/account data."""
+    try:
+        rows = local_query_signals(order_by="created_at", desc=False)
+    except Exception as e:
+        return {"success": False, "error": str(e), "signals": []}
+    return {
+        "success": True,
+        "store": "local-sqlite",
+        "exportedAt": datetime.now(timezone.utc).isoformat(),
+        "count": len(rows),
+        "signals": rows,
+    }
 
 
 @app.get("/results-summary")
@@ -2459,7 +2652,7 @@ def results_summary():
     payload = closed_signals()
     return {
         "summary": payload.get("summary") or ledger_summary([]),
-        "database": payload.get("database", database_status()),
+        "database": payload.get("database", signal_store_status()),
         "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -2503,7 +2696,7 @@ def daily_brief():
             "pairsConfigured": engine.get("pairs_configured"),
             "strategiesScanned": engine.get("strategies_scanned"),
         },
-        "database": database_status(),
+        "database": signal_store_status(),
         "signals": {
             "active": len([x for x in signals if x.get("status") == "ACTIVE"]),
             "upcoming": len([x for x in signals if x.get("status") == "UPCOMING"]),
@@ -2920,11 +3113,11 @@ def create_desk1_signal(signal: ManualSignal, authorization: str = Header(defaul
 
     saved = insert_signal(new_signal, send_alert=False)
 
-    if not saved.get("telegram_sent"):
+    if saved and not saved.get("telegram_sent"):
         try:
             ok = send_telegram(new_signal_message(saved))
-            if ok and db_enabled() and saved.get("id"):
-                supabase.table("signals").update({"telegram_sent": True}).eq("id", saved.get("id")).execute()
+            if ok and saved and saved.get("id"):
+                update_signal_row(saved.get("id"), {"telegram_sent": True})
                 saved["telegram_sent"] = True
         except Exception as e:
             print("Telegram send failed Desk 1:", str(e))
@@ -2963,11 +3156,11 @@ def create_desk2_signal(signal: ManualSignal, authorization: str = Header(defaul
 
     saved = insert_signal(new_signal, send_alert=False)
 
-    if not saved.get("telegram_sent"):
+    if saved and not saved.get("telegram_sent"):
         try:
             ok = send_telegram(new_signal_message(saved))
-            if ok and db_enabled() and saved.get("id"):
-                supabase.table("signals").update({"telegram_sent": True}).eq("id", saved.get("id")).execute()
+            if ok and saved and saved.get("id"):
+                update_signal_row(saved.get("id"), {"telegram_sent": True})
                 saved["telegram_sent"] = True
         except Exception as e:
             print("Telegram send failed Desk 2:", str(e))
@@ -2977,78 +3170,32 @@ def create_desk2_signal(signal: ManualSignal, authorization: str = Header(defaul
 @app.get("/admin/signals")
 def admin_list_signals(authorization: str = Header(default="")):
     verify_admin_token(authorization)
-
-    if not db_enabled():
-        return {"signals": []}
-
-    rows = (
-        supabase.table("signals")
-        .select("*")
-        .neq("status", "DELETED")
-        .order("created_at", desc=True)
-        .limit(100)
-        .execute()
-        .data
-        or []
-    )
-
+    rows = query_signals(neq_status="DELETED", limit=100)
     return {"signals": rows}
 
 
 @app.patch("/admin/signals/{signal_id}")
 def admin_update_signal(signal_id: str, data: SignalUpdate, authorization: str = Header(default="")):
     verify_admin_token(authorization)
-
-    if not db_enabled():
-        return {"success": False, "message": "Database not connected"}
-
     updates = {k: v for k, v in data.dict().items() if v is not None}
-
     if "direction" in updates:
         updates["direction"] = str(updates["direction"]).upper()
-
     if not updates:
         return {"success": False, "message": "No fields to update"}
-
-    response = (
-        supabase.table("signals")
-        .update(updates)
-        .eq("id", signal_id)
-        .execute()
-    )
-
-    updated = response.data[0] if response.data else None
-
-    return {"success": True, "signal": updated}
+    updated = update_signal_row(signal_id, updates)
+    return {"success": updated is not None, "signal": updated}
 
 
 @app.delete("/admin/signals/{signal_id}")
 def admin_delete_signal(signal_id: str, authorization: str = Header(default="")):
     verify_admin_token(authorization)
-
-    if not db_enabled():
-        return {"success": False, "message": "Database not connected"}
-
-    response = (
-        supabase.table("signals")
-        .update({"status": "DELETED", "result": "DELETED"})
-        .eq("id", signal_id)
-        .execute()
-    )
-
-    deleted = response.data[0] if response.data else None
-
-    return {"success": True, "signal": deleted}
+    deleted = update_signal_row(signal_id, {"status": "DELETED", "result": "DELETED"})
+    return {"success": deleted is not None, "signal": deleted}
 
 @app.delete("/signals/{signal_id}")
 def delete_signal(signal_id: str, authorization: str = Header(default="")):
     verify_admin_token(authorization)
-
-    if not db_enabled():
-        return {"success": False, "message": "Database not connected"}
-
-    supabase.table("signals").update({"status": "DELETED"}).eq("id", signal_id).execute()
-
+    update_signal_row(signal_id, {"status": "DELETED"})
     return {"success": True}
 
 
@@ -4215,14 +4362,7 @@ def client_unlock_signal(data: UnlockSignalRequest, authorization: str = Header(
             "coin_balance": current_balance,
         }
 
-    signal_rows = (
-        supabase.table("signals")
-        .select("*")
-        .eq("id", signal_id)
-        .execute()
-        .data
-        or []
-    )
+    signal_rows = query_signals({"id": signal_id}, limit=1)
 
     if not signal_rows:
         raise HTTPException(status_code=404, detail="Signal not found")
@@ -4318,14 +4458,8 @@ def client_purchase_history(authorization: str = Header(default="")):
     signals_by_id = {}
 
     if signal_ids:
-        signals = (
-            supabase.table("signals")
-            .select("*")
-            .in_("id", signal_ids)
-            .execute()
-            .data
-            or []
-        )
+        signals = [row for row in query_signals()
+                   if str(row.get("id")) in set(signal_ids)]
         signals_by_id = {str(s.get("id")): s for s in signals}
 
     history = []
@@ -4839,10 +4973,9 @@ Manual broadcast test from admin endpoint."""
 def reset_ai_signals(authorization: str = Header(default="")):
     verify_admin_token(authorization)
 
-    if not db_enabled():
-        return {"success": False, "message": "Database not connected"}
-
-    supabase.table("signals").update({"status": "DELETED"}).eq("source", "AI Engine").execute()
+    for row in query_signals({"source": "AI Engine"}):
+        if row.get("status") != "DELETED":
+            update_signal_row(row.get("id"), {"status": "DELETED"})
 
     return {"success": True, "message": "AI signals reset"}
 
@@ -4869,17 +5002,8 @@ def mt5_license_check(account_login: str = "", license_code: str = ""):
 
 
 def get_all_signals():
-    if not db_enabled():
-        return []
-
     try:
-        response = (
-            supabase.table("signals")
-            .select("*")
-            .order("created_at", desc=True)
-            .execute()
-        )
-        return response.data or []
+        return query_signals()
     except Exception as e:
         print("get_all_signals failed:", str(e))
         return []
@@ -5346,3 +5470,12 @@ def payment_debug():
     except Exception as e:
         return {"success": False, "error": str(e)}
 
+
+
+if __name__ == "__main__":
+    # Self-host anywhere (own server/VPS/Docker) with one command:
+    #   python api_pro.py
+    # No Render, no Supabase, no external database required for signals.
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
