@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLivePrices, useAnimatedPrice } from "../../../lib/useLivePrices";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 const POLL_MS = 15000;
@@ -135,7 +136,7 @@ export default function LiveSignalsExperience({
   const [signals, setSignals] = useState<LiveSignal[]>([]);
   const [upcoming, setUpcoming] = useState<LiveSignal[]>([]);
   const [closed, setClosed] = useState<LiveSignal[]>([]);
-  const [prices, setPrices] = useState<Record<string, string | number | null>>({});
+  const [polledPrices, setPrices] = useState<Record<string, string | number | null>>({});
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [filter, setFilter] = useState<string>("All");
   const [loading, setLoading] = useState(true);
@@ -144,7 +145,9 @@ export default function LiveSignalsExperience({
   const [soundOn, setSoundOn] = useState(false);
   const [highlight, setHighlight] = useState<string>("");
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [goldTicks, setGoldTicks] = useState<{ t: number; v: number }[]>([]);
+  const { ticks: liveTicks, live: ticksLive, goldHistory: goldTicks } = useLivePrices();
+  const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const prices = { ...polledPrices, ...Object.fromEntries(Object.values(liveTicks).map((t) => [t.symbol, t.price])) };
   useEffect(() => {
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(t);
@@ -249,13 +252,6 @@ export default function LiveSignalsExperience({
     }
     if (pr) {
       setPrices(pr);
-      const gold = num(pr["XAU/USD"]);
-      if (gold !== null) {
-        setGoldTicks((prev) => {
-          if (prev.length && prev[prev.length - 1].v === gold) return prev;
-          return [...prev, { t: Date.now(), v: gold }].slice(-40);
-        });
-      }
     }
     if (st) setStatus(st);
     setLoading(false);
@@ -386,7 +382,7 @@ export default function LiveSignalsExperience({
           {["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"].map((pair) => (
             <div key={pair} className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur">
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{pair}</p>
-              <p className="mt-1 text-lg font-black text-white">
+              <p key={liveTicks[pair]?.seq ?? pair} className={`mt-1 text-lg font-black tabular-nums ${liveTicks[pair]?.dir === 1 ? "text-emerald-300" : liveTicks[pair]?.dir === -1 ? "text-rose-300" : "text-white"}`}>
                 {prices[pair] != null ? fmt(prices[pair]) : <span className="text-slate-500">—</span>}
               </p>
             </div>
@@ -408,7 +404,7 @@ export default function LiveSignalsExperience({
           onView={topSignal ? () => viewSignal(topSignal) : undefined}
         />
         <div className="space-y-3 lg:col-span-2">
-          <GoldPanel price={prices["XAU/USD"]} ticks={goldTicks} detail={goldDetail} />
+          <GoldPanel price={prices["XAU/USD"]} ticks={goldTicks} detail={goldDetail} tick={liveTicks["XAU/USD"]} live={ticksLive} reduced={!!reducedMotion} nowMs={nowMs} />
           <SessionClocks nowMs={nowMs} />
           <BreadthPanel breadth={breadth} dbDown={!!dbDown} />
         </div>
@@ -863,8 +859,10 @@ function SessionClocks({ nowMs }: { nowMs: number }) {
   );
 }
 
-function GoldPanel({ price, ticks, detail }: { price: string | number | null | undefined; ticks: { t: number; v: number }[]; detail: ScanDetail | null }) {
+function GoldPanel({ price, ticks, detail, tick, live, reduced, nowMs }: { price: string | number | null | undefined; ticks: { t: number; v: number }[]; detail: ScanDetail | null; tick?: { price: number; bid?: number; ask?: number; dir: number; ts: number; source?: string }; live?: boolean; reduced?: boolean; nowMs?: number }) {
   const v = num(price);
+  const animated = useAnimatedPrice(v ?? undefined, !!reduced);
+  const ageSec = tick && nowMs ? Math.max(0, (nowMs - tick.ts) / 1000) : null;
   const first = ticks[0]?.v;
   const changePct = v !== null && first ? ((v - first) / first) * 100 : null;
   const momentum = changePct === null ? null : Math.max(-100, Math.min(100, changePct * 40));
@@ -880,7 +878,11 @@ function GoldPanel({ price, ticks, detail }: { price: string | number | null | u
       <div className="relative flex items-start justify-between gap-3">
         <div>
           <h3 className="text-[11px] font-black uppercase tracking-[0.22em] text-yellow-300">Gold focus · XAU/USD</h3>
-          <p className="mt-1 text-3xl font-black tracking-tight text-white">{v !== null ? `$${fmt(v)}` : "Unavailable"}</p>
+          <p className={`mt-1 text-3xl font-black tracking-tight tabular-nums ${tick?.dir === 1 ? "text-emerald-300" : tick?.dir === -1 ? "text-rose-300" : "text-white"}`}>{v !== null ? `$${fmt(animated ?? v)}` : "Unavailable"}</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-black text-slate-400">
+            <span className={`h-2 w-2 rounded-full ${live && ageSec !== null && ageSec < 5 ? "animate-pulse bg-emerald-400" : "bg-slate-500"}`} aria-hidden />
+            {tick ? `LIVE spot${tick.bid && tick.ask ? ` · bid ${fmt(tick.bid)} / ask ${fmt(tick.ask)}` : ""} · tick ${ageSec !== null ? ageSec.toFixed(1) : "—"}s ago` : "Connecting to live tick stream…"}
+          </p>
           <p className="mt-0.5 text-xs font-bold text-slate-400">
             {v === null ? "Live gold feed not responding — no price is invented." : detail?.trend ? `Scanner trend: ${detail.trend}${detail.rsi != null ? ` · RSI ${detail.rsi}` : ""}` : "Live spot price from the EasyPips API."}
           </p>

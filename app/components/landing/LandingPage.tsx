@@ -11,6 +11,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
+import { useLivePrices } from "../../../lib/useLivePrices";
 
 /* ------------------------------------------------------------------ */
 /* Data — pricing is the real EasyPips pricing. No performance stats. */
@@ -529,55 +530,13 @@ async function fetchJson(path: string, timeoutMs = 20000): Promise<unknown> {
 type PriceItem = { symbol: string; price: number; dir: -1 | 0 | 1; tick: number };
 
 function Ticker({ reduced }: { reduced: boolean }) {
-  const [items, setItems] = useState<PriceItem[]>([]);
-  const [state, setState] = useState<"loading" | "live" | "error">("loading");
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const prevRef = useRef<Record<string, number>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let failures = 0;
-
-    const load = async () => {
-      try {
-        const data = (await fetchJson("/live-prices")) as Record<string, string>;
-        if (cancelled) return;
-        const next: PriceItem[] = Object.entries(data)
-          .map(([symbol, raw]) => {
-            const price = Number(raw);
-            const prev = prevRef.current[symbol];
-            return {
-              symbol,
-              price,
-              dir: (prev === undefined || price === prev ? 0 : price > prev ? 1 : -1) as -1 | 0 | 1,
-              tick: Date.now(),
-            };
-          })
-          .filter((i) => Number.isFinite(i.price));
-        if (next.length === 0) throw new Error("Empty price feed");
-        prevRef.current = Object.fromEntries(next.map((i) => [i.symbol, i.price]));
-        setItems(next);
-        setUpdatedAt(new Date());
-        setState("live");
-        failures = 0;
-      } catch {
-        if (cancelled) return;
-        failures += 1;
-        setState((s) => (s === "live" ? "live" : "error"));
-        // Backoff retry for cold starts / transient failures.
-        retryTimer = setTimeout(load, Math.min(30000, 4000 * failures));
-      }
-    };
-
-    load();
-    const poll = setInterval(load, 20000);
-    return () => {
-      cancelled = true;
-      clearInterval(poll);
-      if (retryTimer) clearTimeout(retryTimer);
-    };
-  }, []);
+  const { ticks, live } = useLivePrices();
+  const items: PriceItem[] = ["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"]
+    .filter((sym) => ticks[sym])
+    .map((sym) => ({ symbol: sym, price: ticks[sym].price, dir: ticks[sym].dir, tick: ticks[sym].seq ?? ticks[sym].ts }));
+  const state = items.length ? "live" : "loading";
+  const goldTick = ticks["XAU/USD"];
+  const updatedAt = goldTick ? new Date(goldTick.ts) : null;
 
   const rowItems = items.length ? [...items, ...items, ...items, ...items] : [];
   const row = (ariaHidden: boolean) => (
@@ -633,7 +592,7 @@ function Ticker({ reduced }: { reduced: boolean }) {
       </div>
       <p className="pb-2 text-center text-[11px] font-bold tracking-wide text-slate-500">
         {state === "live" && updatedAt
-          ? `Live pairs from the EasyPips API · Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+          ? `${live ? "● LIVE" : "○"} spot ticks · Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
           : "Live pairs from the EasyPips API"}
       </p>
     </section>
@@ -2550,7 +2509,6 @@ export default function LandingPage() {
             <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-3 text-sm font-bold text-slate-300">
               <Link href="/live-signals" className="transition hover:text-yellow-300">Live signals</Link>
               <Link href="/pricing" className="transition hover:text-yellow-300">Pricing</Link>
-              <Link href="/performance" className="transition hover:text-yellow-300">Performance &amp; results</Link>
               <Link href="/dashboard" className="transition hover:text-yellow-300">Dashboard</Link>
               <Link href="/help-center" className="transition hover:text-yellow-300">Help Center</Link>
               <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>

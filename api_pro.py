@@ -1,5 +1,6 @@
 MAX_STRATEGY_C_ACTIVE_SIGNALS = 3
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from datetime import datetime, timedelta, timezone
@@ -2788,8 +2789,72 @@ def get_live_price(yahoo_symbol: str):
 # ---------------------------------------------------------------------------
 
 GOLD_PRICE_CACHE = {"price": None, "source": None, "updated_at": None, "fetched_at": 0.0}
-GOLD_CACHE_SECONDS = 60
+GOLD_CACHE_SECONDS = 1
 
+
+
+# --- Live tick store: real spot ticks, sub-second where source allows ---
+# Swissquote public BBO feed measured 28 Dec 2026: XAU/USD bid/ask changed
+# 38 times in 30s at 0.5s polling (real spot, aligns with gold-api.com which
+# only updates ~every 30s). No interpolation: only real ticks are stored.
+TICK_SYMBOLS = ["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"]
+TICK_STORE = {}
+TICK_COND = threading.Condition()
+TICK_SEQ = {"n": 0}
+TICK_POLLER_STARTED = {"on": False}
+TICK_POLL_SECONDS = float(os.environ.get("EASYPIPS_TICK_POLL_SECONDS", "0.7"))
+
+def _store_tick(symbol, bid, ask, source):
+    price = (bid + ask) / 2.0 if bid and ask else (bid or ask)
+    if not price:
+        return
+    now = time.time()
+    with TICK_COND:
+        prev = TICK_STORE.get(symbol)
+        if prev and prev["bid"] == bid and prev["ask"] == ask:
+            prev["fetched_at"] = now
+            return
+        TICK_SEQ["n"] += 1
+        TICK_STORE[symbol] = {"symbol": symbol, "price": price, "bid": bid,
+            "ask": ask, "source": source, "ts": now, "fetched_at": now,
+            "seq": TICK_SEQ["n"],
+            "dir": 0 if not prev else (1 if price > prev["price"] else -1 if price < prev["price"] else 0)}
+        TICK_COND.notify_all()
+
+def _tick_snapshot():
+    now = time.time()
+    with TICK_COND:
+        return {sym: {**t, "ageSeconds": round(now - t["ts"], 2),
+                      "updatedAt": datetime.fromtimestamp(t["ts"], tz=timezone.utc).isoformat()}
+                for sym, t in TICK_STORE.items()}
+
+def _poll_symbol(symbol):
+    session = requests.Session()
+    backoff = TICK_POLL_SECONDS
+    url = f"https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/{symbol}"
+    while True:
+        try:
+            r = session.get(url, timeout=5, headers={"User-Agent": "Mozilla/5.0 EasyPipsAPI/1.0"})
+            if r.status_code == 429:
+                backoff = min(30.0, backoff * 2 + 1)
+                time.sleep(backoff); continue
+            r.raise_for_status()
+            q = r.json()[0]["spreadProfilePrices"][0]
+            _store_tick(symbol, float(q["bid"]), float(q["ask"]), "swissquote spot (bid/ask mid)")
+            backoff = TICK_POLL_SECONDS
+        except Exception as e:
+            logger.warning("tick poll %s failed: %s", symbol, e)
+            backoff = min(15.0, backoff * 2)
+        time.sleep(backoff)
+
+def ensure_tick_poller():
+    with TICK_COND:
+        if TICK_POLLER_STARTED["on"]:
+            return
+        TICK_POLLER_STARTED["on"] = True
+    for sym in TICK_SYMBOLS:
+        threading.Thread(target=_poll_symbol, args=(sym,), daemon=True,
+                         name=f"tick-{sym}").start()
 
 def fetch_gold_price():
     """Spot gold (XAU/USD) with robust free fallbacks. Returns
@@ -2802,6 +2867,10 @@ def fetch_gold_price():
     which returns nothing when the market is closed or Yahoo throttles
     the host, hence XAU/USD: null in production.)
     """
+    ensure_tick_poller()
+    tick = _tick_snapshot().get("XAU/USD")
+    if tick and tick["ageSeconds"] < 5:
+        return tick["price"], tick["source"], tick["updatedAt"]
     now = time.time()
     if GOLD_PRICE_CACHE["price"] is not None and now - GOLD_PRICE_CACHE["fetched_at"] < GOLD_CACHE_SECONDS:
         return GOLD_PRICE_CACHE["price"], GOLD_PRICE_CACHE["source"], GOLD_PRICE_CACHE["updated_at"]
@@ -3020,15 +3089,49 @@ DAILY_BRIEF_CACHE = {"payload": None, "fetched_at": 0.0}
 DAILY_BRIEF_CACHE_SECONDS = 60
 
 LIVE_PRICES_CACHE = {"payload": None, "fetched_at": 0.0}
-LIVE_PRICES_CACHE_SECONDS = 60
+LIVE_PRICES_CACHE_SECONDS = 1
 
+
+@app.get("/live-prices-detail")
+def live_prices_detail():
+    ensure_tick_poller()
+    return {"prices": _tick_snapshot(),
+            "serverTimeUTC": datetime.now(timezone.utc).isoformat()}
+
+@app.get("/live-prices-stream")
+def live_prices_stream():
+    ensure_tick_poller()
+    def gen():
+        last_seq = -1
+        yield "retry: 1000\n\n"
+        while True:
+            with TICK_COND:
+                TICK_COND.wait(timeout=15)
+                seq = TICK_SEQ["n"]
+            if seq == last_seq:
+                yield ": heartbeat\n\n"
+                continue
+            last_seq = seq
+            payload = {"prices": _tick_snapshot(),
+                       "serverTimeUTC": datetime.now(timezone.utc).isoformat()}
+            yield f"event: tick\ndata: {_json.dumps(payload)}\n\n"
+    return StreamingResponse(gen(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no",
+                 "Connection": "keep-alive"})
 
 @app.get("/live-prices")
 def live_prices():
+    ensure_tick_poller()
+    ticks = _tick_snapshot()
+    fresh = {sym: str(round(t["price"], 2 if sym == "XAU/USD" else 5))
+             for sym, t in ticks.items() if t["ageSeconds"] < 10}
+    if len(fresh) == len(TICK_SYMBOLS):
+        return fresh
     now_ts = time.time()
     if LIVE_PRICES_CACHE["payload"] and now_ts - LIVE_PRICES_CACHE["fetched_at"] < LIVE_PRICES_CACHE_SECONDS:
         return LIVE_PRICES_CACHE["payload"]
     payload = _live_prices_uncached()
+    payload.update(fresh)
     if any(v is not None for v in payload.values()):
         LIVE_PRICES_CACHE.update(payload=payload, fetched_at=now_ts)
     return payload
@@ -5445,6 +5548,7 @@ def engine_loop():
 
 @app.on_event("startup")
 def start_engine_loop():
+    ensure_tick_poller()
     global ENGINE_STARTED
 
     if ENGINE_STARTED:
