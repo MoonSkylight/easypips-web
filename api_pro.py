@@ -462,6 +462,7 @@ SIGNAL_STORE_MODE = os.environ.get("EASYPIPS_SIGNAL_STORE", "auto").strip().lowe
 _LOCAL_DB_LOCK = threading.Lock()
 _LOCAL_DB_PATH = None
 _LOCAL_DB_ERROR = None
+_AUTO_BACKUP_LAST = 0.0
 
 _SIGNAL_COLUMNS = [
     "id", "created_at", "symbol", "pair_name", "direction", "entry", "sl",
@@ -594,6 +595,7 @@ def local_insert_signal(signal: dict) -> dict:
             ).fetchone()
         finally:
             conn.close()
+    write_auto_backup()
     return _row_to_signal(row)
 
 
@@ -624,6 +626,7 @@ def local_update_signal(signal_id, updates: dict):
             ).fetchone()
         finally:
             conn.close()
+    write_auto_backup()
     return _row_to_signal(row)
 
 
@@ -666,6 +669,121 @@ def local_query_signals(filters=None, order_by="created_at", desc=True,
 def local_get_signal(signal_id):
     rows = local_query_signals({"id": str(signal_id)}, limit=1) if signal_id else []
     return rows[0] if rows else None
+
+
+def write_auto_backup(force=False):
+    """Optional rolling JSON backup of the built-in store.
+
+    Enabled by EASYPIPS_AUTO_BACKUP_PATH. Written atomically after signal
+    inserts/updates/imports (throttled) so an ephemeral-filesystem wipe
+    (e.g. Render deploy without a persistent disk) can be restored via
+    POST /signals-import. Best-effort: never breaks signal flow."""
+    global _AUTO_BACKUP_LAST
+    path = os.environ.get("EASYPIPS_AUTO_BACKUP_PATH")
+    if not path:
+        return False
+    now = time.time()
+    if not force and now - _AUTO_BACKUP_LAST < 5:
+        return False
+    try:
+        rows = local_query_signals(order_by="created_at", desc=False)
+        if not rows and not force:
+            return False  # never overwrite a good backup with an empty store
+        directory = os.path.dirname(os.path.abspath(path))
+        os.makedirs(directory, exist_ok=True)
+        tmp_path = path + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as fh:
+            _json.dump({"success": True, "store": "local-sqlite",
+                        "exportedAt": datetime.now(timezone.utc).isoformat(),
+                        "count": len(rows), "signals": rows}, fh)
+        os.replace(tmp_path, path)
+        _AUTO_BACKUP_LAST = now
+        return True
+    except Exception as e:
+        logger.error("Auto-backup failed: %s", e)
+        return False
+
+
+def _signal_freshness(signal: dict):
+    """Rank how far a signal row has progressed, for safe restore.
+
+    A row is 'newer' if it reached a later lifecycle stage, recorded more
+    TP/SL hits, or carries a later lifecycle timestamp. Import must never
+    overwrite a newer existing row with an older backup copy."""
+    status_rank = {"UPCOMING": 1, "ACTIVE": 2, "CLOSED": 3}
+    hits = sum(1 for k in ("hit_tp1", "hit_tp2", "hit_tp3", "hit_sl")
+               if signal.get(k))
+    stamps = [str(signal.get(k)) for k in
+              ("closed_at", "published_at", "scheduled_publish_time",
+               "created_at") if signal.get(k)]
+    return (status_rank.get(str(signal.get("status") or "").upper(), 0),
+            hits, max(stamps) if stamps else "")
+
+
+def local_import_signals(signals) -> dict:
+    """Restore exported signal rows into the built-in store.
+
+    De-duplicated by id and transactional: new ids are inserted with
+    status/result/timestamps preserved exactly; an existing row is only
+    updated when the imported copy is strictly fresher (later lifecycle),
+    so restoring an old backup can never roll back newer live data."""
+    imported, updated, skipped = [], [], []
+    with _LOCAL_DB_LOCK:
+        conn = _local_db_connect()
+        try:
+            for raw in signals:
+                if not isinstance(raw, dict):
+                    skipped.append({"id": None, "reason": "not_an_object"})
+                    continue
+                signal = {k: v for k, v in raw.items()
+                          if k not in ("storage", "grade", "confidenceScore",
+                                       "strategyName", "reason", "checklist",
+                                       "riskReward", "riskRewardByTarget",
+                                       "outcome", "rMultiple", "pips",
+                                       "isProtected", "protectedTarget",
+                                       "securedR", "protectedLabel")}
+                signal_id = signal.get("id")
+                if not signal_id or not signal.get("symbol") \
+                        or not signal.get("direction"):
+                    skipped.append({"id": signal_id,
+                                    "reason": "missing_id_symbol_or_direction"})
+                    continue
+                signal["id"] = str(signal_id)
+                signal.setdefault("created_at",
+                                  datetime.now(timezone.utc).isoformat())
+                row = conn.execute(
+                    "SELECT * FROM signals WHERE id = ?",
+                    (signal["id"],)).fetchone()
+                values = _signal_column_values(signal)
+                if row is None:
+                    columns = list(_SIGNAL_COLUMNS) + ["payload"]
+                    conn.execute(
+                        f"INSERT INTO signals ({', '.join(columns)}) "
+                        f"VALUES ({', '.join('?' for _ in columns)})",
+                        [values[c] for c in _SIGNAL_COLUMNS]
+                        + [_json.dumps(signal, default=str)])
+                    imported.append(signal["id"])
+                elif _signal_freshness(signal) > _signal_freshness(
+                        _row_to_signal(row)):
+                    assignments = ", ".join(
+                        f'"{c}" = ?' for c in _SIGNAL_COLUMNS if c != "id")
+                    conn.execute(
+                        f"UPDATE signals SET {assignments}, payload = ? "
+                        f"WHERE id = ?",
+                        [values[c] for c in _SIGNAL_COLUMNS if c != "id"]
+                        + [_json.dumps(signal, default=str), signal["id"]])
+                    updated.append(signal["id"])
+                else:
+                    skipped.append({"id": signal["id"],
+                                    "reason": "existing_row_newer_or_equal"})
+            conn.commit()
+            total = conn.execute(
+                "SELECT COUNT(*) FROM signals").fetchone()[0]
+        finally:
+            conn.close()
+    write_auto_backup(force=True)
+    return {"imported": imported, "updated": updated, "skipped": skipped,
+            "totalInStore": total}
 
 
 def supabase_healthy() -> bool:
@@ -2733,6 +2851,54 @@ def signals_export():
         "exportedAt": datetime.now(timezone.utc).isoformat(),
         "count": len(rows),
         "signals": rows,
+    }
+
+
+@app.post("/signals-import")
+def signals_import(payload: dict,
+                   x_admin_token: str = Header(default=""),
+                   authorization: str = Header(default="")):
+    """Restore a /signals-export backup into the built-in store.
+
+    Admin-only: requires EASYPIPS_ADMIN_TOKEN to be set on the server and
+    presented as X-Admin-Token (or Authorization: Bearer). With no token
+    configured the endpoint is disabled. Constant-time comparison.
+    De-duplicated by id; never overwrites a newer existing row."""
+    import hmac as _hmac
+    expected = os.environ.get("EASYPIPS_ADMIN_TOKEN") or ""
+    if not expected:
+        raise HTTPException(status_code=503,
+                            detail="Signal import disabled: "
+                                   "EASYPIPS_ADMIN_TOKEN is not set")
+    presented = x_admin_token or ""
+    if not presented and authorization.lower().startswith("bearer "):
+        presented = authorization[7:].strip()
+    if not presented or not _hmac.compare_digest(presented, expected):
+        raise HTTPException(status_code=401, detail="Invalid admin token")
+    signals = payload.get("signals") if isinstance(payload, dict) else None
+    if not isinstance(signals, list):
+        raise HTTPException(status_code=422,
+                            detail="Body must be an export object with a "
+                                   "'signals' list")
+    if len(signals) > 5000:
+        raise HTTPException(status_code=413,
+                            detail="Too many signals in one import (max 5000)")
+    try:
+        result = local_import_signals(signals)
+    except Exception as e:
+        logger.error("signals-import failed: %s", e)
+        raise HTTPException(status_code=500, detail=f"Import failed: {e}")
+    return {
+        "success": True,
+        "importedCount": len(result["imported"]),
+        "updatedCount": len(result["updated"]),
+        "skippedCount": len(result["skipped"]),
+        "imported": result["imported"],
+        "updated": result["updated"],
+        "skipped": result["skipped"],
+        "totalInStore": result["totalInStore"],
+        "database": signal_store_status(),
+        "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
     }
 
 
