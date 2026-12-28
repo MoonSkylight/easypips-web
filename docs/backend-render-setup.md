@@ -49,9 +49,23 @@ Supabase is connected when signals are served locally.
   disk and set `EASYPIPS_DB_PATH=/var/data/easypips-signals.db`, or
   self-host with a Docker volume (see Dockerfile).
 - Backup/migration: `GET /signals-export` returns every locally stored
-  signal as JSON (signal rows only, no secrets/account data). Import
-  those rows into Supabase later if desired; ids are UUIDs and fields
-  mirror the `signals` table.
+  signal as JSON (signal rows only, no secrets/account data).
+- Restore: `POST /signals-import` with that export JSON as the body.
+  Admin-only — set `EASYPIPS_ADMIN_TOKEN` on the server and send it as
+  `X-Admin-Token` (or `Authorization: Bearer <token>`). With no token
+  configured the endpoint is disabled (503); wrong token = 401.
+  De-duplicated by signal id, status/result/timestamps preserved, and an
+  existing row is only updated when the imported copy is strictly
+  fresher (later lifecycle stage / more TP-SL hits / later timestamp),
+  so restoring an old backup never rolls back newer live data. Response
+  reports imported/updated/skipped counts. Example:
+  `curl -X POST $API/signals-import -H "X-Admin-Token: $TOKEN" -H "Content-Type: application/json" --data @signals-export.json`
+- Rolling auto-backup: set `EASYPIPS_AUTO_BACKUP_PATH` to a JSON file
+  path and the API rewrites it (atomically, throttled) after signal
+  inserts/updates/imports. It never overwrites a backup with an empty
+  store. Point it at a persistent disk/volume where possible; on an
+  ephemeral filesystem it only helps within the same instance lifetime,
+  so keep external copies of `/signals-export` too.
 
 ## Optional env vars
 
@@ -59,6 +73,8 @@ Supabase is connected when signals are served locally.
 |---|---|
 | `EASYPIPS_SIGNAL_STORE` | `auto` / `local` / `supabase` |
 | `EASYPIPS_DB_PATH` | SQLite file path (put on persistent disk/volume) |
+| `EASYPIPS_ADMIN_TOKEN` | Enables admin-only `POST /signals-import` restore (unset = disabled) |
+| `EASYPIPS_AUTO_BACKUP_PATH` | Rolling JSON backup file rewritten after signal changes |
 | `PORT` | API port (default 8000) |
 | `SUPABASE_URL` / `SUPABASE_KEY` | Optional; only for Supabase-primary mode and client-account/coin features |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Optional signal alerts |
