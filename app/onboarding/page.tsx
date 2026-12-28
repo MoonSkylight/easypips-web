@@ -24,8 +24,9 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#030811] px-6 py-10 text-white">
-      <section className="mx-auto max-w-5xl rounded-[2rem] border border-white/10 bg-white/[0.045] p-8 shadow-2xl">
+    <main className="ep-app min-h-screen px-6 py-10 text-white">
+      <section className="ep-card mx-auto max-w-5xl rounded-[2rem] p-8">
+        <img src="/easypips-bull-logo.svg" alt="EasyPips golden bull" className="ep-bull ep-float mb-4 h-20 w-20" />
         <div className="mb-8 flex items-center justify-between">
           <div>
             <p className="text-sm font-black uppercase tracking-widest text-yellow-300">

@@ -4,7 +4,7 @@ import Link from "next/link";
 
 export default function PremiumPage() {
   return (
-    <main className="min-h-screen bg-[#030811] px-6 py-10 text-white">
+    <main className="min-h-screen ep-app px-6 py-10 text-white">
       <section className="mx-auto max-w-5xl rounded-[2rem] border border-yellow-400/30 bg-yellow-400/[0.05] p-8 text-center shadow-2xl shadow-black/30">
         <p className="text-sm font-black uppercase tracking-widest text-yellow-300">
           Premium Access

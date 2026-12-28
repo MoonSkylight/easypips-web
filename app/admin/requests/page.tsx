@@ -35,7 +35,7 @@ export default function AdminRequestsPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#030811] p-5 text-white">
+    <main className="min-h-screen ep-app p-5 text-white">
       <section className="mx-auto max-w-7xl">
         <div className="mb-6 flex items-center justify-between rounded-3xl border border-white/10 bg-white/[0.04] p-5">
           <div>

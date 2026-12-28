@@ -29,7 +29,7 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#030811] px-4 text-white">
+    <main className="flex min-h-screen items-center justify-center ep-app px-4 text-white">
       <div className="max-w-md rounded-3xl border border-yellow-300/20 bg-white/[0.04] p-8 text-center shadow-2xl shadow-black/50">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-yellow-400 text-xl font-black text-black">
           EP
