@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import PageTopNav from "../../components/PageTopNav";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 
@@ -67,6 +68,7 @@ export default function NotificationsPage() {
   return (
     <main className="min-h-screen ep-app p-4 text-white">
       <div className="mx-auto max-w-5xl space-y-4">
+          <PageTopNav />
         <section className="rounded-2xl border border-yellow-300/20 bg-white/[0.04] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
