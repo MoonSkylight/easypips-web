@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLivePrices, useAnimatedPrice } from "../../../lib/useLivePrices";
+import { FREE_MODE } from "../../../lib/freeMode";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 const POLL_MS = 15000;
@@ -97,6 +98,7 @@ function signalKey(s: LiveSignal): string {
   return String(s.id || `${s.symbol}-${s.direction}-${s.entry}-${s.created_at || ""}`);
 }
 function isLocked(s: LiveSignal, isPremium: boolean, unlocked: string[]): boolean {
+  if (FREE_MODE) return false; // free mode: every signal fully unlocked
   const conf = num(s.confidence ?? s.score) ?? 0;
   return !isPremium && conf >= 85 && !unlocked.includes(String(s.id || s.symbol || "")) && !s.hit_tp2 && !s.hit_tp3;
 }
@@ -824,6 +826,11 @@ function SignalCard({
           <span className="rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2.5 py-0.5 text-[11px] font-black text-yellow-200">
             Grade {gradeOf(s)}{conf !== null ? ` · ${conf}%` : ""}
           </span>
+          {FREE_MODE && (s.is_premium || (conf ?? 0) >= 90) && (
+            <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 py-0.5 text-[11px] font-black text-emerald-200">
+              High conviction · Free
+            </span>
+          )}
         </div>
       </div>
 
@@ -1124,8 +1131,8 @@ function VerdictCard({ top, locked, dbDown, wouldCount, goldWould, lastScan, cou
             View full signal ↓
           </button>
         )}
-        <Link href="/pricing" className="rounded-xl border border-yellow-300/40 bg-yellow-400/10 px-5 py-2.5 text-sm font-black text-yellow-200 transition hover:bg-yellow-400/20">
-          $1.50 a signal · no subscription
+        <Link href={FREE_MODE ? "/live-stream" : "/pricing"} className="rounded-xl border border-yellow-300/40 bg-yellow-400/10 px-5 py-2.5 text-sm font-black text-yellow-200 transition hover:bg-yellow-400/20">
+          {FREE_MODE ? "Free signals · watch live" : "$1.50 a signal · no subscription"}
         </Link>
         <Link href="/" className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-black text-slate-200 transition hover:bg-white/10">
           ← Home

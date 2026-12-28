@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "../lib/seo";
+import { FREE_MODE } from "../lib/freeMode";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
@@ -19,7 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/legal/privacy", changeFrequency: "yearly", priority: 0.3 },
     { path: "/legal/refund-policy", changeFrequency: "yearly", priority: 0.3 },
   ];
-  return pages.map((p) => ({
+  return pages.filter((p) => !FREE_MODE || (p.path !== "/pricing" && p.path !== "/legal/refund-policy")).map((p) => ({
     url: `${SITE_URL}${p.path === "/" ? "" : p.path}`,
     lastModified: now,
     changeFrequency: p.changeFrequency,

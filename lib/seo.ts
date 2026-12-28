@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { FREE_MODE } from "./freeMode";
 
 export const SITE_URL = "https://easypips-web.vercel.app";
 export const SITE_NAME = "EasyPips AI";
-export const SITE_DESCRIPTION =
-  "Gold (XAUUSD) and forex signals with entry, stop loss and take profit on every signal. Pay per signal with coins — 1 coin = $1.50, no subscription. Educational analysis only; trading involves risk.";
+export const SITE_DESCRIPTION = FREE_MODE
+  ? "Free gold (XAUUSD) and forex signals with entry, stop loss and take profit on every signal. Fully unlocked, no sign-up or login. Educational analysis only; trading involves risk."
+  : "Gold (XAUUSD) and forex signals with entry, stop loss and take profit on every signal. Pay per signal with coins — 1 coin = $1.50, no subscription. Educational analysis only; trading involves risk.";
 export const OG_IMAGE = "/easypips-bull-logo.svg";
 
 export function pageMetadata({

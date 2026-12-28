@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import LiveSignalsExperience from "./live-signals/LiveSignalsExperience";
+import { FREE_MODE } from "../../lib/freeMode";
 function UTCClock() {
   const [time, setTime] = useState("--:--:--");
 
@@ -94,7 +95,7 @@ type Account = {
   license_code?: string;
 };
 
-const NAV = [
+const ALL_NAV = [
   { key: "home", label: "Home", href: "/", icon: "dashboard" },
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { key: "live-signals", label: "Live Signals", href: "/live-signals", icon: "activity" },
@@ -109,7 +110,11 @@ const NAV = [
   
   { key: "pricing", label: "Buy Coins", href: "/pricing", icon: "billing" },
   { key: "help-center", label: "Help Center", href: "/help-center", icon: "account" },
-];
+ ];
+
+const NAV = FREE_MODE
+  ? ALL_NAV.filter((i) => !["pricing", "purchases", "account", "notifications"].includes(i.key))
+  : ALL_NAV;
 
 const PAIRS = [
   { pair: "XAU/USD", label: "Gold", cat: "Metals", icon: "🟡" },
@@ -496,7 +501,7 @@ function SignalCard({ s }: { s: Signal }) {
     <div className="group rounded-xl border border-white/8 bg-gradient-to-b from-white/[0.065] to-white/[0.025] p-2 shadow-lg shadow-black/30 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-yellow-300/40 ">
       <div className="flex items-start justify-between gap-1.5">
         <div>
-          <h3 className="mt-1 text-[11px] sm:text-xs font-black uppercase tracking-[0.18em] text-white">{s.symbol}</h3>{(s.hit_tp2 || s.hit_tp3) && <p className="mt-1 inline-block rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-yellow-300">🔓 PREMIUM ACCESS</p>}
+          <h3 className="mt-1 text-[11px] sm:text-xs font-black uppercase tracking-[0.18em] text-white">{s.symbol}</h3>{(s.hit_tp2 || s.hit_tp3) && <p className="mt-1 inline-block rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-yellow-300">{FREE_MODE ? "HIGH CONVICTION · FREE" : "🔓 PREMIUM ACCESS"}</p>}
           <p className="text-[10px] text-slate-400">
   {formatDate(s.created_at)}
 </p>
@@ -1072,7 +1077,7 @@ const visibleLiveRaw = sessionAllowed
       return s.strategy === filter;
     })
   : live;
-  const effectivePremium = isPremium || adminPreview ;
+  const effectivePremium = FREE_MODE || isPremium || adminPreview;
   const visibleLive = visibleLiveRaw;
 
   const weekStart = new Date();
@@ -1186,11 +1191,12 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
 
     <div className="mt-3 space-y-2 text-[11px] font-bold text-slate-300">
       <p>Signals generated, filtered, and published by EasyPips AI</p>
-      <p>AI Engine + Premium AI Signals + Automated Market Scanner</p>
+      <p>{FREE_MODE ? "AI Engine + Free AI Signals + Automated Market Scanner" : "AI Engine + Premium AI Signals + Automated Market Scanner"}</p>
       <p>News calendar monitoring</p>
       <p>MT4 / MT5 read-side support</p>
     </div>
 
+    {!FREE_MODE && (
     <div className="mt-3 rounded-xl border border-yellow-300/25 bg-black/30 p-2">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-black text-yellow-300">Coin Balance</span>
@@ -1200,6 +1206,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
         Buy Coins
       </button>
     </div>
+    )}
 
     <a href="https://t.me/" target="_blank" className="mt-3 block rounded-xl border border-yellow-300/30 bg-yellow-400/10 px-3 py-2 text-center text-[11px] font-black text-yellow-300 transition hover:bg-yellow-400/20">
       Join Telegram
@@ -1321,7 +1328,9 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
 <div className="flex items-center gap-1.5">
               <div className="hidden text-right text-xs md:block">
                 <UTCClock />
-              </div>{(adminPreview || clientToken) ? (
+              </div>{FREE_MODE ? (
+  <span className="rounded-lg border border-emerald-300/30 bg-emerald-400/10 px-3 py-1.5 text-xs font-black text-emerald-300">Free signals · no sign-up</span>
+) : (adminPreview || clientToken) ? (
   <>
     <button
       type="button"
@@ -1436,7 +1445,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
 
             <div className="flex justify-between">
               <span className="text-slate-400">
-                Premium zones (L, NY)
+                {FREE_MODE ? "Key zones (L, NY)" : "Premium zones (L, NY)"}
               </span>
 
               <span className="font-black text-yellow-300">
@@ -1513,7 +1522,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
     <a href="/legal/disclaimer" className="hover:text-white">Disclaimer</a>
     <a href="/legal/terms" className="hover:text-white">Terms</a>
     <a href="/legal/privacy" className="hover:text-white">Privacy</a>
-    <a href="/legal/refund-policy" className="hover:text-white">Refund Policy</a>
+    {!FREE_MODE && <a href="/legal/refund-policy" className="hover:text-white">Refund Policy</a>}
   </div>
 
   <p className="mt-4 text-[9px] text-slate-500">
@@ -1530,7 +1539,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
   <a href="/legal/privacy" className="text-yellow-300 hover:text-white">Privacy Policy</a>
   <a href="/legal/terms" className="text-emerald-300 hover:text-white">Terms of Service</a>
   <a href="/legal/disclaimer" className="text-slate-300 hover:text-white">Risk Disclaimer</a>
-  <a href="/legal/refund-policy" className="text-yellow-300 hover:text-white">Refund Policy</a>
+  {!FREE_MODE && <a href="/legal/refund-policy" className="text-yellow-300 hover:text-white">Refund Policy</a>}
 </div>
   </div>
 
@@ -2684,6 +2693,7 @@ function HistoryPage({
         </Panel>
       </div>
 
+      {!FREE_MODE && (
       <Panel title="Coin Transactions">
         <div className="space-y-2 text-sm">
           <div className="grid grid-cols-4 gap-2 rounded-xl bg-black/30 px-3 py-2 font-black text-slate-400">
@@ -2715,6 +2725,7 @@ function HistoryPage({
           )}
         </div>
       </Panel>
+      )}
     </div>
   );
 }

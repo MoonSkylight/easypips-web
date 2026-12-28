@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
+import { FREE_MODE } from "../../lib/freeMode";
 
 const packages = [
   {
@@ -34,6 +35,24 @@ const packages = [
 ];
 
 export default function PricingPage() {
+  if (FREE_MODE) {
+    return (
+      <main className="ep-app min-h-screen px-6 py-10 text-white">
+        <section className="mx-auto max-w-3xl text-center">
+          <Link href="/" className="mb-8 inline-flex items-center gap-2 rounded-full border border-yellow-300/30 bg-yellow-400/10 px-4 py-2 text-sm font-black text-yellow-300 transition hover:bg-yellow-400/20">← Home</Link>
+          <img src="/easypips-bull-logo.svg" alt="EasyPips golden bull" className="ep-bull ep-float mx-auto mb-4 h-24 w-24" />
+          <p className="mb-4 inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-xs font-black uppercase tracking-widest text-emerald-300">Free for now</p>
+          <h1 className="text-5xl font-black md:text-6xl">EasyPips is <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">free.</span></h1>
+          <p className="mx-auto mt-6 max-w-2xl leading-7 text-slate-300">Every signal is fully unlocked — entry, stop loss and take profit included. No sign-up, no login, no card. Paid options may come later as we grow, and we will announce them clearly first. Anyone asking you to pay for EasyPips access right now is not us.</p>
+          <div className="mt-10 flex flex-wrap justify-center gap-4">
+            <Link href="/live-signals" className="rounded-2xl bg-yellow-400 px-7 py-4 font-black text-black hover:bg-yellow-300">See free live signals</Link>
+            <Link href="/live-stream" className="rounded-2xl border border-white/15 px-7 py-4 font-black hover:bg-white/10">Watch live stream</Link>
+          </div>
+          <p className="mx-auto mt-10 max-w-2xl text-xs leading-6 text-slate-500">Risk warning: trading gold and forex carries substantial risk. EasyPips is educational analysis only, not financial advice, and no signal guarantees a profit.</p>
+        </section>
+      </main>
+    );
+  }
   return (
     <main className="ep-app min-h-screen px-6 py-10 text-white">
       <section className="mx-auto max-w-7xl">
