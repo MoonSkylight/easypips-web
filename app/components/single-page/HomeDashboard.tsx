@@ -186,6 +186,103 @@ export default function HomeDashboard({
         <div className="ep-glass-orb ep-glass-orb-white" />
         <div className="ep-glass-grid" />
       </div>
+      {/* Active signals rolling bar */}
+      <div className="ep-ticker ep-rolling ep-glass-rolling relative flex h-12 shrink-0 items-center overflow-hidden rounded-full">
+        <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-white/15 bg-white/[0.07] px-3.5 text-[11px] font-black tracking-widest text-yellow-200 uppercase backdrop-blur-md">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
+          Active
+        </span>
+        {rolling.length ? (
+          <div className="ep-fade-x min-w-0 flex-1 overflow-hidden">
+            <div className={`flex w-max items-center gap-2 px-2 ${reduced ? "" : "ep-ticker-track"}`}>
+              {rolling.map((s, i) => {
+                const sym = s.symbol || s.pair_name || "—";
+                const r = liveR(s, ticks[sym]?.price);
+                return (
+                  <button
+                    key={`${s.id || sym}-${i}`}
+                    type="button"
+                    onClick={() => onOpenTab("signals")}
+                    className="ep-rolling-pill ep-glass-pill flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
+                  >
+                    {sym}
+                    <span className={s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}>{s.direction}</span>
+                    <span className="text-neutral-400 tabular-nums">@ {fmt(s.entry, sym.includes("JPY") || sym === "BTC/USD" ? 2 : 5)}</span>
+                    {r !== null && (
+                      <span className={`tabular-nums ${r >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                        {r >= 0 ? "+" : ""}
+                        {r.toFixed(2)}R
+                      </span>
+                    )}
+                    {s.grade && <span className="ep-gold-badge px-2 py-0.5 text-[10px] uppercase tracking-widest">Grade {s.grade}</span>}
+                    {s.isProtected && <span className="text-yellow-300">TP1 protected</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <span className="px-4 text-xs font-bold text-neutral-400">
+            {loaded ? "No active signals right now — the scanner only publishes quality setups." : "Loading active signals…"}
+          </span>
+        )}
+      </div>
+
+      {/* Box signal cards on top, before hero/gold */}
+      <Panel
+        title="⚡ Live signals now"
+        action={
+          <button type="button" onClick={() => onOpenTab("signals")} className="text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
+            Open all →
+          </button>
+        }
+      >
+        {signals.length ? (
+          <ul className="grid flex-1 content-start gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {signals.slice(0, 8).map((s) => {
+              const sym = s.symbol || s.pair_name || "—";
+              const r = liveR(s, ticks[sym]?.price);
+              const buy = s.direction !== "SELL";
+              return (
+                <li key={s.id || `${sym}-${s.entry}`}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenTab("signals")}
+                    className="ep-luxury-panel ep-glass-card ep-luxury-lift w-full rounded-[1.35rem] p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+                  >
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="ep-gold-foil-text font-black tracking-wide">{sym}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
+                        {s.direction}
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block text-[11px] font-bold text-neutral-400 tabular-nums">
+                      Entry {fmt(s.entry, 5)} · SL {fmt(s.sl, 5)} · TP {fmt(s.tp1, 5)}
+                    </span>
+                    <span className="mt-1 flex items-center justify-between text-[11px] font-black">
+                      <span className="text-neutral-400">
+                        {s.strategyName || s.strategy || "AI Engine"}
+                        {s.grade ? ` · Grade ${s.grade}` : ""}
+                      </span>
+                      {r !== null && (
+                        <span className={r >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                          {r >= 0 ? "+" : ""}
+                          {r.toFixed(2)}R live
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="flex flex-1 items-center text-sm font-bold text-neutral-400">
+            {loaded ? "No active signals — honest empty state, nothing faked to fill the gap." : "Loading signals…"}
+          </p>
+        )}
+      </Panel>
+
       {/* Hero + big gold panel */}
       <div className="grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="ep-glass-panel ep-glass-strong relative overflow-hidden rounded-[1.75rem] p-5 sm:p-7">
@@ -303,103 +400,8 @@ export default function HomeDashboard({
         </section>
       </div>
 
-      {/* Active signals rolling bar */}
-      <div className="ep-ticker ep-rolling ep-glass-rolling relative flex h-12 shrink-0 items-center overflow-hidden rounded-full">
-        <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-white/15 bg-white/[0.07] px-3.5 text-[11px] font-black tracking-widest text-yellow-200 uppercase backdrop-blur-md">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
-          Active
-        </span>
-        {rolling.length ? (
-          <div className="ep-fade-x min-w-0 flex-1 overflow-hidden">
-            <div className={`flex w-max items-center gap-2 px-2 ${reduced ? "" : "ep-ticker-track"}`}>
-              {rolling.map((s, i) => {
-                const sym = s.symbol || s.pair_name || "—";
-                const r = liveR(s, ticks[sym]?.price);
-                return (
-                  <button
-                    key={`${s.id || sym}-${i}`}
-                    type="button"
-                    onClick={() => onOpenTab("signals")}
-                    className="ep-rolling-pill ep-glass-pill flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
-                  >
-                    {sym}
-                    <span className={s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}>{s.direction}</span>
-                    <span className="text-neutral-400 tabular-nums">@ {fmt(s.entry, sym.includes("JPY") || sym === "BTC/USD" ? 2 : 5)}</span>
-                    {r !== null && (
-                      <span className={`tabular-nums ${r >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                        {r >= 0 ? "+" : ""}
-                        {r.toFixed(2)}R
-                      </span>
-                    )}
-                    {s.grade && <span className="ep-gold-badge px-2 py-0.5 text-[10px] uppercase tracking-widest">Grade {s.grade}</span>}
-                    {s.isProtected && <span className="text-yellow-300">TP1 protected</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <span className="px-4 text-xs font-bold text-neutral-400">
-            {loaded ? "No active signals right now — the scanner only publishes quality setups." : "Loading active signals…"}
-          </span>
-        )}
-      </div>
-
-      {/* Main grid fills the rest of the viewport */}
-      <div className="grid flex-1 gap-3 lg:grid-cols-3">
-        <Panel
-          title="⚡ Live signals now"
-          action={
-            <button type="button" onClick={() => onOpenTab("signals")} className="text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
-              Open all →
-            </button>
-          }
-        >
-          {signals.length ? (
-            <ul className="grid flex-1 content-start gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-              {signals.slice(0, 8).map((s) => {
-                const sym = s.symbol || s.pair_name || "—";
-                const r = liveR(s, ticks[sym]?.price);
-                const buy = s.direction !== "SELL";
-                return (
-                  <li key={s.id || `${sym}-${s.entry}`}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenTab("signals")}
-                      className="ep-luxury-panel ep-glass-card ep-luxury-lift w-full rounded-[1.35rem] p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="ep-gold-foil-text font-black tracking-wide">{sym}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
-                          {s.direction}
-                        </span>
-                      </span>
-                      <span className="mt-1.5 block text-[11px] font-bold text-neutral-400 tabular-nums">
-                        Entry {fmt(s.entry, 5)} · SL {fmt(s.sl, 5)} · TP {fmt(s.tp1, 5)}
-                      </span>
-                      <span className="mt-1 flex items-center justify-between text-[11px] font-black">
-                        <span className="text-neutral-400">
-                          {s.strategyName || s.strategy || "AI Engine"}
-                          {s.grade ? ` · Grade ${s.grade}` : ""}
-                        </span>
-                        {r !== null && (
-                          <span className={r >= 0 ? "text-emerald-300" : "text-rose-300"}>
-                            {r >= 0 ? "+" : ""}
-                            {r.toFixed(2)}R live
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="flex flex-1 items-center text-sm font-bold text-neutral-400">
-              {loaded ? "No active signals — honest empty state, nothing faked to fill the gap." : "Loading signals…"}
-            </p>
-          )}
-        </Panel>
+      {/* Remaining panels fill the rest of the viewport */}
+      <div className="grid flex-1 gap-3 lg:grid-cols-2">
 
         <div className="flex min-h-0 flex-col gap-3">
           <Panel title="👥 Buyers vs sellers · gold" className="flex-1">
