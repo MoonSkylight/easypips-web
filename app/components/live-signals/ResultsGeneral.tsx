@@ -568,7 +568,7 @@ function RCurve({ closedRows }: { closedRows: Row[] }) {
         <path d={area} fill="url(#ep-r-area)" />
         <path d={line} fill="none" stroke={stroke} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {values.map((v, i) => (
-          <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 5 : 3.5} fill="#0b1220" stroke={stroke} strokeWidth="2.5" />
+          <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 5 : 3.5} fill="#1a0b38" stroke={stroke} strokeWidth="2.5" />
         ))}
         <text x={PAD} y={14} fill="#94a3b8" fontSize="12" fontWeight="800">{fmtR(max)}</text>
         <text x={PAD} y={H - 4} fill="#94a3b8" fontSize="12" fontWeight="800">{fmtR(min)}</text>

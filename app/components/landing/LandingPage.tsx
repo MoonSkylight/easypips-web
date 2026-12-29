@@ -239,7 +239,7 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
         vx: (Math.random() - 0.5) * 0.22,
         vy: (Math.random() - 0.5) * 0.22,
         r: Math.random() * 1.7 + 0.6,
-        gold: Math.random() > 0.35,
+        gold: Math.random() > 0.45,
       }));
       buildCandles(Math.ceil(width / 46) + 4);
     };
@@ -287,7 +287,7 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
       ctx.stroke();
       ctx.shadowBlur = 0;
 
-      /* gold / emerald particle network */
+      /* cosmic gold stars + violet constellation lines */
       for (const p of particles) {
         p.x += p.vx;
         p.y += p.vy;
@@ -295,7 +295,7 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
         if (p.y < 0 || p.y > height) p.vy *= -1;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.gold ? "rgba(250,204,21,0.5)" : "rgba(52,211,153,0.45)";
+        ctx.fillStyle = p.gold ? "rgba(250,204,21,0.75)" : "rgba(167,139,250,0.7)";
         ctx.fill();
       }
       const linkDist = width < 640 ? 90 : 120;
@@ -310,7 +310,7 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(250,204,21,${0.09 * (1 - distSq / (linkDist * linkDist))})`;
+            ctx.strokeStyle = `rgba(167,139,250,${0.16 * (1 - distSq / (linkDist * linkDist))})`;
             ctx.stroke();
           }
         }
@@ -333,6 +333,7 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
       <div className="ep-aurora ep-aurora-gold" />
       <div className="ep-aurora ep-aurora-emerald" />
       <div className="ep-aurora ep-aurora-violet" />
+      <div className="ep-stars" />
       {/* animated grid */}
       <div className="ep-bg-grid absolute inset-0" />
       {/* parallax glow orbs (driven by --ep-px / --ep-py from pointer) */}
@@ -341,17 +342,17 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
         style={{ transform: "translate3d(calc(var(--ep-px, 0) * 26px), calc(var(--ep-py, 0) * 18px), 0)" }}
       />
       <div
-        className="absolute -right-32 top-[42%] h-[28rem] w-[28rem] rounded-full bg-emerald-400/[0.10] blur-3xl"
+        className="absolute -right-32 top-[42%] h-[28rem] w-[28rem] rounded-full bg-cyan-400/[0.12] blur-3xl"
         style={{ transform: "translate3d(calc(var(--ep-px, 0) * -34px), calc(var(--ep-py, 0) * -22px), 0)" }}
       />
       <div
-        className="absolute bottom-[-10%] left-[32%] h-80 w-80 rounded-full bg-yellow-500/[0.08] blur-3xl"
+        className="absolute bottom-[-10%] left-[32%] h-80 w-80 rounded-full bg-violet-500/[0.20] blur-3xl"
         style={{ transform: "translate3d(calc(var(--ep-px, 0) * 18px), calc(var(--ep-py, 0) * -14px), 0)" }}
       />
       {/* canvas: particles + candles + chart line */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-70" />
       {/* vignette so content always wins */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(3,8,17,0.72)_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(18,8,38,0.72)_100%)]" />
     </div>
   );
 }
@@ -790,7 +791,7 @@ function ScanStory() {
             </g>
             {active === SCAN_STEPS.length - 1 && (
               <g>
-                <rect x="372" y="196" width="128" height="44" rx="14" fill="rgba(52,211,153,0.18)" stroke="rgba(52,211,153,0.6)" />
+                <rect x="372" y="196" width="128" height="44" rx="14" fill="rgba(167,139,250,0.28)" stroke="rgba(52,211,153,0.6)" />
                 <text x="436" y="224" textAnchor="middle" fill="#6ee7b7" fontSize="19" fontWeight="900">
                   VERDICT
                 </text>
@@ -1979,7 +1980,7 @@ function StickyCta() {
         pointerEvents: show ? "auto" : "none",
       }}
     >
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3 rounded-2xl border border-yellow-300/30 bg-[#060d1d]/95 px-4 py-3 shadow-2xl backdrop-blur sm:justify-between">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3 rounded-2xl border border-yellow-300/30 bg-[#120826]/95 px-4 py-3 shadow-2xl backdrop-blur sm:justify-between">
         <p className="text-sm font-black">
           See today&apos;s signals{" "}
           <span className="font-bold text-slate-400">{FREE_MODE ? "· free, no sign-up" : "· from 1 coin ($1.50)"}</span>
@@ -2204,8 +2205,8 @@ function SiteNav() {
     <header
       className={`sticky top-0 z-50 border-b backdrop-blur-xl transition-all duration-300 ${
         scrolled
-          ? "border-yellow-400/20 bg-[#030811]/92 shadow-[0_18px_45px_-20px_rgba(0,0,0,0.9)]"
-          : "border-white/10 bg-[#030811]/85"
+          ? "border-yellow-400/20 bg-[#120826]/92 shadow-[0_18px_45px_-20px_rgba(0,0,0,0.9)]"
+          : "border-white/10 bg-[#120826]/85"
       }`}
     >
       <nav
@@ -2343,7 +2344,7 @@ export default function LandingPage() {
     <main
       ref={mainRef}
       onMouseMove={onPointerMove}
-      className="relative isolate min-h-screen overflow-x-clip bg-[#030811] text-white"
+      className="relative isolate min-h-screen overflow-x-clip bg-[#120826] text-white"
     >
       <LandingBackground reduced={reduced} />
       <ScrollProgress />
@@ -2369,7 +2370,7 @@ export default function LandingPage() {
               style={{ animationDelay: "110ms" }}
             >
               <WordReveal text="Trade gold with a" />{" "}
-              <span className="ep-animated-gradient bg-gradient-to-r from-yellow-300 via-emerald-300 to-yellow-300 bg-clip-text text-transparent">
+              <span className="ep-animated-gradient bg-gradient-to-r from-yellow-300 via-violet-300 to-cyan-300 bg-clip-text text-transparent">
                 clear plan,
               </span>{" "}
               <WordReveal text="not a guess." />
@@ -2444,7 +2445,7 @@ export default function LandingPage() {
             <div className="relative mx-auto -mb-10 w-52 sm:w-64">
               <div
                 aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(52,211,153,0.18)_55%,transparent_72%)] blur-2xl"
+                className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(167,139,250,0.28)_55%,transparent_72%)] blur-2xl"
               />
               <Image
                 src="/easypips-bull-logo.svg"
