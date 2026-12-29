@@ -2275,10 +2275,10 @@ function SiteNav() {
             Watch Live
           </Link>
           <Link
-            href="/dashboard"
+            href="/?tab=results"
             className="hidden rounded-xl border border-white/15 px-4 py-2.5 text-sm font-black transition hover:border-yellow-300/50 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300 sm:block"
           >
-            Dashboard
+            Results
           </Link>
           <Link
             href={FREE_MODE ? "/live-signals" : "/onboarding"}
@@ -2320,8 +2320,8 @@ function SiteNav() {
               {l.label}
             </a>
           ))}
-          <Link href="/dashboard" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-200 transition hover:bg-white/[0.06] hover:text-yellow-300">
-            Dashboard
+          <Link href="/?tab=results" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-200 transition hover:bg-white/[0.06] hover:text-yellow-300">
+            Results
           </Link>
           <Link href="/live-signals" onClick={() => setOpen(false)} className="rounded-xl px-3 py-2.5 text-slate-200 transition hover:bg-white/[0.06] hover:text-yellow-300">
             Live signals desk
@@ -2734,10 +2734,10 @@ export default function LandingPage() {
                 {FREE_MODE ? "See free signals" : "Start free"}
               </Link>
               <Link
-                href="/dashboard"
+                href="/?tab=results"
                 className="rounded-2xl border border-white/20 px-7 py-4 font-black transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
-                Open dashboard
+                See results
               </Link>
             </div>
           </div>
@@ -2765,7 +2765,7 @@ export default function LandingPage() {
               <Link href="/live-signals" className="transition hover:text-yellow-300">Live signals</Link>
               <Link href="/live-stream" className="transition hover:text-yellow-300">Live stream</Link>
               {!FREE_MODE && <Link href="/pricing" className="transition hover:text-yellow-300">Pricing</Link>}
-              <Link href="/dashboard" className="transition hover:text-yellow-300">Dashboard</Link>
+              <Link href="/?tab=results" className="transition hover:text-yellow-300">Results</Link>
               <Link href="/help-center" className="transition hover:text-yellow-300">Help Center</Link>
               <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
               <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>

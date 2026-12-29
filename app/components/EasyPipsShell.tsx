@@ -98,10 +98,9 @@ type Account = {
 
 const ALL_NAV = [
   { key: "home", label: "Home", href: "/", icon: "dashboard" },
-  { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { key: "live-signals", label: "Live Signals", href: "/live-signals", icon: "activity" },
   { key: "live-stream", label: "Live Stream", href: "/live-stream", icon: "activity" },
-  { key: "performance", label: "Performance", href: "/performance", icon: "chart" },
+  { key: "results", label: "Results", href: "/?tab=results", icon: "chart" },
 
   { key: "account", label: "Trading Account", href: "/account", icon: "account" },
   { key: "history", label: "History", href: "/history", icon: "history" },
@@ -1591,10 +1590,10 @@ function PremiumLock({
           </Link>
 
           <Link
-            href="/dashboard"
+            href="/"
             className="rounded-xl border border-white/8 px-6 py-2 font-black text-white hover:bg-white/10"
           >
-            Back to Dashboard
+            Back to Home
           </Link>
         </div>
       </div>
