@@ -770,7 +770,7 @@ function tickerStatus(s: Signal, livePrices: Record<string, any>) {
   return { text: "ACTIVE", color: "text-yellow-300 " };
 }
 
-export default function EasyPipsShell({ page }: { page: PageKey }) {
+export default function EasyPipsShell({ page, embedded = false }: { page: PageKey; embedded?: boolean }) {
   const pathname = usePathname();
   const isClientDashboard = pathname?.startsWith("/client/dashboard");
   const [allSignals, setAllSignals] = useState<Signal[]>([]);
@@ -1127,7 +1127,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
   );
 
   return (
-    <main className="ep-app min-h-screen overflow-y-auto text-white">
+    <main className={embedded ? "relative text-white" : "ep-app min-h-screen overflow-y-auto text-white"}>
 <style jsx global>{`
   @keyframes ticker {
   0% {
@@ -1146,7 +1146,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.06),transparent_35%)]" />
       </div>
 
-      <aside className="fixed left-0 top-0 z-20 hidden h-screen w-[240px] border-r border-white/8 bg-[#07101b]/90 p-2 shadow-lg backdrop-blur-xl xl:block">
+      {!embedded && (<aside className="fixed left-0 top-0 z-20 hidden h-screen w-[240px] border-r border-white/8 bg-[#07101b]/90 p-2 shadow-lg backdrop-blur-xl xl:block">
         <Link href="/" className="mb-5 flex items-center gap-1.5 px-1" aria-label="EasyPips AI home">
           <img src="/easypips-bull-logo.svg" alt="EasyPips golden bull" className="ep-bull h-11 w-11 shrink-0" />
           <div>
@@ -1277,10 +1277,10 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
     </div>
   </div>
 </div>
-      </aside>
+      </aside>)}
 
-      <section className="relative z-10 xl:pl-[280px]">
-        <header className="sticky top-0 z-30 border-b border-white/8 bg-[#030811]/90 px-4 py-2 shadow-xl shadow-black/20 backdrop-blur-xl">
+      <section className={embedded ? "relative z-10" : "relative z-10 xl:pl-[280px]"}>
+        {!embedded && (<><header className="sticky top-0 z-30 border-b border-white/8 bg-[#030811]/90 px-4 py-2 shadow-xl shadow-black/20 backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-1.5">
             <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2">
               <div className="mr-4 flex shrink-0 items-center gap-1.5">
@@ -1394,7 +1394,8 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
           </div>
         </div>
 
-        <div className="mx-auto min-h-screen max-w-[1700px] overflow-visible px-3 py-2 pb-36 sm:px-4 xl:px-2">
+        </>)}
+        <div className={embedded ? "mx-auto max-w-[1700px] px-1 py-2" : "mx-auto min-h-screen max-w-[1700px] overflow-visible px-3 py-2 pb-36 sm:px-4 xl:px-2"}>
 
           {page === "dashboard" && (
             <UpcomingSignalsPanel
@@ -1517,7 +1518,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
         </div>
       </section>
     
-<div className="mt-4 border-t border-white/8 pt-2 text-center text-[9px] text-slate-500">
+{!embedded && (<><div className="mt-4 border-t border-white/8 pt-2 text-center text-[9px] text-slate-500">
   <div className="flex flex-wrap items-center justify-center gap-1.5">
     <a href="/legal/disclaimer" className="hover:text-white">Disclaimer</a>
     <a href="/legal/terms" className="hover:text-white">Terms</a>
@@ -1546,7 +1547,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
   <p className="mt-2 text-center text-slate-500">
     © 2026 EasyPips AI. All rights reserved.
   </p>
-</footer>
+</footer></>)}
 </main>
   );
 }

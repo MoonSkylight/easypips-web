@@ -111,7 +111,7 @@ const FAQS = FREE_MODE
 
 /* ------------------------------ hooks ------------------------------ */
 
-function usePrefersReducedMotion() {
+export function usePrefersReducedMotion() {
   return useSyncExternalStore(
     (onChange) => {
       const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -180,7 +180,7 @@ function useCountUp(target: number, reduced: boolean, duration = 650) {
  * viewport (light on mobile), pauses when the tab is hidden, and
  * renders nothing animated under prefers-reduced-motion.
  */
-function LandingBackground({ reduced }: { reduced: boolean }) {
+export function LandingBackground({ reduced }: { reduced: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -409,7 +409,7 @@ function DemoCandles({ run, direction }: { run: number; direction: string }) {
   );
 }
 
-function DemoSignalCard({ reduced }: { reduced: boolean }) {
+export function DemoSignalCard({ reduced }: { reduced: boolean }) {
   // phase: 0 scanning, 1 found, 2 revealed
   const [phase, setPhase] = useState(reduced ? 2 : 0);
   const [checksDone, setChecksDone] = useState(reduced ? SCAN_CHECKS.length : 0);
@@ -639,7 +639,7 @@ async function fetchJson(path: string, timeoutMs = 20000): Promise<unknown> {
 
 type PriceItem = { symbol: string; price: number; dir: -1 | 0 | 1 };
 
-function Ticker({ reduced }: { reduced: boolean }) {
+export function Ticker({ reduced }: { reduced: boolean }) {
   const { ticks, live } = useLivePrices();
   const items: PriceItem[] = ["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"]
     .filter((sym) => ticks[sym])
@@ -912,7 +912,7 @@ function CoinCalculator({ reduced }: { reduced: boolean }) {
 
 /* --------------------------------- FAQ --------------------------------- */
 
-function Faq() {
+export function Faq() {
   const [open, setOpen] = useState<number | null>(0);
   return (
     <div className="space-y-3">
@@ -1042,7 +1042,7 @@ function sessionOpen(openUtc: number, closeUtc: number, hourUtc: number) {
     : hourUtc >= openUtc || hourUtc < closeUtc;
 }
 
-function SessionClock() {
+export function SessionClock() {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     const first = setTimeout(() => setNow(new Date()), 0);
@@ -1106,7 +1106,7 @@ function SessionClock() {
 
 /* ----------------------------- risk slider ----------------------------- */
 
-function RiskSlider() {
+export function RiskSlider() {
   const [balance, setBalance] = useState(1000);
   const [riskPct, setRiskPct] = useState(1);
   const riskAmount = (balance * riskPct) / 100;
@@ -1212,7 +1212,7 @@ function spotlightProps() {
 
 /* --------------------------- logo mark (SVG) --------------------------- */
 
-function LogoMark({ size = 40 }: { size?: number }) {
+export function LogoMark({ size = 40 }: { size?: number }) {
   return (
     <Image
       src="/easypips-bull-logo.svg"
@@ -1236,7 +1236,7 @@ type SystemStatus = {
   engineHealth?: { status?: string; pairs_configured?: number };
 };
 
-function SystemStatusPill() {
+export function SystemStatusPill() {
   const [data, setData] = useState<SystemStatus | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -1316,7 +1316,7 @@ function SystemStatusPill() {
 
 type LiveSignal = CircleSignal;
 
-function LiveSignalsSection() {
+export function LiveSignalsSection() {
   const [signals, setSignals] = useState<LiveSignal[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const { ticks } = useLivePrices();
@@ -1456,7 +1456,7 @@ function LiveSignalsSection() {
 
 type NewsEvent = { time?: string; currency?: string; event?: string; impact?: string };
 
-function NewsStrip() {
+export function NewsStrip() {
   const [events, setEvents] = useState<NewsEvent[] | null>(null);
 
   useEffect(() => {
@@ -1538,7 +1538,7 @@ const VIP_BENCHMARKS = [
   { label: "Premium gold VIP", price: 199.99 },
 ] as const;
 
-function ComparisonSection() {
+export function ComparisonSection() {
   const rows = FREE_MODE
     ? [
         ["How you pay", "You don't — signals are free", "Monthly subscription, used or not"],
@@ -1700,7 +1700,7 @@ function TierMatrix() {
   );
 }
 
-function SampleCards() {
+export function SampleCards() {
   const cards = [
     { symbol: "XAU/USD", dir: "BUY", outcome: "Take profit hit", cls: "text-emerald-300 border-emerald-400/40", entry: "3,650.35", sl: "3,642.10", tp: "3,668.90", note: "Sample of a winning plan reaching target." },
     { symbol: "EUR/USD", dir: "SELL", outcome: "Stopped out", cls: "text-rose-300 border-rose-400/40", entry: "1.0842", sl: "1.0871", tp: "1.0784", note: "Sample of a losing plan. Losses happen — the stop loss caps the damage, and the ledger shows it." },
@@ -1738,7 +1738,7 @@ function SampleCards() {
   );
 }
 
-function MethodologySection() {
+export function MethodologySection() {
   const steps = [
     { title: "Scan 17 configured pairs", text: "The engine watches gold, major forex pairs and Bitcoin — 17 configured symbols in total — instead of chasing one chart." },
     { title: "Two strategies, checked separately", text: "Strategy A and Strategy C scan independently. Duplicate active signals for the same pair and strategy are blocked, so the desk is not flooded with repeats." },
@@ -1780,7 +1780,7 @@ type LedgerSummary = {
   openCount?: number; protectedCount?: number; securedR?: number | null;
 };
 
-function ResultsLedger() {
+export function ResultsLedger() {
   const [rows, setRows] = useState<LedgerSignal[] | null>(null);
   const [protectedRows, setProtectedRows] = useState<LedgerSignal[]>([]);
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
@@ -1909,7 +1909,7 @@ function ResultsLedger() {
   );
 }
 
-function TrustPanel() {
+export function TrustPanel() {
   const items = [
     { title: "We never DM you first", text: "EasyPips will never message you first on Telegram or WhatsApp offering VIP deals, recovery services or guaranteed profits. Anyone who does is impersonating us." },
     { title: FREE_MODE ? "We never ask for your broker password" : "We never ask for your broker login", text: "No passwords, no account management, no trading on your behalf. You keep full control of your money and your account, always." },
@@ -2023,7 +2023,7 @@ type DailyBriefData = {
   newsBlackout?: { active?: boolean; isLive?: boolean; warning?: string };
 };
 
-function DailyBrief() {
+export function DailyBrief() {
   const [data, setData] = useState<DailyBriefData | null>(null);
   const [failed, setFailed] = useState(false);
 

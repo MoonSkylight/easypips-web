@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import LandingPage from "./components/landing/LandingPage";
+import SinglePageApp from "./components/single-page/SinglePageApp";
 import { pageMetadata } from "../lib/seo";
 import { FREE_MODE } from "../lib/freeMode";
 
@@ -82,14 +82,15 @@ const faqData = {
   ],
 };
 
-export default function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams;
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqData) }}
       />
-      <LandingPage />
+      <SinglePageApp initialTab={tab} />
     </>
   );
 }
