@@ -81,7 +81,7 @@ function Panel({
       className={`ep-glass-panel flex min-h-0 flex-col rounded-[1.6rem] p-4 sm:p-5 ${className}`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-[11px] font-black tracking-[0.18em] text-neutral-200 uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-yellow-300 shadow-[0_0_10px_rgba(250,204,21,0.9)]" />{title}</h2>
+        <h2 className="flex min-w-0 items-center gap-2 text-[11px] leading-snug font-black tracking-[0.18em] text-neutral-200 uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-yellow-300 shadow-[0_0_10px_rgba(250,204,21,0.9)]" />{title}</h2>
         {action}
       </div>
       {children}
@@ -203,10 +203,10 @@ export default function HomeDashboard({
                     key={`${s.id || sym}-${i}`}
                     type="button"
                     onClick={() => onOpenTab("signals")}
-                    className="ep-rolling-pill ep-glass-pill flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-rolling-pill ep-glass-pill flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs leading-none font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
-                    {sym}
-                    <span className={s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}>{s.direction}</span>
+                    <span className="shrink-0 leading-none whitespace-nowrap">{sym}</span>
+                    <span className={`shrink-0 leading-none whitespace-nowrap ${s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}`}>{s.direction}</span>
                     <span className="text-neutral-400 tabular-nums">@ {fmt(s.entry, sym.includes("JPY") || sym === "BTC/USD" ? 2 : 5)}</span>
                     {r !== null && (
                       <span className={`tabular-nums ${r >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
@@ -214,8 +214,8 @@ export default function HomeDashboard({
                         {r.toFixed(2)}R
                       </span>
                     )}
-                    {s.grade && <span className="ep-gold-badge px-2 py-0.5 text-[10px] uppercase tracking-widest">Grade {s.grade}</span>}
-                    {s.isProtected && <span className="text-yellow-300">TP1 protected</span>}
+                    {s.grade && <span className="ep-gold-badge shrink-0 px-2 py-0.5 text-[10px] leading-none whitespace-nowrap uppercase tracking-widest">Grade {s.grade}</span>}
+                    {s.isProtected && <span className="shrink-0 leading-none whitespace-nowrap text-yellow-300">TP1 protected</span>}
                   </button>
                 );
               })}
@@ -238,34 +238,36 @@ export default function HomeDashboard({
         }
       >
         {signals.length ? (
-          <ul className="grid flex-1 content-start gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid flex-1 content-start gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {signals.slice(0, 8).map((s) => {
               const sym = s.symbol || s.pair_name || "—";
               const r = liveR(s, ticks[sym]?.price);
               const buy = s.direction !== "SELL";
               return (
-                <li key={s.id || `${sym}-${s.entry}`}>
+                <li key={s.id || `${sym}-${s.entry}`} className="min-w-0">
                   <button
                     type="button"
                     onClick={() => onOpenTab("signals")}
-                    className="ep-luxury-panel ep-glass-card ep-luxury-lift w-full rounded-[1.35rem] p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-luxury-panel ep-glass-card ep-luxury-lift block h-full min-h-[6.5rem] w-full min-w-0 overflow-hidden rounded-[1.35rem] p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="ep-gold-foil-text font-black tracking-wide">{sym}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
+                    <span className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="ep-gold-foil-text min-w-0 truncate text-[clamp(0.95rem,2.6vw,1.1rem)] leading-tight font-black tracking-wide">{sym}</span>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-none font-black whitespace-nowrap ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
                         {s.direction}
                       </span>
                     </span>
-                    <span className="mt-1.5 block text-[11px] font-bold text-neutral-400 tabular-nums">
-                      Entry {fmt(s.entry, 5)} · SL {fmt(s.sl, 5)} · TP {fmt(s.tp1, 5)}
+                    <span className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] leading-snug font-bold text-neutral-400 tabular-nums">
+                      <span className="whitespace-nowrap">Entry {fmt(s.entry, 5)}</span>
+                      <span className="whitespace-nowrap">SL {fmt(s.sl, 5)}</span>
+                      <span className="whitespace-nowrap">TP {fmt(s.tp1, 5)}</span>
                     </span>
-                    <span className="mt-1 flex items-center justify-between text-[11px] font-black">
-                      <span className="text-neutral-400">
+                    <span className="mt-2 flex min-w-0 items-center justify-between gap-2 text-[11px] leading-snug font-black">
+                      <span className="min-w-0 truncate text-neutral-400">
                         {s.strategyName || s.strategy || "AI Engine"}
                         {s.grade ? ` · Grade ${s.grade}` : ""}
                       </span>
                       {r !== null && (
-                        <span className={r >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                        <span className={`shrink-0 whitespace-nowrap tabular-nums ${r >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
                           {r >= 0 ? "+" : ""}
                           {r.toFixed(2)}R live
                         </span>
@@ -505,10 +507,10 @@ export default function HomeDashboard({
               key={sym}
               type="button"
               onClick={() => onOpenTab("chart")}
-              className="ep-glass-price flex h-12 items-center justify-between rounded-2xl px-4 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-glass-price flex h-12 min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl px-3.5 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300 sm:px-4"
             >
-              <span className="text-neutral-400">{sym}</span>
-              <span className={`tabular-nums transition-colors duration-500 ${t?.dir === 1 ? "text-emerald-300" : t?.dir === -1 ? "text-rose-300" : "text-white"}`}>
+              <span className="min-w-0 truncate text-[clamp(0.78rem,3.4vw,0.9rem)] leading-tight whitespace-nowrap text-neutral-400">{sym}</span>
+              <span className={`shrink-0 leading-none whitespace-nowrap tabular-nums transition-colors duration-500 ${t?.dir === 1 ? "text-emerald-300" : t?.dir === -1 ? "text-rose-300" : "text-white"}`}>
                 {t ? fmt(t.price, sym === "XAU/USD" ? 2 : 5) : "—"}
               </span>
             </button>

@@ -769,3 +769,13 @@ body{
   .ep-tab,.ep-bottom-tab,.ep-btn-gold,.ep-btn-ghost,.ep-card-lift,.ep-logo,.ep-site button{transition:none!important}
   .ep-tab:hover,.ep-btn-gold:hover,.ep-btn-ghost:hover,.ep-card-lift:hover,.ep-logo:hover{transform:none!important}
 }
+
+/* Pair-name overlap guard: home cards, rolling pills, price strip */
+.ep-home-glass button{min-width:0}
+.ep-home-glass .ep-gold-foil-text{line-height:1.2;padding-bottom:.06em}
+.ep-rolling-pill{line-height:1.15}
+.ep-rolling-pill>*{flex-shrink:0;white-space:nowrap}
+.ep-glass-price>*{min-width:0}
+@media (max-width:640px){
+  .ep-home-glass .ep-luxury-panel{padding:.85rem}
+}
