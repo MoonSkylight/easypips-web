@@ -136,7 +136,7 @@ export default function PurchasesPage() {
 
                   <div className="mt-3 grid gap-2 md:grid-cols-4">
                     <Info
-                      label="Confidence"
+                      label="Setup Score /100"
                       value={p.confidence ?? "-"}
                     />
                     <Info

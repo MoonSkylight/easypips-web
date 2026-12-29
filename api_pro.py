@@ -751,7 +751,7 @@ def local_import_signals(signals) -> dict:
                     skipped.append({"id": None, "reason": "not_an_object"})
                     continue
                 signal = {k: v for k, v in raw.items()
-                          if k not in ("storage", "grade", "confidenceScore",
+                          if k not in ("storage", "grade", "confidenceScore", "setupScore", "setupScoreLabel", "setupScoreNote",
                                        "strategyName", "reason", "checklist",
                                        "riskReward", "riskRewardByTarget",
                                        "outcome", "rMultiple", "pips",
@@ -1282,7 +1282,7 @@ def new_signal_message(signal: dict):
 
 ------------------------------
 *STRATEGY:* {source}
-*CONFIDENCE:* {confidence}%
+*SETUP SCORE:* {confidence}/100 (not win probability)
 *SETUP:* {pattern}
 *AI STATUS:* CONFIRMED
 ------------------------------
@@ -1330,7 +1330,7 @@ def result_message(signal: dict, result: str):
 ----------------------------
 
 *TYPE:* {direction}
-*CONFIDENCE:* {confidence}%
+*SETUP SCORE:* {confidence}/100 (not win probability)
 
 {note}
 
@@ -3177,7 +3177,7 @@ def results_summary():
 def daily_brief():
     """Daily brief generated from real data only: live prices, market
     sessions by UTC, engine/database status, signal counts, and the
-    (honestly labelled sample) news warning. No invented levels."""
+    real ForexFactory news warning. No invented levels."""
     now_ts = time.time()
     if DAILY_BRIEF_CACHE["payload"] and now_ts - DAILY_BRIEF_CACHE["fetched_at"] < DAILY_BRIEF_CACHE_SECONDS:
         return DAILY_BRIEF_CACHE["payload"]
@@ -3220,7 +3220,7 @@ def daily_brief():
             "closed": len([x for x in signals if x.get("status") == "CLOSED"]),
         },
         "newsBlackout": news_blackout_status(),
-        "news": {"source": "sample", "isLive": False, "events": NEWS_SAMPLE_EVENTS},
+        "news": news_calendar_payload(limit=10),
     }
     DAILY_BRIEF_CACHE.update(payload=payload, fetched_at=now_ts)
     return payload
@@ -3445,7 +3445,7 @@ def _to_float(value):
 
 
 def signal_grade(confidence):
-    """Letter grade from the engine's own confidence/score. None if absent."""
+    """Letter grade from the setup score (not a win probability). None if absent."""
     c = _to_float(confidence)
     if c is None:
         return None
@@ -3496,7 +3496,12 @@ def enrich_signal(row):
         out["is_free"] = True
         out["access"] = "free"
     out["grade"] = signal_grade(confidence)
-    out["confidenceScore"] = confidence
+    out["confidenceScore"] = confidence  # legacy alias, kept for compat
+    out["setupScore"] = confidence
+    out["setupScoreLabel"] = (
+        f"Setup Score {confidence:g}/100" if confidence is not None else None
+    )
+    out["setupScoreNote"] = "Setup quality score out of 100 - not a win probability."
     out["strategyName"] = row.get("strategy")
     out["reason"] = row.get("note") or row.get("pattern") or None
     checklist = list(row.get("checklist") or [])
@@ -3507,7 +3512,7 @@ def enrich_signal(row):
     if row.get("strategy"):
         checklist.append({"check": "Strategy", "detail": str(row.get("strategy"))})
     if confidence is not None:
-        checklist.append({"check": "Confidence", "detail": f"{confidence:g}%"})
+        checklist.append({"check": "Setup Score", "detail": f"{confidence:g}/100 (not win probability)"})
     out["checklist"] = checklist
 
     risk = abs(entry - sl) if (entry is not None and sl is not None) else None
@@ -3608,26 +3613,106 @@ def ledger_summary(rows, active_rows=None):
     }
 
 
-# The news calendar below is SAMPLE data (no dates, no live source). It is
-# labelled as such everywhere it is exposed and is never used to claim a
-# real news blackout. Replace with a real calendar feed to enable blackouts.
-NEWS_SAMPLE_EVENTS = [
-    {"time": "12:30", "currency": "USD", "event": "Non-Farm Payrolls", "impact": "High"},
-    {"time": "14:00", "currency": "USD", "event": "ISM Manufacturing PMI", "impact": "High"},
-    {"time": "15:30", "currency": "USD", "event": "Fed Chair Speech", "impact": "High"},
-    {"time": "16:00", "currency": "USD", "event": "Crude Oil Inventories", "impact": "Medium"},
-    {"time": "18:00", "currency": "GBP", "event": "BoE Speech", "impact": "Medium"},
-]
+# Real economic calendar: ForexFactory weekly JSON feed (faireconomy.media,
+# no API key). Cached 30 min. On any failure we return NO events with
+# isLive=False - never sample/fake events.
+NEWS_FEED_URL = os.environ.get(
+    "EASYPIPS_NEWS_FEED_URL",
+    "https://nfs.faireconomy.media/ff_calendar_thisweek.json",
+)
+NEWS_CACHE = {"events": None, "fetched_at": 0.0, "error": None}
+NEWS_CACHE_SECONDS = 1800
+
+
+def _fetch_news_events():
+    """Upcoming real calendar events, normalised. [] on failure."""
+    now_ts = time.time()
+    if NEWS_CACHE["events"] is not None and now_ts - NEWS_CACHE["fetched_at"] < NEWS_CACHE_SECONDS:
+        return NEWS_CACHE["events"]
+    try:
+        resp = requests.get(
+            NEWS_FEED_URL,
+            headers={"User-Agent": "Mozilla/5.0 EasyPips calendar"},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        raw = resp.json()
+        now = datetime.now(timezone.utc)
+        events = []
+        for item in raw if isinstance(raw, list) else []:
+            try:
+                when = datetime.fromisoformat(str(item.get("date", "")).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if when.tzinfo is None:
+                when = when.replace(tzinfo=timezone.utc)
+            # Keep the last 2h (just-released) plus everything upcoming.
+            if when < now - timedelta(hours=2):
+                continue
+            events.append({
+                "time": when.astimezone(timezone.utc).strftime("%H:%M"),
+                "datetimeUTC": when.astimezone(timezone.utc).isoformat(),
+                "currency": item.get("country") or "",
+                "event": item.get("title") or "",
+                "impact": item.get("impact") or "",
+                "forecast": item.get("forecast") or "",
+                "previous": item.get("previous") or "",
+                "actual": item.get("actual") or "",
+            })
+        events.sort(key=lambda e: e["datetimeUTC"])
+        NEWS_CACHE.update(events=events, fetched_at=now_ts, error=None)
+        return events
+    except Exception as e:
+        logger.warning("news calendar fetch failed: %s", e)
+        NEWS_CACHE.update(error=str(e), fetched_at=now_ts)
+        # Serve stale real events if we have them; otherwise empty.
+        return NEWS_CACHE["events"] or []
+
+
+def news_calendar_payload(limit=50):
+    events = _fetch_news_events()
+    live = bool(events)
+    return {
+        "source": "forexfactory" if live else "unavailable",
+        "isLive": live,
+        "events": events[:limit],
+    }
 
 
 def news_blackout_status():
+    """Real high-impact window check from the live calendar. Informational:
+    active=True within 30 min either side of a High impact release."""
+    events = _fetch_news_events()
+    if not events:
+        return {
+            "active": False,
+            "source": "unavailable",
+            "isLive": False,
+            "warning": ("Live news calendar connecting - check ForexFactory "
+                        "before trading high-impact releases."),
+        }
+    now = datetime.now(timezone.utc)
+    for e in events:
+        if str(e.get("impact", "")).lower() != "high":
+            continue
+        when = datetime.fromisoformat(e["datetimeUTC"])
+        if abs((when - now).total_seconds()) <= 30 * 60:
+            return {
+                "active": True,
+                "source": "forexfactory",
+                "isLive": True,
+                "event": e["event"],
+                "currency": e["currency"],
+                "datetimeUTC": e["datetimeUTC"],
+                "warning": (f"High-impact {e['currency']} release "
+                            f"({e['event']}) within 30 minutes - "
+                            "expect volatility."),
+            }
     return {
         "active": False,
-        "source": "sample",
-        "isLive": False,
-        "warning": ("News calendar is sample data, not a live feed - "
-                    "no news blackout is in force. Check a real economic "
-                    "calendar before trading high-impact releases."),
+        "source": "forexfactory",
+        "isLive": True,
+        "warning": "No high-impact release within 30 minutes (ForexFactory).",
     }
 
 
@@ -3932,16 +4017,21 @@ def delete_signal(signal_id: str, authorization: str = Header(default="")):
 
 @app.get("/news-calendar")
 def news_calendar():
-    # SAMPLE data only - no live calendar feed is connected yet. Labelled
-    # honestly so clients never present these as today's real events.
+    # Real ForexFactory events only. If the feed is down: empty events,
+    # isLive=False - never sample/fake events.
+    payload = news_calendar_payload()
     return {
         "status": "ok",
-        "source": "sample",
-        "isLive": False,
-        "disclaimer": ("Sample events for layout only - not a live economic "
-                       "calendar. Confirm real release times before trading news."),
+        "source": payload["source"],
+        "isLive": payload["isLive"],
+        "disclaimer": (
+            "Live economic calendar via ForexFactory. Times in UTC."
+            if payload["isLive"] else
+            "Live news calendar connecting - check ForexFactory for "
+            "release times before trading news."
+        ),
         "newsBlackout": news_blackout_status(),
-        "events": NEWS_SAMPLE_EVENTS,
+        "events": payload["events"],
     }
 
 

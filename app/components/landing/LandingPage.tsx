@@ -77,7 +77,7 @@ const FAQS = FREE_MODE
       },
       {
         q: "What is a high-conviction signal?",
-        a: "Some setups pass the full set of checks with stronger scores. They are labelled high conviction — and in free mode they cost exactly the same as every other signal: nothing.",
+        a: "Some setups pass the full set of checks with a stronger Setup Score (quality out of 100 — not a win probability; the letter grade is based on it). They are labelled high conviction — and in free mode they cost exactly the same as every other signal: nothing.",
       },
       {
         q: "Is this financial advice?",
@@ -1477,13 +1477,17 @@ type NewsEvent = { time?: string; currency?: string; event?: string; impact?: st
 
 export function NewsStrip() {
   const [events, setEvents] = useState<NewsEvent[] | null>(null);
+  const [isLive, setIsLive] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     fetchJson("/news-calendar")
       .then((json) => {
-        const list = (json as { events?: NewsEvent[] }).events ?? [];
-        if (!cancelled) setEvents(list.slice(0, 5));
+        const payload = json as { events?: NewsEvent[]; isLive?: boolean };
+        if (!cancelled) {
+          setEvents((payload.events ?? []).slice(0, 5));
+          setIsLive(Boolean(payload.isLive));
+        }
       })
       .catch(() => {
         if (!cancelled) setEvents([]);
@@ -1493,7 +1497,6 @@ export function NewsStrip() {
     };
   }, []);
 
-  if (events !== null && events.length === 0) return null;
 
   return (
     <section className="px-5 pb-20 sm:px-8" aria-label="News calendar">
@@ -1503,7 +1506,12 @@ export function NewsStrip() {
           className="ep-reveal rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-6 sm:p-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-2xl font-black">News that can move gold</h3>
+            <h3 className="text-2xl font-black">
+              News that can move gold{" "}
+              <span className={`align-middle text-xs font-black uppercase tracking-widest ${isLive ? "text-emerald-300" : "text-yellow-300"}`}>
+                {isLive ? "· Live" : "· Connecting"}
+              </span>
+            </h3>
             <Link href="/news-calendar" className="text-sm font-black text-yellow-300 hover:text-yellow-200">
               Full calendar →
             </Link>
@@ -1514,6 +1522,17 @@ export function NewsStrip() {
                 <div key={i} className="h-12 animate-pulse rounded-xl bg-white/[0.06]" />
               ))}
               <span className="sr-only">Loading news calendar…</span>
+            </div>
+          ) : events.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-yellow-300/25 bg-black/40 px-4 py-5 text-center">
+              <p className="font-black text-yellow-200">Live news calendar connecting</p>
+              <p className="mt-1 text-sm text-slate-400">
+                No events shown rather than fake ones — check{" "}
+                <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noreferrer" className="font-black text-yellow-300 hover:text-yellow-200">
+                  ForexFactory
+                </a>{" "}
+                for release times.
+              </p>
             </div>
           ) : (
             <ul className="mt-6 divide-y divide-white/[0.07]">
@@ -1538,9 +1557,9 @@ export function NewsStrip() {
             </ul>
           )}
           <p className="mt-4 text-xs text-slate-500">
-            Sample events shown for layout — a live economic calendar feed is
-            being connected. Confirm real release times against your broker
-            clock before trading news.
+            {isLive
+              ? "Live economic calendar via ForexFactory, times in UTC. Confirm release times against your broker clock before trading news."
+              : "Live feed reconnecting — no sample events are shown. Check ForexFactory before trading news."}
           </p>
         </div>
       </div>

@@ -23,6 +23,7 @@ type Signal = {
   tp1?: number;
   grade?: string;
   confidenceScore?: number;
+  setupScore?: number;
   confidence?: number;
   strategyName?: string;
   strategy?: string;
@@ -176,10 +177,10 @@ export default function HomeDashboard({
   const rolling = signals.length ? [...signals, ...signals] : [];
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1920px] flex-1 flex-col gap-3 px-3 py-3 sm:px-5 sm:py-4">
+    <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-3 px-3 py-3 sm:px-5 sm:py-4">
       {/* Hero + big gold panel */}
-      <div className="grid shrink-0 gap-3 lg:auto-rows-fr lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#262626] bg-[#111111] p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)] sm:p-6">
+      <div className="grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
+        <section className="relative overflow-hidden rounded-2xl border border-[#262626] bg-[#111111] p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)] sm:p-6">
           <div
             aria-hidden
             className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.16),transparent_65%)]"
@@ -224,7 +225,7 @@ export default function HomeDashboard({
               Watch live
             </button>
           </div>
-          <div className="relative mt-auto flex flex-wrap items-center gap-2 pt-5">
+          <div className="relative mt-5 flex flex-wrap items-center gap-2">
             <SystemStatusPill />
             {[
               `${signals.length || summary?.openCount || 0} active signals`,
@@ -239,7 +240,7 @@ export default function HomeDashboard({
         </section>
 
         {/* Big gold panel */}
-        <section className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-yellow-400/25 bg-gradient-to-br from-[#161616] via-[#111111] to-black p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)]">
+        <section className="relative overflow-hidden rounded-2xl border border-yellow-400/25 bg-gradient-to-br from-[#161616] via-[#111111] to-black p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)]">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.18em] text-neutral-400 uppercase">
@@ -269,11 +270,11 @@ export default function HomeDashboard({
             />
           </div>
           {spark ? (
-            <svg viewBox="0 0 100 36" preserveAspectRatio="none" className="mt-3 min-h-16 w-full flex-1" role="img" aria-label="Gold 15-minute candle closes, recent">
+            <svg viewBox="0 0 100 36" preserveAspectRatio="none" className="mt-3 h-16 w-full" role="img" aria-label="Gold 15-minute candle closes, recent">
               <polyline points={spark.pts} fill="none" stroke={spark.up ? "#34d399" : "#fb7185"} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
             </svg>
           ) : (
-            <div className="ep-skeleton relative mt-3 min-h-16 flex-1 rounded-xl" aria-hidden />
+            <div className="ep-skeleton relative mt-3 h-16 rounded-xl" aria-hidden />
           )}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-neutral-400">
             <span>{spark ? `Range $${fmt(spark.min)} – $${fmt(spark.max)} · 15m` : "Loading real candles…"}</span>
@@ -295,7 +296,7 @@ export default function HomeDashboard({
       </div>
 
       {/* Active signals rolling bar */}
-      <div className="ep-ticker relative flex h-12 shrink-0 items-center overflow-hidden rounded-2xl border border-[#262626] bg-[#111111]">
+      <div className="ep-ticker ep-rolling relative flex h-12 shrink-0 items-center overflow-hidden rounded-full">
         <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-[#262626] bg-[#161616] px-3.5 text-[11px] font-black tracking-widest text-yellow-300 uppercase">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
           Active
@@ -311,7 +312,7 @@ export default function HomeDashboard({
                     key={`${s.id || sym}-${i}`}
                     type="button"
                     onClick={() => onOpenTab("signals")}
-                    className="flex shrink-0 items-center gap-2 rounded-full border border-[#262626] bg-[#161616] px-3.5 py-1.5 text-xs font-black whitespace-nowrap transition hover:border-yellow-400/40 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-rolling-pill flex shrink-0 items-center gap-2 rounded-full border border-yellow-300/25 bg-gradient-to-b from-white/[0.06] to-black/70 px-3.5 py-1.5 text-xs font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     {sym}
                     <span className={s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}>{s.direction}</span>
@@ -322,7 +323,7 @@ export default function HomeDashboard({
                         {r.toFixed(2)}R
                       </span>
                     )}
-                    {s.grade && <span className="text-yellow-300">Grade {s.grade}</span>}
+                    {s.grade && <span className="ep-gold-badge px-2 py-0.5 text-[10px] uppercase tracking-widest">Grade {s.grade}</span>}
                     {s.isProtected && <span className="text-yellow-300">TP1 protected</span>}
                   </button>
                 );
@@ -337,7 +338,7 @@ export default function HomeDashboard({
       </div>
 
       {/* Main grid fills the rest of the viewport */}
-      <div className="grid min-h-0 flex-1 auto-rows-fr gap-3 lg:grid-cols-3 lg:grid-rows-[minmax(0,1fr)]">
+      <div className="grid flex-1 gap-3 lg:grid-cols-3">
         <Panel
           title="⚡ Live signals now"
           action={
@@ -347,20 +348,20 @@ export default function HomeDashboard({
           }
         >
           {signals.length ? (
-            <ul className="grid min-h-0 flex-1 auto-rows-fr gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <ul className="grid flex-1 content-start gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               {signals.slice(0, 8).map((s) => {
                 const sym = s.symbol || s.pair_name || "—";
                 const r = liveR(s, ticks[sym]?.price);
                 const buy = s.direction !== "SELL";
                 return (
-                  <li key={s.id || `${sym}-${s.entry}`} className="min-h-0">
+                  <li key={s.id || `${sym}-${s.entry}`}>
                     <button
                       type="button"
                       onClick={() => onOpenTab("signals")}
-                      className="flex h-full w-full flex-col justify-center rounded-xl border border-[#262626] bg-[#161616] p-3 text-left transition hover:border-yellow-400/40 hover:bg-[#1a1a1a] focus-visible:outline-2 focus-visible:outline-yellow-300"
+                      className="ep-luxury-panel ep-luxury-lift w-full rounded-2xl p-3.5 text-left transition hover:border-yellow-300/60 focus-visible:outline-2 focus-visible:outline-yellow-300"
                     >
                       <span className="flex items-center justify-between gap-2">
-                        <span className="font-black">{sym}</span>
+                        <span className="ep-gold-foil-text font-black tracking-wide">{sym}</span>
                         <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
                           {s.direction}
                         </span>
@@ -505,7 +506,7 @@ export default function HomeDashboard({
         })}
       </div>
 
-      <footer className="mt-auto flex shrink-0 flex-wrap items-center justify-between gap-3 pb-1 text-xs font-bold text-neutral-400">
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-1 text-xs font-bold text-neutral-400">
         <span className="flex items-center gap-2">
           <LogoMark size={22} /> EasyPips AI — educational analysis only, not financial advice.
         </span>
