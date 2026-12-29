@@ -1690,8 +1690,8 @@ type LedgerSignal = LiveSignal & {
   securedR?: number | null; protectedLabel?: string | null;
 };
 type LedgerSummary = {
-  closedCount?: number; wins?: number; losses?: number;
-  winRate?: number | null; totalR?: number | null;
+  closedCount?: number; wins?: number; losses?: number; breakeven?: number;
+  winRate?: number | null; totalR?: number | null; averageR?: number | null;
   openCount?: number; protectedCount?: number; securedR?: number | null;
 };
 
@@ -1731,19 +1731,30 @@ function ResultsLedger() {
           still running are shown separately as protected, never counted as
           closed wins. Judge us on the full record, not a highlight reel.
         </SectionHeading>
-        {summary && (summary.closedCount ?? 0) > 0 && (
-          <div className="mb-5 flex flex-wrap justify-center gap-2 text-sm font-black" aria-live="polite">
-            <span className="rounded-full border border-white/15 bg-white/[0.04] px-4 py-2">
-              Closed: {summary.wins ?? 0}W / {summary.losses ?? 0}L
-              {summary.winRate != null ? ` · ${summary.winRate}%` : ""}
-              {summary.totalR != null ? ` · ${summary.totalR > 0 ? "+" : ""}${summary.totalR}R` : ""}
-            </span>
-            {(summary.protectedCount ?? 0) > 0 && (
-              <span className="rounded-full border border-emerald-300/40 bg-emerald-400/10 px-4 py-2 text-emerald-200">
-                TP hit · protected, still running: {summary.protectedCount}
-                {summary.securedR != null ? ` · +${summary.securedR}R secured` : ""}
-              </span>
-            )}
+        {summary && (
+          <div className="mb-5" aria-live="polite">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              {[
+                { label: "Closed", value: String(summary.closedCount ?? 0), sub: `${summary.wins ?? 0}W · ${summary.losses ?? 0}L · ${summary.breakeven ?? 0} BE`, tone: "text-white" },
+                { label: "Win rate", value: summary.winRate != null ? `${summary.winRate}%` : "—", sub: summary.winRate != null ? "closed wins ÷ decided" : "no decided trades yet", tone: "text-emerald-300" },
+                { label: "Total R", value: summary.totalR != null ? `${summary.totalR > 0 ? "+" : ""}${summary.totalR.toFixed(2)}R` : "—", sub: "closed signals only", tone: summary.totalR != null && summary.totalR < 0 ? "text-rose-300" : "text-emerald-300" },
+                { label: "Average R", value: summary.averageR != null ? `${summary.averageR > 0 ? "+" : ""}${summary.averageR.toFixed(2)}R` : "—", sub: "per closed signal", tone: summary.averageR != null && summary.averageR < 0 ? "text-rose-300" : "text-emerald-300" },
+                { label: "TP protected", value: String(summary.protectedCount ?? 0), sub: summary.securedR != null ? `+${summary.securedR.toFixed(2)}R secured` : "TP hit, still running", tone: "text-emerald-300" },
+                { label: "Open now", value: String(summary.openCount ?? 0), sub: "running live, free", tone: "text-yellow-200" },
+              ].map((card) => (
+                <div key={card.label} className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3.5 backdrop-blur transition hover:border-yellow-300/35">
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">{card.label}</p>
+                  <p className={`mt-1 text-2xl font-black tabular-nums ${card.tone}`}>{card.value}</p>
+                  <p className="mt-0.5 text-[11px] font-bold text-slate-400">{card.sub}</p>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-center text-sm font-bold text-slate-400">
+              Full record — every signal, breakdowns and the R curve — in{" "}
+              <a href="/live-signals#results-general" className="font-black text-yellow-300 underline decoration-yellow-300/40 underline-offset-4 transition hover:text-yellow-200">
+                Results &amp; General on the Live Signals page →
+              </a>
+            </p>
           </div>
         )}
         {protectedRows.length > 0 && (

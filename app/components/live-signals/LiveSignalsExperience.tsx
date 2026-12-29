@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLivePrices, useAnimatedPrice } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
 import CircleSignalCard from "../signals/CircleSignalCard";
+import ResultsGeneral from "./ResultsGeneral";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 const POLL_MS = 15000;
@@ -49,6 +50,8 @@ export type LiveSignal = {
   hit_tp2?: boolean;
   hit_tp3?: boolean;
   hit_sl?: boolean;
+  pips?: number | null;
+  published_at?: string;
 };
 
 type ScanDetail = { symbol: string; outcome: string; reason: string; rsi?: number | null; trend?: string | null };
@@ -623,6 +626,16 @@ export default function LiveSignalsExperience({
           ))}
         </div>
       )}
+
+      {/* Results & General: every signal reflected below the live area */}
+      <ResultsGeneral
+        active={signals}
+        upcoming={upcoming}
+        closed={closed}
+        protectedSignals={protectedSignals}
+        prices={prices}
+        loading={loading}
+      />
 
       {/* Recent outcomes */}
       {(closed.length > 0 || protectedSignals.length > 0) && (
