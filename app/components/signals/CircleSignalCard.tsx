@@ -120,7 +120,8 @@ export type SignalProgress = {
 export function signalProgress(
   s: CircleSignal,
   livePrice: number | null | undefined,
-  variant: "active" | "upcoming" | "closed"
+  variant: "active" | "upcoming" | "closed",
+  priceTimedOut = false
 ): SignalProgress {
   const symbol = String(s.symbol || s.pair || s.pair_name || "");
   const buy = String(s.direction || s.type || "").toUpperCase().includes("BUY");
@@ -182,7 +183,7 @@ export function signalProgress(
   }
   const price = num(livePrice);
   if (price === null || entry === null || sl === null || tp1 === null) {
-    return { fraction: 0, tone: "neutral", units: null, unitLabel: unit.label, rMultiple: null, pct: null, headline: "Live price connecting…" };
+    return { fraction: 0, tone: "neutral", units: null, unitLabel: unit.label, rMultiple: null, pct: null, headline: priceTimedOut ? "Live price unavailable — retrying" : "Live price connecting…" };
   }
   const move = buy ? price - entry : entry - price; // signed, + is winning
   const risk = Math.abs(entry - sl);
@@ -259,7 +260,15 @@ function RoundedSquareSignalCardInner({
   const symbol = s.symbol || s.pair || s.pair_name || "Signal";
   const buy = String(s.direction || s.type || "").toUpperCase().includes("BUY");
   const conf = num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score);
-  const prog = signalProgress(s, livePrice, variant);
+  // Never sit on "connecting" forever: if no real tick arrives within
+  // 8s the card says so honestly while the feed keeps retrying.
+  const [priceTimedOut, setPriceTimedOut] = useState(false);
+  useEffect(() => {
+    if (livePrice !== null && livePrice !== undefined) return; // timed-out label only shows while price is missing
+    const t = window.setTimeout(() => setPriceTimedOut(true), 8000);
+    return () => window.clearTimeout(t);
+  }, [livePrice]);
+  const prog = signalProgress(s, livePrice, variant, priceTimedOut);
   const entry = s.entry ?? s.entry_price;
   const sl = s.sl ?? s.stop_loss;
   const tp1 = s.tp1 ?? s.take_profit;

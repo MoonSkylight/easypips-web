@@ -942,9 +942,12 @@ function AiChecklist({ detail, wouldCount, hasSignal, engineStatus, lastScan }: 
     { label: "Live data feed", detail: detail ? `Gold candles read · ${detail.outcome.replace(/_/g, " ")}` : "Waiting for scan detail", state: detail ? "ok" : "wait" },
     { label: "Trend check", detail: detail?.trend ? `Gold trend is ${detail.trend}` : "No trend read yet", state: detail?.trend ? "ok" : "wait" },
     { label: "Momentum (RSI)", detail: detail?.rsi != null ? `RSI ${detail.rsi}` : "RSI unavailable", state: detail?.rsi != null ? "ok" : "wait" },
-    { label: "Structure & quality gate", detail: wouldCount ? `${wouldCount} setup${wouldCount === 1 ? "" : "s"} passed every check` : "No setup passed the gate", state: wouldCount || hasSignal ? "ok" : "warn" },
+    // Consistent with the publish verdict below: a live signal was
+    // published by an earlier scan that passed the gate, so "no setup
+    // passed" must never sit beside "Signal live below".
+    { label: "Structure & quality gate", detail: wouldCount ? `${wouldCount} setup${wouldCount === 1 ? "" : "s"} passed every check` : hasSignal ? "Live signal already passed the gate — no new setup this scan" : "No setup passed the gate on the last scan", state: wouldCount || hasSignal ? "ok" : "warn" },
     { label: "Risk plan", detail: "Entry, stop and targets set before any publish", state: "ok" },
-    { label: "Publish verdict", detail: hasSignal ? "Signal live below" : "WAIT — quality over quantity", state: hasSignal ? "ok" : "warn" },
+    { label: "Publish verdict", detail: hasSignal ? "Signal live below — published after passing every check" : "WAIT — quality over quantity", state: hasSignal ? "ok" : "warn" },
   ];
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl lg:col-span-5" aria-label="AI checks">

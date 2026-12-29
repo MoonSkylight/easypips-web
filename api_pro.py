@@ -1515,6 +1515,11 @@ def supersede_signal(row, superseded_by_id=None, when=None):
     """Close a duplicate honestly as SUPERSEDED (not a win, not a loss)."""
     if not row or not row.get("id") or is_superseded(row):
         return None
+    # TP-protected calls are never superseded: their banked TP1/TP2
+    # result stays on the ledger even when a newer opposite call on
+    # the same pair is also protected (restored history).
+    if _is_protected_row(row):
+        return None
     when = when or datetime.now(timezone.utc)
     return update_signal_row(row["id"], {
         "status": "CLOSED",
@@ -3313,15 +3318,22 @@ GOLD_CACHE_SECONDS = 1
 # Swissquote public BBO feed measured 28 Dec 2026: XAU/USD bid/ask changed
 # 38 times in 30s at 0.5s polling (real spot, aligns with gold-api.com which
 # only updates ~every 30s). No interpolation: only real ticks are stored.
-TICK_SYMBOLS = ["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"]
+# Every traded FX pair gets a real spot tick (previously only 4 symbols,
+# so USD/JPY, USD/CHF, NZD/USD, EUR/GBP etc. cards sat on "Live price
+# connecting..." forever). Flagship pairs poll fast; the rest slower to
+# respect the public feed. BTC/USD is not on Swissquote BBO, so it is
+# fed by a slower Yahoo REST fallback poller below.
+TICK_SYMBOLS = [sym for sym in SYMBOLS if sym != "BTC/USD"]
+TICK_FAST_SYMBOLS = {"XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"}
 TICK_STORE = {}
 TICK_COND = threading.Condition()
 TICK_SEQ = {"n": 0}
 TICK_POLLER_STARTED = {"on": False}
 TICK_POLL_SECONDS = float(os.environ.get("EASYPIPS_TICK_POLL_SECONDS", "0.7"))
 
-def _store_tick(symbol, bid, ask, source):
-    price = (bid + ask) / 2.0 if bid and ask else (bid or ask)
+def _store_tick(symbol, bid, ask, source, price=None):
+    if price is None:
+        price = (bid + ask) / 2.0 if bid and ask else (bid or ask)
     if not price:
         return
     now = time.time()
@@ -3346,7 +3358,8 @@ def _tick_snapshot():
 
 def _poll_symbol(symbol):
     session = requests.Session()
-    backoff = TICK_POLL_SECONDS
+    poll_seconds = TICK_POLL_SECONDS if symbol in TICK_FAST_SYMBOLS else max(2.0, TICK_POLL_SECONDS * 3)
+    backoff = poll_seconds
     url = f"https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/{symbol}"
     while True:
         try:
@@ -3357,7 +3370,7 @@ def _poll_symbol(symbol):
             r.raise_for_status()
             q = r.json()[0]["spreadProfilePrices"][0]
             _store_tick(symbol, float(q["bid"]), float(q["ask"]), "swissquote spot (bid/ask mid)")
-            backoff = TICK_POLL_SECONDS
+            backoff = poll_seconds
         except Exception as e:
             logger.warning("tick poll %s failed: %s", symbol, e)
             backoff = min(15.0, backoff * 2)
@@ -3371,6 +3384,23 @@ def ensure_tick_poller():
     for sym in TICK_SYMBOLS:
         threading.Thread(target=_poll_symbol, args=(sym,), daemon=True,
                          name=f"tick-{sym}").start()
+    threading.Thread(target=_poll_btc_fallback, daemon=True,
+                     name="tick-BTC/USD-rest").start()
+
+
+def _poll_btc_fallback():
+    """BTC/USD has no Swissquote BBO quote: real Yahoo spot price via
+    REST every 20s, stored as a tick with no invented bid/ask."""
+    while True:
+        try:
+            price, _ts = get_live_price(SYMBOLS["BTC/USD"])
+            if price:
+                _store_tick("BTC/USD", None, None,
+                            "Yahoo Finance spot (REST fallback)",
+                            price=float(price))
+        except Exception as e:
+            logger.warning("BTC tick fallback failed: %s", e)
+        time.sleep(20)
 
 def fetch_gold_price():
     """Spot gold (XAU/USD) with robust free fallbacks. Returns
@@ -3835,9 +3865,10 @@ def live_prices_stream():
 def live_prices():
     ensure_tick_poller()
     ticks = _tick_snapshot()
-    fresh = {sym: str(round(t["price"], 2 if sym == "XAU/USD" else 5))
-             for sym, t in ticks.items() if t["ageSeconds"] < 10}
-    if len(fresh) == len(TICK_SYMBOLS):
+    fresh = {sym: str(round(t["price"], 2 if sym in ("XAU/USD", "BTC/USD")
+                            else 3 if "JPY" in sym else 5))
+             for sym, t in ticks.items() if t["ageSeconds"] < 30}
+    if len(fresh) >= len(SYMBOLS):
         return fresh
     now_ts = time.time()
     if LIVE_PRICES_CACHE["payload"] and now_ts - LIVE_PRICES_CACHE["fetched_at"] < LIVE_PRICES_CACHE_SECONDS:
@@ -3856,7 +3887,7 @@ def _live_prices_uncached():
     # than a fabricated price. Set TWELVEDATA_API_KEY on Render for a
     # reliable gold feed.
     prices = {}
-    wanted = ["EUR/USD", "GBP/USD", "AUD/USD", "XAU/USD"]
+    wanted = list(SYMBOLS)
 
     for symbol in wanted:
         yahoo_symbol = SYMBOLS.get(symbol)
@@ -3878,7 +3909,7 @@ def _live_prices_uncached():
                     price = payload.get("rates", {}).get(quote)
 
             if price:
-                decimals = 2 if symbol == "XAU/USD" else 5
+                decimals = 2 if symbol in ("XAU/USD", "BTC/USD") else 3 if "JPY" in symbol else 5
                 prices[symbol] = str(round(float(price), decimals))
             else:
                 prices[symbol] = None
