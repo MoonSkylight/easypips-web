@@ -410,56 +410,28 @@ export default function LiveSignalsExperience({
         }
       `}</style>
 
-      {/* Header */}
-      <section className="relative overflow-hidden rounded-3xl border border-yellow-300/25 bg-gradient-to-br from-yellow-400/[0.12] via-white/[0.04] to-emerald-400/[0.08] p-5 sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-yellow-400/15 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.24em] text-yellow-300">
-              <span className="ep-live-dot inline-block h-2 w-2 rounded-full bg-emerald-400" />
-              EasyPips AI · Live desk
-            </p>
-            <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-              Live <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-emerald-300 bg-clip-text text-transparent">Signals</span>
-            </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-              Real setups from Strategy A (EMA/RSI momentum) and Strategy C (smart-money structure),
-              scanned every 5 minutes across {engine?.pairs_configured ?? 17} pairs. New signals pop up
-              automatically on this page.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/" className="ep-chip min-h-11 border border-yellow-300/40 bg-yellow-400/10 text-sm text-yellow-200 transition hover:bg-yellow-400/20">
-              ← Home
-            </Link>
-            <Link href="/live-stream" className="ep-chip min-h-11 border border-rose-400/40 bg-rose-500/10 text-sm text-rose-200 transition hover:bg-rose-500/20">
-              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
-              Watch Live
-            </Link>
-            <button
-              type="button"
-              onClick={() => setSoundOn((v) => !v)}
-              aria-pressed={soundOn}
-              className="ep-chip min-h-11 border border-neutral-300/25 bg-neutral-400/10 text-sm text-neutral-100 transition hover:bg-neutral-400/20"
-            >
-              {soundOn ? "🔔 Alert sound on" : "🔕 Alert sound off"}
-            </button>
-          </div>
+      {/* Decision terminal: verdict terminal on top, first thing on Live Signals */}
+      <section className="grid gap-3 lg:grid-cols-5" aria-label="Signal decision terminal">
+        <VerdictCard
+          top={topSignal}
+          locked={topSignal ? isLocked(topSignal, isPremium, unlockedSignals) : false}
+          lastScan={engine?.last_scan_finished_at}
+          countdown={countdown}
+          onView={topSignal ? () => viewSignal(topSignal) : undefined}
+        />
+        <div className="space-y-3 lg:col-span-2">
+          <GoldPanel price={prices["XAU/USD"]} ticks={goldTicks} detail={goldDetail} tick={liveTicks["XAU/USD"]} live={ticksLive} reduced={!!reducedMotion} nowMs={nowMs} />
+          <SessionClocks nowMs={nowMs} />
+          <BreadthPanel breadth={breadth} />
         </div>
-
-        {/* Live prices strip */}
-        <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"].map((pair) => (
-            <div key={pair} className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{pair}</p>
-              <p className={`mt-1 min-h-[1.75rem] text-lg font-black tabular-nums transition-colors duration-500 ${liveTicks[pair]?.dir === 1 ? "text-emerald-300" : liveTicks[pair]?.dir === -1 ? "text-rose-300" : "text-white"}`}>
-                {prices[pair] != null ? fmt(prices[pair]) : <span className="text-slate-500">—</span>}
-              </p>
-            </div>
-          ))}
-        </div>
+        <AiChecklist
+          detail={goldDetail}
+          wouldCount={wouldCreate.length}
+          hasSignal={!!topSignal}
+          engineStatus={engine?.status}
+          lastScan={engine?.last_scan_finished_at}
+        />
       </section>
-
 
       {/* Active signals rolling bar: click a pill to jump to its card */}
       <ActiveSignalsRollingBar
@@ -469,7 +441,7 @@ export default function LiveSignalsExperience({
         onSelect={(s) => viewSignal(s as LiveSignal)}
       />
 
-      {/* Box signal cards on top: filters, upcoming and live cards before the verdict */}
+      {/* Box signal cards below the verdict terminal: filters, upcoming and live cards */}
       {/* Filters */}
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Signal filters">
         {FILTERS.map((f) => (
@@ -555,30 +527,76 @@ export default function LiveSignalsExperience({
         </div>
       )}
 
-      {/* Decision terminal: verdict below the box signal cards */}
-      <section className="grid gap-3 lg:grid-cols-5" aria-label="Signal decision terminal">
-        <VerdictCard
-          top={topSignal}
-          locked={topSignal ? isLocked(topSignal, isPremium, unlockedSignals) : false}
-          lastScan={engine?.last_scan_finished_at}
-          countdown={countdown}
-          onView={topSignal ? () => viewSignal(topSignal) : undefined}
-        />
-        <div className="space-y-3 lg:col-span-2">
-          <GoldPanel price={prices["XAU/USD"]} ticks={goldTicks} detail={goldDetail} tick={liveTicks["XAU/USD"]} live={ticksLive} reduced={!!reducedMotion} nowMs={nowMs} />
-          <SessionClocks nowMs={nowMs} />
-          <BreadthPanel breadth={breadth} />
+      {/* Results & General: every signal reflected below the live area */}
+      {showResults && <ResultsGeneral
+        active={signals}
+        upcoming={upcoming}
+        closed={closed}
+        protectedSignals={protectedSignals}
+        prices={prices}
+        loading={loading}
+      />}
+
+      {/* Recent outcomes: one-line bar, never a card grid */}
+      <RecentOutcomesBar
+        closed={closed}
+        protectedSignals={protectedSignals}
+        summary={ledgerSummary}
+        loading={loading}
+      />
+
+      {/* Live desk header: moved to last, below results and outcomes */}
+      <section className="relative overflow-hidden rounded-3xl border border-yellow-300/25 bg-gradient-to-br from-yellow-400/[0.12] via-white/[0.04] to-emerald-400/[0.08] p-5 sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-yellow-400/15 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.24em] text-yellow-300">
+              <span className="ep-live-dot inline-block h-2 w-2 rounded-full bg-emerald-400" />
+              EasyPips AI · Live desk
+            </p>
+            <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
+              Live <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-emerald-300 bg-clip-text text-transparent">Signals</span>
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
+              Real setups from Strategy A (EMA/RSI momentum) and Strategy C (smart-money structure),
+              scanned every 5 minutes across {engine?.pairs_configured ?? 17} pairs. New signals pop up
+              automatically on this page.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/" className="ep-chip min-h-11 border border-yellow-300/40 bg-yellow-400/10 text-sm text-yellow-200 transition hover:bg-yellow-400/20">
+              ← Home
+            </Link>
+            <Link href="/live-stream" className="ep-chip min-h-11 border border-rose-400/40 bg-rose-500/10 text-sm text-rose-200 transition hover:bg-rose-500/20">
+              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
+              Watch Live
+            </Link>
+            <button
+              type="button"
+              onClick={() => setSoundOn((v) => !v)}
+              aria-pressed={soundOn}
+              className="ep-chip min-h-11 border border-neutral-300/25 bg-neutral-400/10 text-sm text-neutral-100 transition hover:bg-neutral-400/20"
+            >
+              {soundOn ? "🔔 Alert sound on" : "🔕 Alert sound off"}
+            </button>
+          </div>
         </div>
-        <AiChecklist
-          detail={goldDetail}
-          wouldCount={wouldCreate.length}
-          hasSignal={!!topSignal}
-          engineStatus={engine?.status}
-          lastScan={engine?.last_scan_finished_at}
-        />
+
+        {/* Live prices strip */}
+        <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"].map((pair) => (
+            <div key={pair} className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{pair}</p>
+              <p className={`mt-1 min-h-[1.75rem] text-lg font-black tabular-nums transition-colors duration-500 ${liveTicks[pair]?.dir === 1 ? "text-emerald-300" : liveTicks[pair]?.dir === -1 ? "text-rose-300" : "text-white"}`}>
+                {prices[pair] != null ? fmt(prices[pair]) : <span className="text-slate-500">—</span>}
+              </p>
+            </div>
+          ))}
+        </div>
       </section>
 
-      {/* Engine status */}
+
+      {/* Live desk scanner engine: last section at the bottom */}
       <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl" aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-black uppercase tracking-[0.2em] text-white">Scanner engine</h3>
@@ -645,24 +663,6 @@ export default function LiveSignalsExperience({
         )}
         {loadError && <p className="mt-3 text-sm font-bold text-yellow-200">{loadError}</p>}
       </section>
-
-      {/* Results & General: every signal reflected below the live area */}
-      {showResults && <ResultsGeneral
-        active={signals}
-        upcoming={upcoming}
-        closed={closed}
-        protectedSignals={protectedSignals}
-        prices={prices}
-        loading={loading}
-      />}
-
-      {/* Recent outcomes: one-line bar, never a card grid */}
-      <RecentOutcomesBar
-        closed={closed}
-        protectedSignals={protectedSignals}
-        summary={ledgerSummary}
-        loading={loading}
-      />
 
       {/* Automatic popups */}
       <div className="pointer-events-none fixed bottom-24 right-3 z-[60] flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2 sm:right-5" aria-live="polite">
