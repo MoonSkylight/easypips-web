@@ -5,12 +5,14 @@
    loading / error / empty states, source labelled (gold = GC=F futures). */
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart,
+  CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers,
   type IChartApi, type UTCTimestamp,
 } from "lightweight-charts";
 import {
-  adx, atr, bollinger, ema, fibonacci, ichimoku, lastValue, macd,
-  parabolicSar, pivots, rsi, sma, stochastic, supertrend, vwap,
+  adx, atr, bollinger, breakoutFakeout, ema, fibonacci, ichimoku, lastValue,
+  lazyTrader, liquidity, macd, moneyFlowIndex, orderFlow, parabolicSar, pivots,
+  rsi, scanCandles, signalArrows, sma, smartMoney, sniperZones, stochastic,
+  supertrend, volumeProfile, vwap, vwapBands, type ScanRow,
   type Candle, type Series,
 } from "../../../lib/indicators";
 
@@ -20,7 +22,9 @@ const TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
 
 type ToggleKey =
   | "ema" | "sma" | "bollinger" | "vwap" | "ichimoku" | "supertrend" | "sar"
-  | "fibonacci" | "pivots" | "volume" | "rsi" | "macd" | "stochastic" | "atr" | "adx" | "signals";
+  | "fibonacci" | "pivots" | "volume" | "rsi" | "macd" | "stochastic" | "atr" | "adx" | "signals"
+  | "volProfile" | "vwapBands" | "mfi" | "orderFlow" | "liquidity" | "smc" | "scanner"
+  | "sniper" | "signalV1" | "signalV2" | "volumeSignal" | "lazy" | "breakout";
 
 const GROUPS: { title: string; items: { key: ToggleKey; label: string }[] }[] = [
   { title: "Trend overlays", items: [
@@ -32,6 +36,25 @@ const GROUPS: { title: string; items: { key: ToggleKey; label: string }[] }[] = 
   { title: "Levels", items: [
     { key: "fibonacci", label: "Fibonacci" }, { key: "pivots", label: "Pivots S/R" },
     { key: "signals", label: "Signal Entry/SL/TP" },
+  ]},
+  { title: "Volume & Flow", items: [
+    { key: "volProfile", label: "Volume Profile POC/VAH/VAL" },
+    { key: "vwapBands", label: "VWAP Bands" },
+    { key: "mfi", label: "Money Flow Index" },
+    { key: "orderFlow", label: "Order Flow Delta*" },
+    { key: "volumeSignal", label: "Volume Signal" },
+  ]},
+  { title: "Smart Money & Liquidity", items: [
+    { key: "liquidity", label: "Liquidity Levels/Profile" },
+    { key: "smc", label: "Smart Money Concepts" },
+    { key: "sniper", label: "FXD Sniper Zones" },
+    { key: "breakout", label: "Breakout / Fakeout" },
+  ]},
+  { title: "Signal Indicators", items: [
+    { key: "signalV1", label: "Signal Indicators" },
+    { key: "signalV2", label: "Signals Indicator 2.0" },
+    { key: "lazy", label: "Lazy Trader (Simple)" },
+    { key: "scanner", label: "Built-in Scanner" },
   ]},
   { title: "Oscillators", items: [
     { key: "volume", label: "Volume" }, { key: "rsi", label: "RSI 14" },
@@ -45,13 +68,18 @@ const ALL_OFF: Record<ToggleKey, boolean> = {
   supertrend: false, sar: false, fibonacci: false, pivots: false,
   volume: false, rsi: false, macd: false, stochastic: false, atr: false,
   adx: false, signals: true,
+  volProfile: false, vwapBands: false, mfi: false, orderFlow: false,
+  liquidity: false, smc: false, scanner: false, sniper: false,
+  signalV1: false, signalV2: false, volumeSignal: false, lazy: false, breakout: false,
 };
 const PRESETS: Record<string, Partial<Record<ToggleKey, boolean>>> = {
   Clean: {},
   Trend: { ema: true, bollinger: true, supertrend: true, adx: true, volume: true },
   Momentum: { ema: true, rsi: true, macd: true, stochastic: true, volume: true },
-  "Smart Money": { vwap: true, ichimoku: true, fibonacci: true, pivots: true, atr: true },
-  "All Premium": { ema: true, sma: true, bollinger: true, vwap: true, ichimoku: true, supertrend: true, sar: true, fibonacci: true, pivots: true, volume: true, rsi: true, macd: true, stochastic: true, atr: true, adx: true },
+  "Smart Money": { vwap: true, vwapBands: true, liquidity: true, smc: true, sniper: true, volProfile: true, fibonacci: true, atr: true },
+  "Order Flow": { volProfile: true, vwap: true, vwapBands: true, mfi: true, orderFlow: true, volume: true, volumeSignal: true },
+  "Lazy Simple": { lazy: true, signalV2: true, scanner: true },
+  "All Premium": { ema: true, sma: true, bollinger: true, vwap: true, vwapBands: true, ichimoku: true, supertrend: true, sar: true, fibonacci: true, pivots: true, volume: true, rsi: true, macd: true, stochastic: true, atr: true, adx: true, volProfile: true, mfi: true, orderFlow: true, liquidity: true, smc: true, scanner: true, sniper: true, signalV1: true, signalV2: true, volumeSignal: true, lazy: true, breakout: true },
 };
 
 type SignalRow = { symbol?: string; direction?: string; entry?: number; sl?: number; tp1?: number; tp2?: number; tp3?: number };
@@ -74,6 +102,9 @@ export default function PremiumChart() {
   const [error, setError] = useState("");
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [hover, setHover] = useState<Candle | null>(null);
+  const [scanRows, setScanRows] = useState<ScanRow[]>([]);
+  const [scanKey, setScanKey] = useState("");
+  const scanning = toggles.scanner && scanKey !== timeframe;
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -109,6 +140,20 @@ export default function PremiumChart() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    if (!toggles.scanner) return;
+    let cancelled = false;
+    Promise.all(SYMBOLS.slice(0, 10).map((sym) =>
+      fetch(`${API}/candles?symbol=${encodeURIComponent(sym)}&interval=${timeframe}`, { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j) => scanCandles(sym, (j.candles || []) as Candle[]))
+        .catch(() => null),
+    )).then((rows) => {
+      if (!cancelled) { setScanRows(rows.filter(Boolean) as ScanRow[]); setScanKey(timeframe); }
+    });
+    return () => { cancelled = true; };
+  }, [toggles.scanner, timeframe]);
+
   const computed = useMemo(() => {
     if (candles.length < 30) return null;
     const closes = candles.map((c) => c.close);
@@ -120,6 +165,11 @@ export default function PremiumChart() {
       rsi: rsi(candles), macd: macd(candles), stoch: stochastic(candles),
       atr: atr(candles), adx: adx(candles),
       fib: fibonacci(candles), piv: pivots(candles),
+      vwb: vwapBands(candles), vp: volumeProfile(candles),
+      mfi: moneyFlowIndex(candles), flow: orderFlow(candles),
+      liq: liquidity(candles), smc: smartMoney(candles),
+      sniper: sniperZones(candles), breakouts: breakoutFakeout(candles),
+      arrows: signalArrows(candles), lazy: lazyTrader(candles),
     };
   }, [candles]);
 
@@ -186,6 +236,56 @@ export default function PremiumChart() {
       });
     }
 
+    if (toggles.vwapBands) {
+      line(computed.vwb.upper1, "rgba(245,158,11,0.55)", 1, 0, LineStyle.Dashed);
+      line(computed.vwb.lower1, "rgba(245,158,11,0.55)", 1, 0, LineStyle.Dashed);
+      line(computed.vwb.upper2, "rgba(245,158,11,0.3)", 1, 0, LineStyle.Dotted);
+      line(computed.vwb.lower2, "rgba(245,158,11,0.3)", 1, 0, LineStyle.Dotted);
+    }
+    if (toggles.volProfile && computed.vp) {
+      priceLine(computed.vp.poc, "#facc15", "POC", LineStyle.Solid);
+      priceLine(computed.vp.vah, "rgba(167,139,250,0.9)", "VAH");
+      priceLine(computed.vp.val, "rgba(167,139,250,0.9)", "VAL");
+    }
+    if (toggles.liquidity) computed.liq.levels.forEach((l) =>
+      priceLine(l.price, l.kind === "pool" ? "rgba(34,211,238,0.8)" : "rgba(250,204,21,0.65)", l.label, LineStyle.Dotted));
+    if (toggles.smc) {
+      computed.smc.levels.forEach((l) =>
+        priceLine(l.price, l.kind === "ob" ? "rgba(52,211,153,0.75)" : "rgba(192,132,252,0.75)", l.label, LineStyle.Dotted));
+      priceLine(computed.smc.equilibrium, "rgba(226,232,240,0.6)", "Premium/Discount EQ");
+    }
+    if (toggles.sniper && computed.sniper) computed.sniper.levels.forEach((l) =>
+      priceLine(l.price, "#f472b6", l.label, LineStyle.Solid));
+    if (toggles.lazy) {
+      line(computed.lazy.fast, "#34d399", 2);
+      line(computed.lazy.slow, "#fb7185", 2);
+    }
+    /* Markers: signals, SMC, liquidity sweeps, breakout/fakeout, volume. */
+    const markerList: { time: UTCTimestamp; position: "aboveBar" | "belowBar"; color: string; shape: "arrowUp" | "arrowDown" | "circle" | "square"; text: string }[] = [];
+    const pushMarkers = (items: { index: number; kind: string; label: string }[], color: string) =>
+      items.forEach((m) => {
+        const c = candles[m.index]; if (!c) return;
+        const buy = m.kind === "buy" || m.label.includes("↑");
+        markerList.push({
+          time: c.time as UTCTimestamp,
+          position: buy ? "belowBar" : "aboveBar",
+          color: m.kind === "fakeout" || m.kind === "sweep" ? "#facc15" : buy ? "#34d399" : "#fb7185",
+          shape: m.kind === "buy" ? "arrowUp" : m.kind === "sell" ? "arrowDown" : m.kind === "breakout" ? (buy ? "arrowUp" : "arrowDown") : "circle",
+          text: m.label,
+        });
+        void color;
+      });
+    if (toggles.signalV1) pushMarkers(computed.arrows.v1, "#34d399");
+    if (toggles.signalV2) pushMarkers(computed.arrows.v2, "#facc15");
+    if (toggles.volumeSignal) pushMarkers(computed.arrows.volumeSignals, "#22d3ee");
+    if (toggles.smc) pushMarkers(computed.smc.markers, "#c084fc");
+    if (toggles.liquidity) pushMarkers(computed.liq.markers, "#facc15");
+    if (toggles.breakout) pushMarkers(computed.breakouts, "#facc15");
+    if (markerList.length) {
+      markerList.sort((a, b) => (a.time as number) - (b.time as number));
+      createSeriesMarkers(candleSeries, markerList.slice(-60));
+    }
+
     /* Oscillator panes, in fixed order so heights stay sensible. */
     let pane = 1;
     const paneHeights: number[] = [];
@@ -219,6 +319,21 @@ export default function PremiumChart() {
       line(computed.adx.plusDI, "#34d399", 1, pane); line(computed.adx.minusDI, "#fb7185", 1, pane);
       pane++; paneHeights.push(80);
     }
+    if (toggles.mfi) {
+      const s2 = line(computed.mfi, "#22d3ee", 2, pane);
+      s2.createPriceLine({ price: 80, color: "rgba(251,113,133,0.6)", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "80" });
+      s2.createPriceLine({ price: 20, color: "rgba(52,211,153,0.6)", lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "20" });
+      pane++; paneHeights.push(80);
+    }
+    if (toggles.orderFlow) {
+      const deltaHist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
+      deltaHist.setData(candles.flatMap((c, i) => computed.flow.delta[i] === null ? [] : [{
+        time: c.time as UTCTimestamp, value: computed.flow.delta[i] as number,
+        color: (computed.flow.delta[i] as number) >= 0 ? "rgba(52,211,153,0.65)" : "rgba(251,113,133,0.65)",
+      }]));
+      line(computed.flow.cumulative, "#facc15", 2, pane);
+      pane++; paneHeights.push(90);
+    }
     try {
       const panes = chart.panes();
       paneHeights.forEach((h, i) => panes[i + 1]?.setHeight(h));
@@ -250,6 +365,11 @@ export default function PremiumChart() {
     ...(toggles.stochastic ? [{ label: "Stoch %K", value: lastValue(computed.stoch.k)?.toFixed(1) || "—", color: "#facc15" }] : []),
     ...(toggles.atr ? [{ label: "ATR", value: fmt(lastValue(computed.atr), symbol), color: "#f59e0b" }] : []),
     ...(toggles.adx ? [{ label: "ADX", value: lastValue(computed.adx.adx)?.toFixed(1) || "—", color: "#facc15" }] : []),
+    ...(toggles.mfi ? [{ label: "MFI", value: lastValue(computed.mfi)?.toFixed(1) || "—", color: "#22d3ee" }] : []),
+    ...(toggles.volProfile && computed.vp ? [{ label: "POC", value: fmt(computed.vp.poc, symbol), color: "#facc15" }] : []),
+    ...(toggles.orderFlow ? [{ label: "CumDelta*", value: lastValue(computed.flow.cumulative)?.toFixed(0) || "—", color: "#facc15" }, { label: "Buy%", value: `${lastValue(computed.flow.buyPct)?.toFixed(0) || "—"}%`, color: "#34d399" }] : []),
+    ...(toggles.signalV2 ? [{ label: "Signal 2.0", value: `${computed.arrows.latestScore}/6`, color: "#facc15" }] : []),
+    ...(toggles.lazy ? [{ label: "Lazy Trader", value: computed.lazy.verdict, color: computed.lazy.verdict === "BUY" ? "#34d399" : computed.lazy.verdict === "SELL" ? "#fb7185" : "#facc15" }] : []),
   ] : [];
 
   const applyPreset = (name: string) => {
@@ -333,9 +453,53 @@ export default function PremiumChart() {
               Indicators are computed from real candles. Gold uses COMEX GC=F futures.
               {computed && !computed.vw.volumeWeighted && toggles.vwap ? " VWAP* uses typical-price average (feed has no FX volume)." : ""}
               {computed?.piv && toggles.pivots ? ` Pivots: ${computed.piv.basis}.` : ""}
+              {toggles.orderFlow ? " Order Flow* delta is approximated from candle close-location x volume — no tick/footprint feed." : ""}
+              {toggles.volProfile && computed?.vp && !computed.vp.hasVolume ? " Volume Profile uses candle-count weighting (feed has no FX volume)." : ""}
             </p>
           </aside>
         </div>
+
+        {toggles.volProfile && computed?.vp && (
+          <div className="mt-3 rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-3" aria-label="Volume profile histogram">
+            <h3 className="mb-2 text-[11px] font-black uppercase tracking-widest text-violet-300">
+              Volume Profile · POC {fmt(computed.vp.poc, symbol)} · VAH {fmt(computed.vp.vah, symbol)} · VAL {fmt(computed.vp.val, symbol)}
+            </h3>
+            <div className="flex h-20 items-end gap-[2px]">
+              {computed.vp.bins.map((b, i) => (
+                <div key={i} title={`${fmt(b.price, symbol)} · ${b.pct.toFixed(0)}%`}
+                  className={`flex-1 rounded-t ${Math.abs(b.price - (computed.vp?.poc || 0)) < Math.abs((computed.vp?.vah || 0) - (computed.vp?.val || 0)) / 24 ? "bg-yellow-400" : b.price <= (computed.vp?.vah || 0) && b.price >= (computed.vp?.val || 0) ? "bg-violet-400/80" : "bg-violet-400/30"}`}
+                  style={{ height: `${Math.max(b.pct, 3)}%` }} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {toggles.scanner && (
+          <div className="mt-3 overflow-x-auto rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-3" aria-label="Built-in scanner">
+            <h3 className="mb-2 text-[11px] font-black uppercase tracking-widest text-violet-300">
+              🔎 Built-in Scanner · {timeframe.toUpperCase()} {scanning ? "· scanning…" : ""}
+            </h3>
+            {scanRows.length === 0 && !scanning ? (
+              <p className="text-sm font-bold text-slate-400">Scanner returned no rows — candle feed unavailable for these symbols right now.</p>
+            ) : (
+              <table className="w-full min-w-[560px] text-left text-[13px] font-bold tabular-nums">
+                <thead><tr className="text-violet-300"><th className="py-1 pr-3">Symbol</th><th className="pr-3">Trend</th><th className="pr-3">RSI</th><th className="pr-3">Change</th><th className="pr-3">Breakout</th><th>Score</th></tr></thead>
+                <tbody>
+                  {[...scanRows].sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).map((r) => (
+                    <tr key={r.symbol} className="border-t border-violet-300/10">
+                      <td className="py-1.5 pr-3"><button type="button" onClick={() => setSymbol(r.symbol)} className="font-black text-yellow-200 hover:underline">{r.symbol}</button></td>
+                      <td className={`pr-3 ${r.trend.includes("Up") ? "text-emerald-300" : "text-rose-300"}`}>{r.trend}</td>
+                      <td className="pr-3">{r.rsi?.toFixed(1) || "—"}</td>
+                      <td className={`pr-3 ${r.changePct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{r.changePct >= 0 ? "+" : ""}{r.changePct.toFixed(2)}%</td>
+                      <td className="pr-3">{r.breakout}</td>
+                      <td className={r.score > 0 ? "text-emerald-300" : r.score < 0 ? "text-rose-300" : ""}>{r.score > 0 ? "+" : ""}{r.score}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
