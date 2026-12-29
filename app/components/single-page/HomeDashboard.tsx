@@ -1,0 +1,520 @@
+"use client";
+
+/* Home tab dashboard: fills the viewport with real live data instead of a
+   hero floating over empty space. Every number here is real API data with
+   honest loading/empty states — nothing invented. */
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { useLivePrices } from "../../../lib/useLivePrices";
+import { FREE_MODE } from "../../../lib/freeMode";
+import { LogoMark, SystemStatusPill } from "../landing/LandingPage";
+
+const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
+
+type Signal = {
+  id?: string;
+  symbol?: string;
+  pair_name?: string;
+  direction?: string;
+  entry?: number;
+  sl?: number;
+  tp1?: number;
+  grade?: string;
+  confidenceScore?: number;
+  confidence?: number;
+  strategyName?: string;
+  strategy?: string;
+  isProtected?: boolean;
+  protectedLabel?: string;
+};
+
+type Summary = {
+  closedCount?: number;
+  wins?: number;
+  losses?: number;
+  winRate?: number | null;
+  totalR?: number | null;
+  openCount?: number;
+  protectedCount?: number;
+  securedR?: number;
+  supersededCount?: number;
+};
+
+type Brief = {
+  openSessions?: string[];
+  sessions?: { name: string; open: boolean; windowUTC: string }[];
+  engine?: { status?: string; pairsConfigured?: number; strategiesScanned?: string[]; nextScanDueAt?: string };
+  signals?: { active?: number; upcoming?: number; closed?: number };
+  freeMode?: boolean;
+};
+
+type Candle = { time: number; open: number; high: number; low: number; close: number; volume?: number };
+
+const fmt = (n?: number | null, d = 2) =>
+  n === null || n === undefined || !Number.isFinite(n)
+    ? "—"
+    : n.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+function liveR(s: Signal, price?: number): number | null {
+  if (!price || !s.entry || !s.sl || s.entry === s.sl) return null;
+  const risk = Math.abs(s.entry - s.sl);
+  const move = s.direction === "SELL" ? s.entry - price : price - s.entry;
+  return move / risk;
+}
+
+function Panel({
+  title,
+  action,
+  children,
+  className = "",
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section
+      className={`flex min-h-0 flex-col rounded-2xl border border-[#262626] bg-[#111111] p-4 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)] ${className}`}
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-[11px] font-black tracking-[0.18em] text-neutral-400 uppercase">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export default function HomeDashboard({
+  onOpenTab,
+  reduced,
+}: {
+  onOpenTab: (tab: "signals" | "chart" | "results" | "stream") => void;
+  reduced: boolean;
+}) {
+  const { ticks, live } = useLivePrices();
+  const gold = ticks["XAU/USD"];
+  const [signals, setSignals] = useState<Signal[]>([]);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [brief, setBrief] = useState<Brief | null>(null);
+  const [candles, setCandles] = useState<Candle[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      const [a, r, b, c] = await Promise.allSettled([
+        fetch(`${API}/all-paid-signals`, { cache: "no-store" }).then((x) => x.json()),
+        fetch(`${API}/results-summary`, { cache: "no-store" }).then((x) => x.json()),
+        fetch(`${API}/daily-brief`, { cache: "no-store" }).then((x) => x.json()),
+        fetch(`${API}/candles?symbol=${encodeURIComponent("XAU/USD")}&interval=15m`, { cache: "no-store" }).then((x) => x.json()),
+      ]);
+      if (cancelled) return;
+      if (a.status === "fulfilled") {
+        const j = a.value as Record<string, unknown>;
+        const all = [
+          ...((j.aiSignals as Signal[]) || []),
+          ...((j.strategyASignals as Signal[]) || []),
+          ...((j.strategyCSignals as Signal[]) || []),
+          ...((j.signals as Signal[]) || []),
+        ];
+        const seen = new Set<string>();
+        setSignals(
+          all.filter((s) => {
+            const k = s.id || `${s.symbol}-${s.direction}-${s.entry}`;
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          })
+        );
+      }
+      if (r.status === "fulfilled") setSummary((r.value as { summary?: Summary }).summary || null);
+      if (b.status === "fulfilled") setBrief(b.value as Brief);
+      if (c.status === "fulfilled") setCandles(((c.value as { candles?: Candle[] }).candles || []).slice(-48));
+      setLoaded(true);
+    };
+    load();
+    const t = setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, []);
+
+  /* Buyers vs sellers estimate from real gold candles (close-location ×
+     volume), same honest approximation as the Chart tab. */
+  const sentiment = useMemo(() => {
+    const recent = candles.slice(-24);
+    if (!recent.length) return null;
+    let buy = 0;
+    let sell = 0;
+    for (const c of recent) {
+      const range = Math.max(c.high - c.low, 1e-9);
+      const loc = Math.min(1, Math.max(0, (c.close - c.low) / range));
+      const vol = c.volume && c.volume > 0 ? c.volume : 1;
+      buy += loc * vol;
+      sell += (1 - loc) * vol;
+    }
+    const total = buy + sell;
+    return total > 0 ? Math.round((buy / total) * 100) : null;
+  }, [candles]);
+
+  const spark = useMemo(() => {
+    if (candles.length < 2) return null;
+    const closes = candles.map((c) => c.close);
+    const min = Math.min(...closes);
+    const max = Math.max(...closes);
+    const span = Math.max(max - min, 1e-9);
+    const pts = closes.map((v, i) => `${(i / (closes.length - 1)) * 100},${34 - ((v - min) / span) * 30}`).join(" ");
+    return { pts, up: closes[closes.length - 1] >= closes[0], min, max };
+  }, [candles]);
+
+  const goldSignal = signals.find((s) => (s.symbol || s.pair_name) === "XAU/USD");
+  const rolling = signals.length ? [...signals, ...signals] : [];
+
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-3 px-3 py-3 sm:px-5 sm:py-4">
+      {/* Hero + big gold panel */}
+      <div className="grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
+        <section className="relative overflow-hidden rounded-2xl border border-[#262626] bg-[#111111] p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)] sm:p-6">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.16),transparent_65%)]"
+          />
+          <p className="relative mb-3 inline-flex items-center gap-2 rounded-full border border-yellow-400/25 bg-yellow-400/10 px-3.5 py-1 text-[11px] font-black tracking-widest text-yellow-300 uppercase">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
+            AI gold &amp; forex signals
+          </p>
+          <h1 className="relative text-3xl leading-[1.05] font-black tracking-tight sm:text-5xl">
+            Trade gold with a{" "}
+            <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
+              clear plan,
+            </span>{" "}
+            not a guess.
+          </h1>
+          <p className="relative mt-3 max-w-xl text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
+            One decision card per setup: entry, stop loss, take profit, grade and reasoning.{" "}
+            <strong className="text-yellow-300">
+              {FREE_MODE ? "Free. No sign-up, no login, no card." : "$1.50 a signal. No subscription."}
+            </strong>
+          </p>
+          <div className="relative mt-5 flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => onOpenTab("signals")}
+              className="ep-cta-shine inline-flex h-12 items-center rounded-2xl bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-500 px-6 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-yellow-300"
+            >
+              {FREE_MODE ? "See free live signals" : "See live signals"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenTab("chart")}
+              className="inline-flex h-12 items-center rounded-2xl border border-[#333333] bg-[#161616] px-6 font-black text-white transition hover:bg-[#1f1f1f] focus-visible:outline-2 focus-visible:outline-yellow-300"
+            >
+              Premium chart
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenTab("stream")}
+              className="inline-flex h-12 items-center rounded-2xl border border-rose-400/40 bg-rose-500/10 px-6 font-black text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
+            >
+              Watch live
+            </button>
+          </div>
+          <div className="relative mt-5 flex flex-wrap items-center gap-2">
+            <SystemStatusPill />
+            {[
+              `${signals.length || summary?.openCount || 0} active signals`,
+              brief?.openSessions?.length ? `${brief.openSessions.join(" + ")} open` : "Sessions loading",
+              "Honest public ledger",
+            ].map((chip) => (
+              <span key={chip} className="ep-chip border border-[#262626] bg-[#161616] text-xs text-neutral-200">
+                {chip}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        {/* Big gold panel */}
+        <section className="relative overflow-hidden rounded-2xl border border-yellow-400/25 bg-gradient-to-br from-[#161616] via-[#111111] to-black p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)]">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.18em] text-neutral-400 uppercase">
+                <span aria-hidden className={`h-2 w-2 rounded-full ${live ? "animate-pulse bg-emerald-400" : "bg-neutral-500"}`} />
+                Gold · XAU/USD {live ? "· live" : ""}
+              </p>
+              <p
+                className={`mt-1 text-4xl font-black tabular-nums transition-colors duration-500 sm:text-5xl ${
+                  gold?.dir === 1 ? "text-emerald-300" : gold?.dir === -1 ? "text-rose-300" : "text-yellow-300"
+                }`}
+              >
+                {gold ? `$${fmt(gold.price)}` : "—"}
+              </p>
+              <p className="mt-1 text-xs font-bold text-neutral-400 tabular-nums">
+                Bid {fmt(gold?.bid)} · Ask {fmt(gold?.ask)}
+                {gold?.bid && gold?.ask ? ` · Spread ${fmt(gold.ask - gold.bid)}` : ""}
+              </p>
+            </div>
+            <Image
+              src="/easypips-bull-logo.svg"
+              unoptimized
+              alt=""
+              width={512}
+              height={512}
+              sizes="96px"
+              className={`${reduced ? "" : "ep-float"} w-20 shrink-0 object-contain drop-shadow-[0_18px_35px_rgba(250,204,21,0.45)] sm:w-24`}
+            />
+          </div>
+          {spark ? (
+            <svg viewBox="0 0 100 36" preserveAspectRatio="none" className="mt-3 h-16 w-full" role="img" aria-label="Gold 15-minute candle closes, recent">
+              <polyline points={spark.pts} fill="none" stroke={spark.up ? "#34d399" : "#fb7185"} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+            </svg>
+          ) : (
+            <div className="ep-skeleton relative mt-3 h-16 rounded-xl" aria-hidden />
+          )}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-neutral-400">
+            <span>{spark ? `Range $${fmt(spark.min)} – $${fmt(spark.max)} · 15m` : "Loading real candles…"}</span>
+            {goldSignal ? (
+              <button
+                type="button"
+                onClick={() => onOpenTab("signals")}
+                className={`rounded-full px-3 py-1 font-black focus-visible:outline-2 focus-visible:outline-yellow-300 ${
+                  goldSignal.direction === "SELL" ? "bg-rose-500/15 text-rose-300" : "bg-emerald-500/15 text-emerald-300"
+                }`}
+              >
+                Gold signal: {goldSignal.direction} @ {fmt(goldSignal.entry)} →
+              </button>
+            ) : (
+              <span className="rounded-full bg-[#161616] px-3 py-1 text-neutral-300">No gold signal right now — scanner waiting for quality</span>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {/* Active signals rolling bar */}
+      <div className="ep-ticker relative flex h-12 shrink-0 items-center overflow-hidden rounded-2xl border border-[#262626] bg-[#111111]">
+        <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-[#262626] bg-[#161616] px-3.5 text-[11px] font-black tracking-widest text-yellow-300 uppercase">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
+          Active
+        </span>
+        {rolling.length ? (
+          <div className="ep-fade-x min-w-0 flex-1 overflow-hidden">
+            <div className={`flex w-max items-center gap-2 px-2 ${reduced ? "" : "ep-ticker-track"}`}>
+              {rolling.map((s, i) => {
+                const sym = s.symbol || s.pair_name || "—";
+                const r = liveR(s, ticks[sym]?.price);
+                return (
+                  <button
+                    key={`${s.id || sym}-${i}`}
+                    type="button"
+                    onClick={() => onOpenTab("signals")}
+                    className="flex shrink-0 items-center gap-2 rounded-full border border-[#262626] bg-[#161616] px-3.5 py-1.5 text-xs font-black whitespace-nowrap transition hover:border-yellow-400/40 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                  >
+                    {sym}
+                    <span className={s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}>{s.direction}</span>
+                    <span className="text-neutral-400 tabular-nums">@ {fmt(s.entry, sym.includes("JPY") || sym === "BTC/USD" ? 2 : 5)}</span>
+                    {r !== null && (
+                      <span className={`tabular-nums ${r >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                        {r >= 0 ? "+" : ""}
+                        {r.toFixed(2)}R
+                      </span>
+                    )}
+                    {s.grade && <span className="text-yellow-300">Grade {s.grade}</span>}
+                    {s.isProtected && <span className="text-yellow-300">TP1 protected</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <span className="px-4 text-xs font-bold text-neutral-400">
+            {loaded ? "No active signals right now — the scanner only publishes quality setups." : "Loading active signals…"}
+          </span>
+        )}
+      </div>
+
+      {/* Main grid fills the rest of the viewport */}
+      <div className="grid flex-1 gap-3 lg:grid-cols-3">
+        <Panel
+          title="⚡ Live signals now"
+          action={
+            <button type="button" onClick={() => onOpenTab("signals")} className="text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
+              Open all →
+            </button>
+          }
+        >
+          {signals.length ? (
+            <ul className="grid flex-1 content-start gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+              {signals.slice(0, 8).map((s) => {
+                const sym = s.symbol || s.pair_name || "—";
+                const r = liveR(s, ticks[sym]?.price);
+                const buy = s.direction !== "SELL";
+                return (
+                  <li key={s.id || `${sym}-${s.entry}`}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenTab("signals")}
+                      className="w-full rounded-xl border border-[#262626] bg-[#161616] p-3 text-left transition hover:border-yellow-400/40 hover:bg-[#1a1a1a] focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="font-black">{sym}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
+                          {s.direction}
+                        </span>
+                      </span>
+                      <span className="mt-1.5 block text-[11px] font-bold text-neutral-400 tabular-nums">
+                        Entry {fmt(s.entry, 5)} · SL {fmt(s.sl, 5)} · TP {fmt(s.tp1, 5)}
+                      </span>
+                      <span className="mt-1 flex items-center justify-between text-[11px] font-black">
+                        <span className="text-neutral-400">
+                          {s.strategyName || s.strategy || "AI Engine"}
+                          {s.grade ? ` · Grade ${s.grade}` : ""}
+                        </span>
+                        {r !== null && (
+                          <span className={r >= 0 ? "text-emerald-300" : "text-rose-300"}>
+                            {r >= 0 ? "+" : ""}
+                            {r.toFixed(2)}R live
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="flex flex-1 items-center text-sm font-bold text-neutral-400">
+              {loaded ? "No active signals — honest empty state, nothing faked to fill the gap." : "Loading signals…"}
+            </p>
+          )}
+        </Panel>
+
+        <div className="flex min-h-0 flex-col gap-3">
+          <Panel title="👥 Buyers vs sellers · gold" className="flex-1">
+            {sentiment !== null ? (
+              <>
+                <div className="flex items-end justify-between">
+                  <p className="text-3xl font-black text-emerald-300 tabular-nums">{sentiment}%<span className="ml-1.5 text-xs text-neutral-400">buyers</span></p>
+                  <p className="text-3xl font-black text-rose-300 tabular-nums">{100 - sentiment}%<span className="ml-1.5 text-xs text-neutral-400">sellers</span></p>
+                </div>
+                <div className="mt-3 flex h-3.5 overflow-hidden rounded-full bg-rose-500/70" role="img" aria-label={`${sentiment}% buyers, ${100 - sentiment}% sellers, estimated`}>
+                  <div className="h-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${sentiment}%` }} />
+                </div>
+                <p className="mt-3 text-xs leading-5 font-bold text-neutral-400">
+                  {sentiment >= 55 ? "Buyers in control" : sentiment <= 45 ? "Sellers in control" : "Balanced — no side dominating"} on recent 15m gold candles.
+                  Estimated from real candle volume split — not broker positioning.
+                </p>
+                <button type="button" onClick={() => onOpenTab("chart")} className="mt-auto pt-3 text-left text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
+                  Full order-flow data on Chart →
+                </button>
+              </>
+            ) : (
+              <p className="text-sm font-bold text-neutral-400">{loaded ? "Candle feed unavailable right now." : "Loading…"}</p>
+            )}
+          </Panel>
+
+          <Panel title="🏆 Results ledger" className="flex-1">
+            <dl className="grid grid-cols-3 gap-2 text-center">
+              {[
+                { k: "Closed", v: summary ? String(summary.closedCount ?? 0) : "—" },
+                { k: "Win / Loss", v: summary ? `${summary.wins ?? 0} / ${summary.losses ?? 0}` : "—" },
+                { k: "Total R", v: summary?.totalR !== null && summary?.totalR !== undefined ? `${summary.totalR >= 0 ? "+" : ""}${summary.totalR.toFixed(2)}R` : "—" },
+                { k: "Open", v: summary ? String(summary.openCount ?? signals.length) : "—" },
+                { k: "TP protected", v: summary ? `${summary.protectedCount ?? 0} · +${fmt(summary.securedR)}R` : "—" },
+                { k: "Superseded", v: summary ? String(summary.supersededCount ?? 0) : "—" },
+              ].map((s) => (
+                <div key={s.k} className="rounded-xl border border-[#262626] bg-[#161616] px-1 py-2.5">
+                  <dd className="text-sm font-black text-yellow-300 tabular-nums">{s.v}</dd>
+                  <dd className="mt-0.5 text-[10px] font-black tracking-wider text-neutral-400 uppercase">{s.k}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs leading-5 font-bold text-neutral-400">
+              Every signal counted — wins, losses and superseded, nothing hidden.
+            </p>
+            <button type="button" onClick={() => onOpenTab("results")} className="mt-auto pt-3 text-left text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
+              See full results →
+            </button>
+          </Panel>
+        </div>
+
+        <div className="flex min-h-0 flex-col gap-3">
+          <Panel title="🗓️ Daily brief · sessions" className="flex-1">
+            {brief?.sessions?.length ? (
+              <ul className="grid grid-cols-2 gap-2">
+                {brief.sessions.map((s) => (
+                  <li key={s.name} className={`rounded-xl border px-3 py-2.5 ${s.open ? "border-emerald-400/35 bg-emerald-500/[0.07]" : "border-[#262626] bg-[#161616]"}`}>
+                    <p className="flex items-center gap-1.5 text-sm font-black">
+                      <span aria-hidden className={`h-2 w-2 rounded-full ${s.open ? "animate-pulse bg-emerald-400" : "bg-neutral-600"}`} />
+                      {s.name}
+                    </p>
+                    <p className="mt-0.5 text-[11px] font-bold text-neutral-400 tabular-nums">{s.windowUTC} UTC · {s.open ? "open now" : "closed"}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm font-bold text-neutral-400">{loaded ? "Brief unavailable right now." : "Loading brief…"}</p>
+            )}
+            <p className="mt-3 text-xs leading-5 font-bold text-neutral-400">
+              Engine {brief?.engine?.status || "—"} · {brief?.engine?.pairsConfigured ?? "—"} pairs ·{" "}
+              {(brief?.engine?.strategiesScanned || []).join(" + ") || "Strategy A + C"} scanning every 5 minutes.
+            </p>
+          </Panel>
+
+          <Panel title="🧠 How it decides" className="flex-1">
+            <ol className="space-y-2 text-sm font-bold text-neutral-200">
+              {[
+                "Trend, momentum & levels scanned",
+                "Smart-money sweep + structure check",
+                "Quality gate — weak setups rejected",
+                "One verdict: entry · SL · TP · grade",
+              ].map((step, i) => (
+                <li key={step} className="flex items-center gap-2.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-yellow-400/15 text-[11px] font-black text-yellow-300">{i + 1}</span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+            <p className="mt-auto pt-3 text-xs leading-5 font-bold text-neutral-400">
+              🛡️ Anti-scam: EasyPips is free right now — anyone charging you for it is not us.
+            </p>
+          </Panel>
+        </div>
+      </div>
+
+      {/* Live price strip + footer: no dead space underneath */}
+      <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
+        {["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"].map((sym) => {
+          const t = ticks[sym];
+          return (
+            <button
+              key={sym}
+              type="button"
+              onClick={() => onOpenTab("chart")}
+              className="flex h-12 items-center justify-between rounded-2xl border border-[#262626] bg-[#111111] px-4 text-sm font-black transition hover:border-yellow-400/40 focus-visible:outline-2 focus-visible:outline-yellow-300"
+            >
+              <span className="text-neutral-400">{sym}</span>
+              <span className={`tabular-nums transition-colors duration-500 ${t?.dir === 1 ? "text-emerald-300" : t?.dir === -1 ? "text-rose-300" : "text-white"}`}>
+                {t ? fmt(t.price, sym === "XAU/USD" ? 2 : 5) : "—"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-1 text-xs font-bold text-neutral-400">
+        <span className="flex items-center gap-2">
+          <LogoMark size={22} /> EasyPips AI — educational analysis only, not financial advice.
+        </span>
+        <nav aria-label="Legal" className="flex flex-wrap gap-4">
+          <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
+          <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>
+          <Link href="/legal/privacy" className="transition hover:text-yellow-300">Privacy</Link>
+        </nav>
+      </footer>
+    </div>
+  );
+}

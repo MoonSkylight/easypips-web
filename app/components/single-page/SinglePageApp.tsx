@@ -1,26 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
 import {
-  DailyBrief,
-  DemoSignalCard,
   Faq,
   LandingBackground,
   LogoMark,
-  MethodologySection,
   ResultsLedger,
-  SessionClock,
-  SystemStatusPill,
-  Ticker,
-  TrustPanel,
   usePrefersReducedMotion,
 } from "../landing/LandingPage";
+import HomeDashboard from "./HomeDashboard";
 import LiveSignalsExperience from "../live-signals/LiveSignalsExperience";
 import ResultsGeneral, { type ResultSignal } from "../live-signals/ResultsGeneral";
+import ActiveSignalsRollingBar from "../signals/ActiveSignalsRollingBar";
 import LiveStreamHub from "../live-stream/LiveStreamHub";
 import EasyPipsShell from "../EasyPipsShell";
 import ClientBrokersPage from "../brokers/BrokersPanel";
@@ -144,6 +138,15 @@ function ResultsPanel() {
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6">
+      <ActiveSignalsRollingBar
+        className="mb-4"
+        signals={[...active, ...protectedSignals]}
+        prices={prices}
+        loading={loading}
+        onSelect={() =>
+          document.getElementById("results-general")?.scrollIntoView({ behavior: "smooth", block: "start" })
+        }
+      />
       <ResultsGeneral
         active={active}
         upcoming={upcoming}
@@ -332,104 +335,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       <main className="relative z-10 min-h-0 flex-1">
         {panel(
           "home",
-          <div>
-            <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-5 pt-8 pb-6 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:pt-12">
-              <div>
-                <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-yellow-400/25 bg-yellow-400/10 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-yellow-300">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
-                  AI gold &amp; forex signals
-                </p>
-                <h1 className="text-4xl leading-[1.05] font-black tracking-tight sm:text-5xl lg:text-6xl">
-                  Trade gold with a{" "}
-                  <span className="bg-gradient-to-r from-yellow-300 via-neutral-300 to-cyan-300 bg-clip-text text-transparent">
-                    clear plan,
-                  </span>{" "}
-                  not a guess.
-                </h1>
-                <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg sm:leading-8">
-                  EasyPips scans trend, momentum, levels and risk, then gives you one
-                  decision card: entry, stop loss and take profit.{" "}
-                  <strong className="text-yellow-300">
-                    {FREE_MODE ? "Free gold & forex signals. No sign-up." : "$1.50 a signal. No subscription."}
-                  </strong>
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={() => openTab("signals")}
-                    className="ep-cta-shine inline-flex h-12 items-center rounded-2xl bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-500 px-6 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-yellow-300"
-                  >
-                    {FREE_MODE ? "See free live signals" : "See live signals"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openTab("results")}
-                    className="inline-flex h-12 items-center rounded-2xl border border-neutral-300/30 bg-neutral-400/10 px-6 font-black text-neutral-100 backdrop-blur transition hover:bg-neutral-400/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
-                  >
-                    See results
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openTab("stream")}
-                    className="inline-flex h-12 items-center rounded-2xl border border-rose-400/40 bg-rose-500/10 px-6 font-black text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
-                  >
-                    Watch live stream
-                  </button>
-                </div>
-                <div className="mt-6">
-                  <SystemStatusPill />
-                </div>
-                <dl className="mt-6 grid max-w-xl grid-cols-3 gap-3 text-center">
-                  {[
-                    { k: "Free", v: "every signal unlocked" },
-                    { k: "No sign-up", v: "no login, no card" },
-                    { k: "Entry · SL · TP", v: "on every signal" },
-                  ].map((s) => (
-                    <div key={s.k} className="rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-3">
-                      <dd className="text-sm font-black text-yellow-300 sm:text-base">{s.k}</dd>
-                      <dd className="mt-0.5 text-[11px] font-bold text-slate-400">{s.v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-              <div>
-                <div className="relative mx-auto -mb-8 w-44 sm:w-56">
-                  <div
-                    aria-hidden
-                    className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(255,255,255,0.28)_55%,transparent_72%)] blur-2xl"
-                  />
-                  <Image
-                    src="/easypips-bull-logo.svg"
-                    unoptimized
-                    alt="EasyPips gold bull — cracked gold with emerald light"
-                    width={512}
-                    height={512}
-                    priority
-                    sizes="(max-width: 640px) 176px, 224px"
-                    className="ep-float relative object-contain drop-shadow-[0_25px_45px_rgba(250,204,21,0.45)]"
-                  />
-                </div>
-                <DemoSignalCard reduced={reduced} />
-              </div>
-            </div>
-            <Ticker reduced={reduced} />
-            <DailyBrief />
-            <div className="mx-auto max-w-7xl px-5 pb-10 sm:px-8">
-              <SessionClock />
-            </div>
-            <MethodologySection />
-            <TrustPanel />
-            <footer className="border-t border-white/10 bg-black/40 px-5 py-8 sm:px-8">
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 text-sm font-bold text-slate-300">
-                <span className="text-slate-400">EasyPips AI — educational analysis only, not financial advice.</span>
-                <nav aria-label="Legal" className="flex flex-wrap gap-4">
-                  <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
-                  <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>
-                  <Link href="/legal/privacy" className="transition hover:text-yellow-300">Privacy</Link>
-                </nav>
-              </div>
-            </footer>
-          </div>
+          <HomeDashboard onOpenTab={openTab} reduced={reduced} />
         )}
 
         {/* Always mounted so new-signal / TP / SL popups fire on every tab. */}
