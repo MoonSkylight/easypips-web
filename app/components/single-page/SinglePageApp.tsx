@@ -74,14 +74,6 @@ function tabFromLocation(): TabId {
   return "home";
 }
 
-function sessionLabel(now: Date): string {
-  const h = now.getUTCHours();
-  if (h >= 13 && h < 21) return "New York session";
-  if (h >= 8 && h < 13) return "London session";
-  if (h >= 0 && h < 8) return "Asia session";
-  return "Between sessions";
-}
-
 function ResultsPanel() {
   const [active, setActive] = useState<ResultSignal[]>([]);
   const [upcoming, setUpcoming] = useState<ResultSignal[]>([]);
@@ -164,10 +156,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
   const reduced = usePrefersReducedMotion();
   const [tab, setTab] = useState<TabId>(TAB_IDS.includes(initialTab) ? (initialTab as TabId) : "home");
   const [visited, setVisited] = useState<Set<TabId>>(() => new Set<TabId>(["home", "signals", ...(TAB_IDS.includes(initialTab) ? [initialTab as TabId] : [])]));
-  const [now, setNow] = useState(() => new Date());
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const { ticks, live } = useLivePrices();
-  const gold = ticks["XAU/USD"];
 
   const openTab = useCallback((next: TabId, push = true) => {
     setTab(next);
@@ -189,11 +178,6 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 30000);
-    return () => clearInterval(t);
   }, []);
 
   /* Intercept internal links to old routes: open the tab, no page leave. */
@@ -268,40 +252,6 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
               <span className="text-neutral-300">AI</span>
             </span>
           </button>
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div
-              className="ep-chip border border-yellow-400/30 bg-yellow-400/[0.08]"
-              aria-live="off"
-              title="Live gold spot price"
-            >
-              <span aria-hidden className={`h-2 w-2 rounded-full ${live ? "animate-pulse bg-emerald-400" : "bg-slate-500"}`} />
-              <span className="hidden text-[11px] font-black uppercase tracking-widest text-slate-400 sm:inline">Gold</span>
-              <span
-                className={`min-w-[8ch] text-right font-black tabular-nums transition-colors duration-500 ${
-                  gold?.dir === 1 ? "text-emerald-300" : gold?.dir === -1 ? "text-rose-300" : "text-yellow-300"
-                }`}
-              >
-                {gold ? `$${gold.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
-              </span>
-            </div>
-            <span className="ep-chip hidden border border-neutral-300/20 bg-neutral-400/[0.08] text-xs text-neutral-200 md:inline-flex">
-              {sessionLabel(now)}
-            </span>
-            {FREE_MODE && (
-              <span className="ep-chip hidden border border-emerald-300/30 bg-emerald-400/10 text-xs text-emerald-300 lg:inline-flex">
-                Free · no sign-up
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => openTab("stream")}
-              className="ep-chip min-h-11 border border-rose-400/40 bg-rose-500/10 text-sm text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
-            >
-              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
-              <span className="hidden min-[420px]:inline">Watch Live</span><span className="min-[420px]:hidden">Live</span>
-            </button>
-          </div>
         </div>
 
         {/* Desktop / tablet tab bar */}
