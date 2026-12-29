@@ -7,13 +7,13 @@ import { InstallAppBanner } from "./components/pwa/InstallApp";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: FREE_MODE ? "EasyPips AI — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
-    template: "%s | EasyPips AI",
+    default: FREE_MODE ? "FXDADY — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "FXDADY — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    template: "%s | FXDADY",
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "EasyPips", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "FXDADY", statusBarStyle: "black-translucent" },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
@@ -39,14 +39,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    title: FREE_MODE ? "EasyPips AI — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    title: FREE_MODE ? "FXDADY — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "FXDADY — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
     description: SITE_DESCRIPTION,
     url: "/",
-    images: [{ url: OG_IMAGE, alt: "EasyPips AI gold bull logo" }],
+    images: [{ url: OG_IMAGE, alt: "FXDADY gold FX bull-and-bear logo" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: FREE_MODE ? "EasyPips AI — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "EasyPips AI — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
+    title: FREE_MODE ? "FXDADY — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "FXDADY — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
     description: SITE_DESCRIPTION,
     images: [OG_IMAGE],
   },

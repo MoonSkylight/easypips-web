@@ -4,7 +4,7 @@ import { pageMetadata } from "../../../lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
-  description: "EasyPips AI privacy policy: what data is collected and how it is used.",
+  description: "FXDADY privacy policy: what data is collected and how it is used.",
   path: "/legal/privacy",
 });
 

@@ -5,7 +5,7 @@ import { FREE_MODE } from "../../lib/freeMode";
 
 export const metadata: Metadata = pageMetadata({
   title: "Help Center",
-  description: FREE_MODE ? "EasyPips help center: free signals, live stream, risk and support. No account needed." : "EasyPips help center: coins, USDT payment, signal unlocking, risk and account support.",
+  description: FREE_MODE ? "FXDADY help center: free signals, live stream, risk and support. No account needed." : "FXDADY help center: coins, USDT payment, signal unlocking, risk and account support.",
   path: "/help-center",
 });
 

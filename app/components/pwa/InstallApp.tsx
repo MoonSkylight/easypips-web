@@ -136,7 +136,7 @@ export function InstallAppBanner() {
   return (
     <div
       role="region"
-      aria-label="Install EasyPips AI on this PC"
+      aria-label="Install FXDADY on this PC"
       className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-yellow-300/40 bg-[#0a0a0a]/95 px-4 py-3 shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl md:bottom-5"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -149,7 +149,7 @@ export function InstallAppBanner() {
       />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-black text-white">
-          Install Easy<span className="text-yellow-300">Pips</span> AI on this PC
+          Install FXDADY on this PC
         </p>
         <p className="truncate text-xs text-neutral-300">
           Desktop, taskbar &amp; Start menu app — free, no sign-up.
@@ -184,32 +184,32 @@ export function InstallAppPanel() {
     const accepted = await install();
     setMessage(
       accepted
-        ? "Installed — look for EasyPips AI on your desktop, taskbar and Start menu."
+        ? "Installed — look for FXDADY on your desktop, taskbar and Start menu."
         : "Install was dismissed. You can install any time with the steps below."
     );
   };
 
   return (
     <section
-      aria-label="Install EasyPips AI on Windows"
+      aria-label="Install FXDADY on Windows"
       className="ep-card mx-auto mb-8 max-w-4xl p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/icons/icon-192.webp"
-          alt="EasyPips AI app icon"
+          alt="FXDADY app icon"
           width={64}
           height={64}
           className="h-16 w-16 rounded-2xl border border-yellow-300/40 object-cover"
         />
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-black text-white sm:text-2xl">
-            Install Easy<span className="text-yellow-300">Pips</span> AI on your
+            Install FXDADY on your
             Windows PC
           </h2>
           <p className="mt-1 text-sm leading-relaxed text-neutral-300">
-            Get EasyPips as a real app on your desktop, taskbar and Start menu.
+            Get FXDADY as a real app on your desktop, taskbar and Start menu.
             It opens in its own window, updates itself, and is free with no
             sign-up. Live signals and prices still come from the live feed —
             nothing stale is ever shown as live.
@@ -248,7 +248,7 @@ export function InstallAppPanel() {
             </li>
             <li>Click <strong>Install</strong> to confirm.</li>
             <li>
-              EasyPips AI appears on your desktop and Start menu — right-click
+              FXDADY appears on your desktop and Start menu — right-click
               its taskbar icon for Live Signals, Chart and Results shortcuts.
             </li>
           </ol>
@@ -273,7 +273,7 @@ export function InstallAppPanel() {
       <p className="mt-4 text-xs leading-relaxed text-neutral-400">
         No download file or .exe is needed — the installed app is this same
         live website in its own window, so it is always up to date. To remove
-        it, right-click the EasyPips AI icon and choose Uninstall, like any
+        it, right-click the FXDADY icon and choose Uninstall, like any
         Windows app.
       </p>
     </section>

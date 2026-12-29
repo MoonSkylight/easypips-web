@@ -1,17 +1,17 @@
-/* EasyPips AI service worker — installable Windows/desktop PWA.
+/* FXDADY service worker — installable Windows/desktop PWA.
  *
  * Offline shell + static-asset cache ONLY. Live data is never cached:
  * cross-origin requests (signal API, live prices/SSE, Supabase) and
  * same-origin /api/ requests always go straight to the network, so the
  * installed app can never show stale signals or prices from cache.
  * Bump VERSION when the precache list or strategy changes. */
-const VERSION = "v1";
-const STATIC_CACHE = `easypips-static-${VERSION}`;
-const PAGE_CACHE = `easypips-pages-${VERSION}`;
+const VERSION = "v2-fxdady";
+const STATIC_CACHE = `fxdady-static-${VERSION}`;
+const PAGE_CACHE = `fxdady-pages-${VERSION}`;
 const PRECACHE = [
   "/offline.html",
   "/manifest.webmanifest",
-  "/easypips-bull-logo.svg",
+  "/fxdady-logo.svg",
   "/icons/icon-192.webp",
   "/icons/icon-512.webp",
   "/icons/icon-maskable-512.webp",

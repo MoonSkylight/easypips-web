@@ -312,7 +312,7 @@ export default function HomeDashboard({
               </p>
             </div>
             <Image
-              src="/easypips-bull-logo.svg"
+              src="/fxdady-logo.svg"
               unoptimized
               alt=""
               width={512}
@@ -437,7 +437,7 @@ export default function HomeDashboard({
               ))}
             </ol>
             <p className="mt-4 text-xs leading-[1.6] font-bold text-neutral-400">
-              🛡️ Anti-scam: EasyPips is free right now — anyone charging you for it is not us.
+              🛡️ Anti-scam: FXDADY is free right now — anyone charging you for it is not us.
             </p>
           </Panel>
         </div>
@@ -465,7 +465,7 @@ export default function HomeDashboard({
 
       <footer className="ep-glass-panel flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[1.75rem] px-4 py-3.5 text-xs leading-[1.55] sm:rounded-full font-bold text-neutral-300 sm:px-5">
         <span className="flex min-w-0 items-center gap-2">
-          <LogoMark size={22} /> EasyPips AI — educational analysis only, not financial advice.
+          <LogoMark size={22} /> FXDADY — educational analysis only, not financial advice.
         </span>
         <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
           <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>

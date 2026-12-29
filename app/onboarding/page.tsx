@@ -27,13 +27,13 @@ export default function OnboardingPage() {
   return (
     <main className="ep-app min-h-screen px-6 py-10 text-white">
       <section className="ep-card mx-auto max-w-5xl rounded-[2rem] p-8">
-        <img src="/easypips-bull-logo.svg" alt="EasyPips golden bull" className="ep-bull ep-float mb-4 h-20 w-20" />
+        <img src="/fxdady-logo.svg" alt="FXDADY gold FX bull-and-bear logo" className="ep-bull ep-float mb-4 h-20 w-20" />
         <div className="mb-8 flex items-center justify-between">
           <div>
             <p className="text-sm font-black uppercase tracking-widest text-yellow-300">
-              EasyPips AI Setup
+              FXDADY Setup
             </p>
-            <h1 className="mt-2 text-4xl font-black">{FREE_MODE ? "Welcome to EasyPips — free signals" : "Welcome to EasyPips AI"}</h1>
+            <h1 className="mt-2 text-4xl font-black">{FREE_MODE ? "Welcome to FXDADY — free signals" : "Welcome to FXDADY"}</h1>
           </div>
 
           <div className="rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-2 text-sm font-black text-yellow-300">
@@ -43,7 +43,7 @@ export default function OnboardingPage() {
 
         {step === 1 && (
           <div>
-            <h2 className="text-3xl font-black">How EasyPips Works</h2>
+            <h2 className="text-3xl font-black">How FXDADY Works</h2>
             <div className="mt-6 grid gap-5 md:grid-cols-3">
               <Info title="Strategy A" subtitle="Momentum AI" text="EMA + RSI + momentum-based signal engine." />
               <Info title="Strategy B" subtitle="SMC Sniper" text="Liquidity sweeps, CHoCH/BOS and smart money zones." />
@@ -102,7 +102,7 @@ export default function OnboardingPage() {
           <div className="rounded-[2rem] border border-emerald-400/30 bg-emerald-400/[0.05] p-8 text-center">
             <h2 className="text-4xl font-black">Everything is free</h2>
             <p className="mx-auto mt-4 max-w-2xl leading-7 text-slate-300">
-              Every EasyPips signal is fully unlocked — entry, stop loss and take profit.
+              Every FXDADY signal is fully unlocked — entry, stop loss and take profit.
               No sign-up, no login, no card. Just open the desk.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
