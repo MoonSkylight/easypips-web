@@ -1720,14 +1720,14 @@ def generate_strategy_c_signals():
                 note(symbol, "rejected", "invalid_risk_distance")
                 continue
 
-            if direction == "BUY":
-                tp1 = entry + risk
-                tp2 = entry + (risk * 2)
-                tp3 = entry + (risk * 10)
+            # Strategy C v2 returns liquidity-based targets (TP2 >= 2R,
+            # TP3 <= 5R). v1 api override forced TP3 = 10R, unreachable.
+            if setup.get("tp1") and setup.get("tp2") and setup.get("tp3"):
+                tp1, tp2, tp3 = float(setup["tp1"]), float(setup["tp2"]), float(setup["tp3"])
+            elif direction == "BUY":
+                tp1, tp2, tp3 = entry + risk, entry + risk * 2, entry + risk * 3
             else:
-                tp1 = entry - risk
-                tp2 = entry - (risk * 2)
-                tp3 = entry - (risk * 10)
+                tp1, tp2, tp3 = entry - risk, entry - risk * 2, entry - risk * 3
 
             new_signal = {
                 "source": "AI Engine",
@@ -1742,8 +1742,9 @@ def generate_strategy_c_signals():
                 "tp1": str(round(tp1, 5)),
                 "tp2": str(round(tp2, 5)),
                 "tp3": str(round(tp3, 5)),
-                "confidence": setup.get("confidence", 90),
-                "score": setup.get("confidence", 88),
+                "confidence": setup.get("confidence", 88),
+                "score": setup.get("score", setup.get("confidence", 88)),
+                "is_premium": int(setup.get("score", 88)) >= 92,
                 "status": "ACTIVE",
                 "result": "RUNNING",
                 "hit_tp1": False,
