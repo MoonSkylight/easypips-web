@@ -394,7 +394,7 @@ return (
     <div className="mb-6 grid gap-4 md:grid-cols-4">
           <Card title="Total Signals" value={signals.length} />
           <Card title="Active" value={active.length} color="text-emerald-300" />
-          <Card title="Closed" value={closed.length} color="text-purple-300" />
+          <Card title="Closed" value={closed.length} color="text-neutral-300" />
           <Card title="Pending Accounts" value={pendingAccounts.length} color="text-yellow-300" />
         </div>
 
@@ -641,7 +641,7 @@ function EditModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#07101b] p-6 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#0a0a0a] p-6 shadow-2xl">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-3xl font-black">Edit Signal</h2>
           <button onClick={onClose} className="rounded-xl border border-white/10 px-4 py-2">

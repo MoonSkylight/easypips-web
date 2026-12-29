@@ -247,11 +247,11 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
   );
 
   return (
-    <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-[#120826] text-white">
+    <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-[#0a0a0a] text-white">
       <LandingBackground reduced={reduced} />
 
       {/* Fixed header */}
-      <header className="relative z-20 shrink-0 border-b border-violet-300/15 bg-[#120826]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+      <header className="relative z-20 shrink-0 border-b border-neutral-300/15 bg-[#0a0a0a]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <button
             type="button"
@@ -262,7 +262,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
             <LogoMark size={38} />
             <span>
               Easy<span className="text-yellow-300">Pips</span>{" "}
-              <span className="text-violet-300">AI</span>
+              <span className="text-neutral-300">AI</span>
             </span>
           </button>
 
@@ -282,7 +282,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 {gold ? `$${gold.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
               </span>
             </div>
-            <span className="ep-chip hidden border border-violet-300/20 bg-violet-400/[0.08] text-xs text-violet-200 md:inline-flex">
+            <span className="ep-chip hidden border border-neutral-300/20 bg-neutral-400/[0.08] text-xs text-neutral-200 md:inline-flex">
               {sessionLabel(now)}
             </span>
             {FREE_MODE && (
@@ -341,7 +341,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 </p>
                 <h1 className="text-4xl leading-[1.05] font-black tracking-tight sm:text-5xl lg:text-6xl">
                   Trade gold with a{" "}
-                  <span className="bg-gradient-to-r from-yellow-300 via-violet-300 to-cyan-300 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-yellow-300 via-neutral-300 to-cyan-300 bg-clip-text text-transparent">
                     clear plan,
                   </span>{" "}
                   not a guess.
@@ -364,7 +364,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                   <button
                     type="button"
                     onClick={() => openTab("results")}
-                    className="inline-flex h-12 items-center rounded-2xl border border-violet-300/30 bg-violet-400/10 px-6 font-black text-violet-100 backdrop-blur transition hover:bg-violet-400/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="inline-flex h-12 items-center rounded-2xl border border-neutral-300/30 bg-neutral-400/10 px-6 font-black text-neutral-100 backdrop-blur transition hover:bg-neutral-400/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     See results
                   </button>
@@ -396,7 +396,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 <div className="relative mx-auto -mb-8 w-44 sm:w-56">
                   <div
                     aria-hidden
-                    className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(167,139,250,0.28)_55%,transparent_72%)] blur-2xl"
+                    className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(255,255,255,0.28)_55%,transparent_72%)] blur-2xl"
                   />
                   <Image
                     src="/easypips-bull-logo.svg"
@@ -489,7 +489,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="EasyPips sections"
-        className="relative z-20 shrink-0 border-t border-violet-300/15 bg-[#120826]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
+        className="relative z-20 shrink-0 border-t border-neutral-300/15 bg-[#0a0a0a]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
       >
         <div role="tablist" aria-label="Open a section" className="ep-no-scrollbar ep-fade-x flex snap-x snap-mandatory overflow-x-auto px-2 py-2">
           {TABS.map((t, i) => (

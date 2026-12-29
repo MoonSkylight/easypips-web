@@ -435,7 +435,7 @@ export default function LiveSignalsExperience({
               type="button"
               onClick={() => setSoundOn((v) => !v)}
               aria-pressed={soundOn}
-              className="ep-chip min-h-11 border border-violet-300/25 bg-violet-400/10 text-sm text-violet-100 transition hover:bg-violet-400/20"
+              className="ep-chip min-h-11 border border-neutral-300/25 bg-neutral-400/10 text-sm text-neutral-100 transition hover:bg-neutral-400/20"
             >
               {soundOn ? "🔔 Alert sound on" : "🔕 Alert sound off"}
             </button>
@@ -659,7 +659,7 @@ export default function LiveSignalsExperience({
           return (
             <article
               key={p.key}
-              className="ep-popup-in pointer-events-auto overflow-hidden rounded-3xl border border-yellow-300/40 bg-[#1d0b3d]/95 shadow-2xl shadow-yellow-500/20 backdrop-blur-xl"
+              className="ep-popup-in pointer-events-auto overflow-hidden rounded-3xl border border-yellow-300/40 bg-[#111111]/95 shadow-2xl shadow-yellow-500/20 backdrop-blur-xl"
             >
               <div className="h-1 bg-gradient-to-r from-yellow-300 via-yellow-400 to-emerald-300" />
               <div className="p-4">
@@ -961,7 +961,7 @@ function VerdictCard({ top, locked, lastScan, countdown, onView }: {
   const verdict = top ? (buy ? "BUY" : "SELL") : "WAIT";
   const conf = top ? num(top.confidenceScore ?? top.confidence ?? top.score) : null;
   return (
-    <section className="ep-verdict-glow relative overflow-hidden rounded-3xl border border-yellow-300/35 bg-gradient-to-br from-yellow-400/[0.16] via-[#160a30] to-emerald-400/[0.08] p-5 sm:p-6 lg:col-span-3" aria-label="Top signal verdict">
+    <section className="ep-verdict-glow relative overflow-hidden rounded-3xl border border-yellow-300/35 bg-gradient-to-br from-yellow-400/[0.16] via-[#0a0a0a] to-emerald-400/[0.08] p-5 sm:p-6 lg:col-span-3" aria-label="Top signal verdict">
       <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-yellow-400/15 blur-3xl" aria-hidden />
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div>

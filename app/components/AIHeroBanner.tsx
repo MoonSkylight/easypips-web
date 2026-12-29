@@ -1,6 +1,6 @@
 ﻿export default function AIHeroBanner() {
   return (
-    <div className="mb-6 overflow-hidden rounded-3xl border border-emerald-400/20 bg-[radial-gradient(circle_at_top,rgba(0,255,157,0.12),transparent_40%),linear-gradient(135deg,#02040a_0%,#07131f_55%,#02060b_100%)] p-8 shadow-[0_0_70px_rgba(0,255,157,0.10)]">
+    <div className="mb-6 overflow-hidden rounded-3xl border border-emerald-400/20 bg-[radial-gradient(circle_at_top,rgba(0,255,157,0.12),transparent_40%),linear-gradient(135deg,#02040a_0%,#0a0a0a_55%,#02060b_100%)] p-8 shadow-[0_0_70px_rgba(0,255,157,0.10)]">
       <div className="grid gap-8 xl:grid-cols-[1.2fr_0.8fr] xl:items-center">
 
         <div>

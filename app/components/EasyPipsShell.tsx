@@ -603,7 +603,7 @@ function LiveTradingChart() {
           </div>
         </div>
 
-        <div className="h-[300px] md:h-[340px] xl:h-[390px] 2xl:h-[430px] w-full bg-[#0d0520]">
+        <div className="h-[300px] md:h-[340px] xl:h-[390px] 2xl:h-[430px] w-full bg-[#000000]">
           <iframe
             key={pair}
             title="EasyPips Live TradingView Chart"
@@ -1146,7 +1146,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.06),transparent_35%)]" />
       </div>
 
-      {!embedded && (<aside className="fixed left-0 top-0 z-20 hidden h-screen w-[240px] border-r border-white/8 bg-[#1d0b3d]/90 p-2 shadow-lg backdrop-blur-xl xl:block">
+      {!embedded && (<aside className="fixed left-0 top-0 z-20 hidden h-screen w-[240px] border-r border-white/8 bg-[#111111]/90 p-2 shadow-lg backdrop-blur-xl xl:block">
         <Link href="/" className="mb-5 flex items-center gap-1.5 px-1" aria-label="EasyPips AI home">
           <img src="/easypips-bull-logo.svg" alt="EasyPips golden bull" className="ep-bull h-11 w-11 shrink-0" />
           <div>
@@ -1184,7 +1184,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
         </nav>
 
         <div className="mt-4 overflow-hidden rounded-2xl border border-yellow-300/25 bg-gradient-to-br from-yellow-400/[0.10] via-white/[0.03] to-emerald-400/[0.08] p-[1px] shadow-lg shadow-yellow-500/10">
-  <div className="rounded-2xl bg-[#1d0b3d]/95 p-3">
+  <div className="rounded-2xl bg-[#111111]/95 p-3">
     <p className="text-[10px] font-black uppercase tracking-[0.22em] text-yellow-300">
       Capital-Protected AI Signals
     </p>
@@ -1215,7 +1215,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
 </div>
 
       <div className="mt-2 overflow-hidden rounded-xl border border-emerald-400/25 bg-gradient-to-br from-emerald-400/[0.10] via-white/[0.03] to-emerald-400/[0.08] p-[1px] shadow-lg shadow-emerald-500/10">
-  <div className="relative rounded-xl bg-[#1d0b3d]/95 p-2.5">
+  <div className="relative rounded-xl bg-[#111111]/95 p-2.5">
     <div className="flex items-center justify-between">
       <p className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300">
         AI Brain
@@ -1280,7 +1280,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
       </aside>)}
 
       <section className={embedded ? "relative z-10" : "relative z-10 xl:pl-[280px]"}>
-        {!embedded && (<><header className="sticky top-0 z-30 border-b border-white/8 bg-[#120826]/90 px-4 py-2 shadow-xl shadow-black/20 backdrop-blur-xl">
+        {!embedded && (<><header className="sticky top-0 z-30 border-b border-white/8 bg-[#0a0a0a]/90 px-4 py-2 shadow-xl shadow-black/20 backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-1.5">
             <div className="flex min-w-0 flex-1 items-center overflow-hidden rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2">
               <div className="mr-4 flex shrink-0 items-center gap-1.5">
@@ -1530,7 +1530,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
     Educational purposes only. Not financial advice. Trading involves risk.
   </p>
 </div>
-<footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#120826]/95 px-3 py-1 text-[9px] text-slate-400 backdrop-blur-xl sm:text-[10px]">
+<footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#0a0a0a]/95 px-3 py-1 text-[9px] text-slate-400 backdrop-blur-xl sm:text-[10px]">
   <div className="flex flex-col items-center justify-center gap-2 text-center rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
     <p>
       ⚠️ Risk Disclaimer: Trading forex carries significant risk. Signals are educational only and not financial advice.
@@ -1563,7 +1563,7 @@ function PremiumLock({
 }) {
   return (
     <div className="relative overflow-hidden rounded-[2rem] border border-yellow-300/40  bg-gradient-to-br from-yellow-400/[0.12] via-white/[0.045] to-emerald-400/[0.08] p-[1px] shadow-xl shadow-yellow-500/10">
-      <div className="rounded-[2rem] bg-[#1d0b3d]/95 p-8 text-center backdrop-blur-xl">
+      <div className="rounded-[2rem] bg-[#111111]/95 p-8 text-center backdrop-blur-xl">
         <div className="mx-auto flex h-6 w-6 items-center justify-center rounded-xl bg-yellow-400 text-black shadow-lg shadow-yellow-400/15">
           <svg className="h-12 lg:h-16 w-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="4" y="10" width="16" height="10" rx="2" />
