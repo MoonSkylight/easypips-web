@@ -3,9 +3,8 @@
 import { useId, type ReactNode } from "react";
 
 /**
- * Luxury rounded-square signal card: black glass, gold-foil border
- * gradient under the progress border, bull watermark, shine sweep on
- * hover, gold grade badge and a luxury entry/SL/TP ladder.
+ * Option 5 ticket-stub glass signal box: compact quick-scan ticket,
+ * gold border, live R, entry/SL/TP and grade at a glance.
  *
  * - All signal details live inside the rounded square, with more
  *   room to breathe than the old circle.
@@ -257,10 +256,9 @@ export default function RoundedSquareSignalCard({
             ? "TP1 hit · protected"
             : "Live · running";
   const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${signalGrade(s)}${conf !== null ? `, setup score ${conf} out of 100, not a win probability` : ""}. Entry ${fmt(entry)}, stop loss ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}${prog.units !== null ? `, ${prog.units >= 0 ? "positive" : "negative"} ${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}.`;
-
-  const ladder: { label: string; value: unknown; hit?: boolean; danger?: boolean; rr?: number | null }[] = [
-    { label: "SL", value: sl, hit: s.hit_sl, danger: true },
+  const cells: { label: string; value: unknown; hit?: boolean; danger?: boolean; rr?: number | null }[] = [
     { label: "Entry", value: entry },
+    { label: "SL", value: sl, hit: s.hit_sl, danger: true },
     { label: "TP1", value: tp1, hit: s.hit_tp1, rr: rr.tp1 },
     { label: "TP2", value: s.tp2, hit: s.hit_tp2, rr: rr.tp2 },
     { label: "TP3", value: s.tp3, hit: s.hit_tp3, rr: rr.tp3 },
@@ -270,224 +268,149 @@ export default function RoundedSquareSignalCard({
     <article
       id={id}
       aria-label={ariaSummary}
-      style={{ animationDelay: `${Math.min(index, 8) * 70}ms` }}
-      className="ep-signal-in mx-auto flex w-full max-w-[380px] flex-col items-center"
+      style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
+      className="ep-signal-card group relative mx-auto w-full max-w-[380px]"
     >
       <style jsx global>{`
-        @keyframes ep-signal-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+        @keyframes ep-signal-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
         .ep-signal-border { transition: stroke-dashoffset .8s cubic-bezier(.22,1,.36,1), stroke .4s ease; }
-        .ep-signal-card { animation: ep-signal-in .55s cubic-bezier(.22,1,.36,1) backwards; }
+        .ep-signal-card { animation: ep-signal-in .45s cubic-bezier(.22,1,.36,1) backwards; }
         @media (prefers-reduced-motion: reduce) {
           .ep-signal-border { transition: none !important; }
           .ep-signal-card { animation: none !important; }
         }
       `}</style>
 
-      {/* Live positive / negative amount ABOVE the card */}
       <div
-        aria-live="off"
-        className={`ep-luxury-live-pill mb-3 flex min-h-11 min-w-[min(92vw,320px)] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border px-5 py-2 text-center transition-colors duration-500 ${
-          variant === "upcoming"
-            ? "border-yellow-300/50 text-yellow-100"
-            : prog.units === null && prog.rMultiple === null
-              ? "border-yellow-300/25 text-neutral-300"
-              : positive
-                ? "border-emerald-300/45 text-emerald-100"
-                : "border-rose-300/45 text-rose-100"
-        }`}
-      >
-        {variant === "upcoming" ? (
-          <span className="text-sm font-black tabular-nums">
-            {queueLabel ? `${queueLabel} · ` : ""}⏳ {countdownLabel || "Publishing soon"}
-          </span>
-        ) : prog.units === null && prog.rMultiple === null ? (
-          <span className="text-sm font-black">{prog.headline}</span>
-        ) : (
-          <>
-            <span className={`text-lg font-black tabular-nums ${positive ? "text-emerald-300" : "text-rose-300"}`}>
-              {positive ? "▲ +" : "▼ −"}
-              {prog.units !== null ? `${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}
-            </span>
-            {prog.rMultiple !== null && (
-              <span className="text-sm font-black tabular-nums">
-                {prog.rMultiple >= 0 ? "+" : "−"}{Math.abs(prog.rMultiple).toFixed(2)}R
-              </span>
-            )}
-            <span className="text-xs font-black uppercase tracking-wider opacity-90">{prog.headline}</span>
-          </>
-        )}
-      </div>
-
-      {/* The rounded square */}
-      <div
-        className={`ep-signal-card ep-luxury-lift group relative aspect-[1/1.04] w-[min(94vw,384px)] rounded-[2.4rem] ${
-          highlighted ? "drop-shadow-[0_0_28px_rgba(250,204,21,0.45)]" : ""
-        }`}
+        className={`relative rounded-[1.4rem] ${highlighted ? "drop-shadow-[0_0_24px_rgba(250,204,21,0.45)]" : ""}`}
         style={{
           filter: highlighted
             ? undefined
             : prog.tone === "green" && prog.fraction > 0
-              ? `drop-shadow(0 0 ${Math.round(6 + prog.fraction * (prog.fraction >= 1 ? 52 : 22))}px rgba(52,211,153,${0.15 + prog.fraction * 0.5}))`
+              ? `drop-shadow(0 0 ${Math.round(5 + prog.fraction * 18)}px rgba(52,211,153,${0.12 + prog.fraction * 0.35}))`
               : prog.tone === "red" && prog.fraction > 0
-                ? `drop-shadow(0 0 ${Math.round(6 + prog.fraction * 22)}px rgba(251,113,133,${0.15 + prog.fraction * 0.35}))`
-                : "drop-shadow(0 14px 30px rgba(0,0,0,0.45))",
+                ? `drop-shadow(0 0 ${Math.round(5 + prog.fraction * 16)}px rgba(251,113,133,${0.12 + prog.fraction * 0.3}))`
+                : "drop-shadow(0 10px 24px rgba(0,0,0,0.4))",
         }}
       >
-        <svg viewBox="0 0 100 104" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
+        {/* Progress border preserved: green to TP, red to SL, dashed gold upcoming */}
+        <svg viewBox="0 0 100 62" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-[3] h-full w-full" aria-hidden="true">
           <defs>
             <linearGradient id={`ep-foil-${foilId}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff7cc" />
-              <stop offset="24%" stopColor="#fde68a" />
-              <stop offset="48%" stopColor="#facc15" />
+              <stop offset="35%" stopColor="#facc15" />
               <stop offset="70%" stopColor="#b45309" />
-              <stop offset="90%" stopColor="#fde68a" />
-              <stop offset="100%" stopColor="#fff7cc" />
+              <stop offset="100%" stopColor="#fde68a" />
             </linearGradient>
           </defs>
-          {/* Gold-foil border gradient (progress border draws over it) */}
-          <rect x="1.1" y="1.1" width="97.8" height="101.8" rx="13.6" fill="none" stroke={`url(#ep-foil-${foilId})`} strokeWidth="1.1" opacity="0.85" vectorEffect="non-scaling-stroke" />
-          <rect x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke="rgba(250,204,21,0.16)" strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
+          <rect x="0.8" y="0.8" width="98.4" height="60.4" rx="7" fill="none" stroke={`url(#ep-foil-${foilId})`} strokeWidth="1" opacity="0.8" vectorEffect="non-scaling-stroke" />
           {variant === "upcoming" ? (
-            <rect
-              x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke="#facc15" strokeWidth="2.6"
-              strokeDasharray="3.5 3.5" strokeLinecap="round" opacity="0.85" vectorEffect="non-scaling-stroke"
-            />
+            <rect x="1.6" y="1.6" width="96.8" height="58.8" rx="6.4" fill="none" stroke="#facc15" strokeWidth="2.2" strokeDasharray="3.5 3.5" strokeLinecap="round" opacity="0.85" vectorEffect="non-scaling-stroke" />
           ) : (
             <rect
               className="ep-signal-border"
-              x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke={ringColor} strokeWidth="2.6"
-              strokeLinecap="round"
-              pathLength={BORDER_PATH_LENGTH}
-              strokeDasharray={BORDER_PATH_LENGTH}
+              x="1.6" y="1.6" width="96.8" height="58.8" rx="6.4" fill="none" stroke={ringColor} strokeWidth="2.2"
+              strokeLinecap="round" pathLength={BORDER_PATH_LENGTH} strokeDasharray={BORDER_PATH_LENGTH}
               strokeDashoffset={BORDER_PATH_LENGTH * (1 - Math.max(0, Math.min(1, prog.fraction)))}
               vectorEffect="non-scaling-stroke"
             />
           )}
-          {/* TP milestone markers on the border: TP1 right, TP2 bottom, TP3 left */}
-          {variant !== "upcoming" &&
-            [
-              { hit: s.hit_tp1, cx: 97.8, cy: 52 },
-              { hit: s.hit_tp2, cx: 50, cy: 101.8 },
-              { hit: s.hit_tp3, cx: 2.2, cy: 52 },
-            ].map((m, i) => (
-              <circle
-                key={i}
-                cx={m.cx}
-                cy={m.cy}
-                r="2"
-                fill={m.hit ? "#34d399" : "#111111"}
-                stroke={m.hit ? "#a7f3d0" : "rgba(250,204,21,0.7)"}
-                strokeWidth="0.8"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
         </svg>
+
         <div
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(prog.fraction * 100)}
-          aria-label={
-            variant === "upcoming"
-              ? "Upcoming signal, not yet published"
-              : prog.tone === "red"
-                ? `Progress toward stop loss: ${Math.round(prog.fraction * 100)}%`
-                : `Progress toward take profit: ${Math.round(prog.fraction * 100)}%`
-          }
-          className="ep-luxury-inner absolute inset-[3.2%] flex flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-yellow-300/20 px-[7%] py-[5.5%] text-center"
+          aria-label={variant === "upcoming" ? "Upcoming signal, not yet published" : prog.tone === "red" ? `Progress toward stop loss: ${Math.round(prog.fraction * 100)}%` : `Progress toward take profit: ${Math.round(prog.fraction * 100)}%`}
+          className="relative overflow-hidden rounded-[1.4rem] border border-yellow-200/25 bg-white/[0.06] px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_18px_40px_rgba(0,0,0,0.35)] backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 group-hover:-translate-y-0.5"
         >
-          <div
-            aria-hidden
-            className={`pointer-events-none absolute inset-x-8 top-0 h-16 rounded-full blur-2xl ${
-              buy ? "bg-emerald-400/15" : "bg-rose-500/15"
-            }`}
-          />
-          {/* Bull watermark + gold corner accents */}
+          <div aria-hidden className={`pointer-events-none absolute inset-x-10 top-0 h-10 rounded-full blur-2xl ${buy ? "bg-emerald-400/15" : "bg-rose-500/15"}`} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/easypips-bull-logo.svg"
-            alt=""
-            aria-hidden
-            className="pointer-events-none absolute -right-[13%] top-1/2 w-[72%] -translate-y-1/2 opacity-[0.08] saturate-150"
-          />
-          <span aria-hidden className="pointer-events-none absolute left-3 top-3 h-4 w-4 rounded-tl-xl border-l border-t border-yellow-300/50" />
-          <span aria-hidden className="pointer-events-none absolute right-3 top-3 h-4 w-4 rounded-tr-xl border-r border-t border-yellow-300/50" />
-          <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 rounded-bl-xl border-b border-l border-yellow-300/50" />
-          <span aria-hidden className="pointer-events-none absolute bottom-3 right-3 h-4 w-4 rounded-br-xl border-b border-r border-yellow-300/50" />
-          <p className="relative max-w-full truncate text-[9px] leading-snug font-black uppercase tracking-[0.3em] text-yellow-200/80">
-            EasyPips <span aria-hidden className="text-yellow-400">◆</span> {variant === "closed" ? "Result" : variant === "upcoming" ? "Upcoming" : "Live Signal"}
-          </p>
-          <h3 className="ep-gold-foil-text relative mt-1.5 max-w-full truncate px-1 pb-0.5 text-[clamp(1.2rem,5.6vw,1.7rem)] leading-[1.15] font-black tracking-[0.01em]">
-            {symbol}
-          </h3>
-          <span aria-hidden className="relative mt-2 h-px w-24 bg-gradient-to-r from-transparent via-yellow-300/80 to-transparent" />
-          <div className="relative mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-            <span className={`rounded-full border px-3 py-1 text-xs font-black tracking-[0.14em] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur ${buy ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : "border-rose-300/50 bg-rose-500/15 text-rose-200"}`}>
-              {buy ? "▲ BUY" : "▼ SELL"}
-            </span>
-            <span
-              className="ep-gold-badge px-2.5 py-1 text-[10px] uppercase tracking-[0.14em]"
-              title="Setup Score is setup quality out of 100 — not a win probability. Grade is based on this score."
-            >
-              Grade {signalGrade(s)}{conf !== null ? ` · Setup Score ${conf}/100` : ""}
-            </span>
-          </div>
-          <p className="relative mt-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-400">
-            {s.strategyName || s.strategy || "AI Engine"} · {s.timeframe || "15m"} ·{" "}
-            {variant === "closed" ? timeAgo(s.closed_at || s.created_at) : timeAgo(s.created_at)}
-          </p>
+          <img src="/easypips-bull-logo.svg" alt="" aria-hidden className="pointer-events-none absolute -right-8 top-1/2 w-36 -translate-y-1/2 opacity-[0.07] saturate-150" />
 
-          {locked ? (
-            <div className="relative mt-3">
-              <p className="text-2xl" aria-hidden>🔒</p>
-              <p className="mt-1 text-xs font-black text-white">Entry, SL and TP hidden</p>
+          {/* Option 5 · Ticket Stub: main ticket + perforated grade stub */}
+          <div className="relative grid grid-cols-[1fr_74px] gap-0">
+            <div className="min-w-0 pr-3">
+              <div className="flex items-center gap-2">
+                <h3 className="min-w-0 truncate text-xl font-black leading-tight tracking-tight text-white">{symbol}</h3>
+                <span className="shrink-0 rounded-md border border-yellow-300/50 bg-yellow-400/10 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-yellow-200">
+                  {symbol.includes("XAU") ? "Gold" : symbol.includes("BTC") ? "Crypto" : "FX"}
+                </span>
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                <span className={`rounded-md px-2 py-0.5 text-[11px] font-black tracking-wider ${buy ? "bg-emerald-400 text-black" : "bg-rose-500 text-white"}`}>
+                  {buy ? "↑ BUY" : "↓ SELL"}
+                </span>
+                <span className="truncate text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                  {s.strategyName || s.strategy || "AI Signal"} · {s.timeframe || "15m"}
+                </span>
+              </div>
+
+              {locked ? (
+                <p className="mt-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-center text-xs font-black text-white backdrop-blur">🔒 Entry, SL and TP hidden</p>
+              ) : (
+                <>
+                  <ol className="mt-2 grid grid-cols-3 gap-1.5">
+                    {cells.slice(0, 3).map((c) => (
+                      <li key={c.label} className={`min-w-0 rounded-lg border px-2 py-1.5 backdrop-blur ${c.hit ? (c.danger ? "border-rose-300/45 bg-rose-500/15" : "border-emerald-300/45 bg-emerald-400/15") : "border-white/10 bg-black/30"}`}>
+                        <span className={`block text-[9px] font-black uppercase tracking-[0.16em] ${c.danger ? "text-rose-300" : c.label === "Entry" ? "text-neutral-400" : "text-emerald-300/90"}`}>
+                          {c.label}{c.hit ? " ✓" : ""}
+                        </span>
+                        <span className={`block truncate text-[13px] font-black tabular-nums leading-snug ${c.danger ? "text-rose-300" : c.label === "TP1" ? "text-emerald-300" : "text-white"}`}>{fmt(c.value)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="mt-1.5 truncate text-[11px] font-bold tabular-nums text-neutral-400">
+                    TP2 <span className="text-emerald-300">{fmt(s.tp2)}</span>{rr.tp2 != null ? ` ${rr.tp2}R` : ""} · TP3 <span className="text-emerald-300">{fmt(s.tp3)}</span>{rr.tp3 != null ? ` ${rr.tp3}R` : ""}
+                  </p>
+                </>
+              )}
+
+              <div className="mt-2 flex items-center gap-2 border-t border-white/[0.07] pt-1.5 text-[10px] font-bold text-neutral-500">
+                <span aria-hidden>◷</span>
+                <span className="truncate">{statusLabel} · {variant === "closed" ? timeAgo(s.closed_at || s.created_at) : timeAgo(s.created_at)}</span>
+              </div>
+              {(s.reason || s.note || s.pattern) && !locked && (
+                <details className="mt-1 text-xs text-neutral-300">
+                  <summary className="cursor-pointer list-none font-bold text-yellow-200/90 [&::-webkit-details-marker]:hidden">Why this trade? ▾</summary>
+                  <p className="mt-1 leading-snug">{s.reason || s.note || s.pattern}</p>
+                </details>
+              )}
+              {footer && <div className="mt-2">{footer}</div>}
             </div>
-          ) : (
-            <ol className="relative z-[2] mt-3 w-full space-y-1.5">
-              {ladder.map((row) => (
-                <li
-                  key={row.label}
-                  className={`flex items-center justify-between rounded-xl border px-3.5 py-[5px] text-[clamp(0.74rem,3.6vw,0.9rem)] backdrop-blur-sm ${
-                    row.hit
-                      ? row.danger
-                        ? "border-rose-300/45 bg-rose-500/15 shadow-[inset_2px_0_0_rgba(251,113,133,0.9)]"
-                        : "border-emerald-300/45 bg-emerald-400/15 shadow-[inset_2px_0_0_rgba(52,211,153,0.9)]"
-                      : row.label === "Entry"
-                        ? "ep-luxury-row-entry border-yellow-300/35"
-                        : "ep-luxury-row border-white/[0.07]"
-                  }`}
-                >
-                  <span className={`text-[0.72em] font-black uppercase tracking-[0.22em] ${row.danger ? "text-rose-300" : row.label === "Entry" ? "text-yellow-200" : "text-emerald-300/90"}`}>
-                    {row.label}{row.hit ? " ✓" : ""}
-                  </span>
-                  <span className="font-black tabular-nums text-white">
-                    {fmt(row.value)}
-                    {row.rr != null ? <span className="ml-1.5 text-[10px] font-bold text-yellow-200">{row.rr}R</span> : null}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
 
-          {(s.reason || s.note || s.pattern) && !locked && (
-            <p className="relative z-[2] mt-2.5 line-clamp-2 max-w-[96%] text-xs leading-snug text-neutral-300">
-              {s.reason || s.note || s.pattern}
-            </p>
-          )}
-          <span
-            className={`relative z-[2] mt-2 inline-block rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] backdrop-blur ${
-              variant === "upcoming"
-                ? "border-yellow-300/40 bg-yellow-400/10 text-yellow-200"
-                : prog.tone === "red"
-                  ? "border-rose-300/40 bg-rose-500/15 text-rose-200"
-                  : prog.tone === "green"
-                    ? "border-emerald-300/40 bg-emerald-400/15 text-emerald-200"
-                    : "border-white/20 bg-white/10 text-slate-200"
-            }`}
-          >
-            {statusLabel}
-          </span>
-          {footer && <div className="relative z-[2] mt-2.5 w-full">{footer}</div>}
+            {/* Perforated stub */}
+            <div className="relative flex flex-col items-center justify-between border-l border-dashed border-yellow-200/35 py-0.5 pl-2 text-center">
+              <span aria-hidden className="absolute -left-[7px] -top-[22px] h-3.5 w-3.5 rounded-full bg-black" />
+              <span aria-hidden className="absolute -bottom-[22px] -left-[7px] h-3.5 w-3.5 rounded-full bg-black" />
+              <span aria-hidden className="text-lg leading-none text-yellow-300">♛</span>
+              <span className="mt-1 flex items-center gap-1 text-[9px] font-black uppercase tracking-[0.18em] text-neutral-400">
+                <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${variant === "active" ? "animate-pulse bg-emerald-400" : variant === "upcoming" ? "bg-yellow-300" : "bg-neutral-500"}`} />
+                {variant === "upcoming" ? "Soon" : variant === "closed" ? "Done" : "Live"}
+              </span>
+              <span className="mt-1 text-[26px] font-black leading-none text-yellow-100" title="Setup Score is setup quality out of 100 — not a win probability. Grade is based on this score.">
+                {signalGrade(s)}
+              </span>
+              <span className="text-[9px] font-black uppercase tracking-[0.22em] text-neutral-500">Grade</span>
+              {conf !== null && <span className="text-[10px] font-black tabular-nums text-yellow-200">{conf}/100</span>}
+              <span className={`mt-1 text-[13px] font-black tabular-nums leading-tight ${variant === "upcoming" ? "text-yellow-100" : positive ? "text-emerald-300" : "text-rose-300"}`}>
+                {variant === "upcoming"
+                  ? countdownLabel || queueLabel || "—"
+                  : prog.rMultiple !== null
+                    ? `${prog.rMultiple >= 0 ? "+" : "−"}${Math.abs(prog.rMultiple).toFixed(2)}R`
+                    : prog.units !== null
+                      ? `${positive ? "+" : "−"}${Math.abs(prog.units).toFixed(1)}`
+                      : "—"}
+              </span>
+              {variant !== "upcoming" && prog.units !== null && (
+                <span className={`text-[9px] font-bold tabular-nums ${positive ? "text-emerald-300/80" : "text-rose-300/80"}`}>
+                  {positive ? "+" : "−"}{Math.abs(prog.units).toFixed(1)} {prog.unitLabel}
+                </span>
+              )}
+              <span aria-hidden className="mt-1.5 flex h-6 w-6 items-center justify-center rounded-md border border-yellow-300/40 bg-yellow-400/10 text-xs font-black text-yellow-200">›</span>
+            </div>
+          </div>
         </div>
       </div>
       <span className="sr-only">{ariaSummary}</span>
