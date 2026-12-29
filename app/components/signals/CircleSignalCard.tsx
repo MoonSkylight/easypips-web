@@ -414,10 +414,10 @@ export default function RoundedSquareSignalCard({
           <span aria-hidden className="pointer-events-none absolute right-3 top-3 h-4 w-4 rounded-tr-xl border-r border-t border-yellow-300/50" />
           <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 rounded-bl-xl border-b border-l border-yellow-300/50" />
           <span aria-hidden className="pointer-events-none absolute bottom-3 right-3 h-4 w-4 rounded-br-xl border-b border-r border-yellow-300/50" />
-          <p className="relative text-[9px] font-black uppercase tracking-[0.34em] text-yellow-200/80">
+          <p className="relative max-w-full truncate text-[9px] leading-snug font-black uppercase tracking-[0.3em] text-yellow-200/80">
             EasyPips <span aria-hidden className="text-yellow-400">◆</span> {variant === "closed" ? "Result" : variant === "upcoming" ? "Upcoming" : "Live Signal"}
           </p>
-          <h3 className="ep-gold-foil-text relative mt-1 text-[clamp(1.3rem,6.4vw,1.8rem)] font-black leading-none tracking-[0.01em]">
+          <h3 className="ep-gold-foil-text relative mt-1.5 max-w-full truncate px-1 pb-0.5 text-[clamp(1.2rem,5.6vw,1.7rem)] leading-[1.15] font-black tracking-[0.01em]">
             {symbol}
           </h3>
           <span aria-hidden className="relative mt-2 h-px w-24 bg-gradient-to-r from-transparent via-yellow-300/80 to-transparent" />
