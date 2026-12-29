@@ -275,7 +275,7 @@ def _closed_candles(df):
     return df
 
 
-def explain_strategy_c_signal(df, symbol="UNKNOWN"):
+def explain_strategy_c_signal(df, symbol="UNKNOWN", context=None):
     """Optimized Strategy C (see docs/strategy-c-90-accuracy.md).
 
     Original detector kept above for reference/backtest. Live path is
@@ -285,7 +285,7 @@ def explain_strategy_c_signal(df, symbol="UNKNOWN"):
     it is NOT shipped; shipped TP1=0.75R.
     """
     try:
-        return _generate_strategy_c_optimized(_closed_candles(df), symbol)
+        return _generate_strategy_c_optimized(_closed_candles(df), symbol, context)
     except Exception as e:
         return None, f"error: {str(e)[:120]}"
 
@@ -345,7 +345,178 @@ def _indicators(df):
     return atr, rsi, adx, htf_align_close, htf_ema
 
 
-def _generate_strategy_c_optimized(df, symbol="UNKNOWN"):
+
+# =========================================================
+# CONFLUENCE TOOLS (29 Dec 2026, docs/strategy-c-confluence-tools.md)
+# All tools computed + scored + checklisted. Hard gates are only
+# the walk-forward validated ones: (killzone OR Asian sweep) AND
+# Supertrend aligned. Others inform score/confidence only, because
+# gating on them did not lift out-of-sample results.
+# =========================================================
+
+_USD_SIGN = {"EUR/USD": -1, "GBP/USD": -1, "AUD/USD": -1, "NZD/USD": -1,
+             "USD/JPY": 1, "USD/CHF": 1, "GBP/JPY": 0, "EUR/JPY": 0,
+             "XAU/USD": -1, "BTC/USD": -1}
+
+
+def _supertrend_dir(df, period=10, mult=3.0):
+    close, high, low = (df["Close"].astype(float), df["High"].astype(float),
+                        df["Low"].astype(float))
+    tr = pd.concat([high - low, (high - close.shift()).abs(),
+                    (low - close.shift()).abs()], axis=1).max(axis=1)
+    atr = tr.ewm(alpha=1 / period, adjust=False).mean()
+    hl2 = (high + low) / 2
+    upper, lower = (hl2 + mult * atr).values, (hl2 - mult * atr).values
+    cv = close.values
+    direction, fu, fl = 1, upper[0], lower[0]
+    for i in range(1, len(df)):
+        fu = upper[i] if (upper[i] < fu or cv[i - 1] > fu) else fu
+        fl = lower[i] if (lower[i] > fl or cv[i - 1] < fl) else fl
+        direction = 1 if cv[i] > fu else (-1 if cv[i] < fl else direction)
+    return direction
+
+
+def _htf_trend(close, rule, span=50):
+    """+1/-1 from completed HTF bars only (no lookahead)."""
+    try:
+        idx = pd.to_datetime(close.index, utc=True)
+        h = pd.Series(close.values, index=idx).resample(rule).last().dropna()
+        ema = h.ewm(span=span, adjust=False).mean()
+        if len(h) < span + 2:
+            return None
+        return 1 if float(h.iloc[-2]) > float(ema.iloc[-2]) else -1
+    except Exception:
+        return None
+
+
+def _confluence(df, symbol, direction, atr, context):
+    """Return (score, checklist, flags) for the last closed candle."""
+    sgn = 1 if direction == "BUY" else -1
+    close = df["Close"].astype(float)
+    high, low, open_ = (df["High"].astype(float), df["Low"].astype(float),
+                        df["Open"].astype(float))
+    last_close, hour = float(close.iloc[-1]), int(pd.to_datetime(df.index[-1], utc=True).hour)
+    vol = (df["Volume"].astype(float) if "Volume" in df
+           else pd.Series(0.0, index=df.index))
+    vol_w = vol.where(vol > 0, 1.0)
+    flags = {}
+
+    ema9 = close.ewm(span=9, adjust=False).mean()
+    ema21 = close.ewm(span=21, adjust=False).mean()
+    flags["ema15"] = bool((ema9.iloc[-1] > ema21.iloc[-1]) == (sgn > 0))
+    flags["htf1h"] = _htf_trend(close, "1h") == sgn
+    flags["htf4h"] = _htf_trend(close, "4h") == sgn
+    mtf = sum(flags[k] for k in ("ema15", "htf1h", "htf4h"))
+
+    idx = pd.to_datetime(df.index, utc=True)
+    same_day = idx.floor("D") == idx[-1].floor("D")
+    tp = (high + low + close) / 3
+    vwap = float((tp[same_day] * vol_w[same_day]).sum() / vol_w[same_day].sum())
+    flags["vwap"] = bool((last_close > vwap) == (sgn > 0))
+
+    seg = slice(-96, None)
+    hist, edges = np.histogram(tp.iloc[seg], bins=24, weights=vol_w.iloc[seg])
+    poc = float((edges[int(np.argmax(hist))] + edges[int(np.argmax(hist)) + 1]) / 2)
+    flags["poc"] = bool((last_close > poc) == (sgn > 0))
+
+    asian = df[(idx.hour >= 0) & (idx.hour <= 6) & same_day]
+    sweep = False
+    if len(asian):
+        a_hi, a_lo = float(asian["High"].max()), float(asian["Low"].min())
+        tail = df.iloc[-9:]
+        sweep = bool(((tail["Low"] < a_lo) & (tail["Close"] > a_lo)).any()
+                     if sgn > 0 else
+                     ((tail["High"] > a_hi) & (tail["Close"] < a_hi)).any())
+    flags["sweep"] = sweep
+    flags["fvg"] = bool(float(low.iloc[-1]) > float(high.iloc[-3]) if sgn > 0
+                        else float(high.iloc[-1]) < float(low.iloc[-3]))
+    ob = False
+    for j in range(len(df) - 2, max(0, len(df) - 7), -1):
+        if sgn > 0 and close.iloc[j] < open_.iloc[j]:
+            ob = last_close > float(high.iloc[j]); break
+        if sgn < 0 and close.iloc[j] > open_.iloc[j]:
+            ob = last_close < float(low.iloc[j]); break
+    flags["order_block"] = bool(ob)
+    flags["killzone"] = hour in (7, 8, 9, 12, 13, 14)
+
+    tr = pd.concat([high - low, (high - close.shift()).abs(),
+                    (low - close.shift()).abs()], axis=1).max(axis=1)
+    atr_s = tr.ewm(alpha=1 / 14, adjust=False).mean()
+    atr_pct = float((atr_s.iloc[-500:] <= atr_s.iloc[-1]).mean() * 100)
+    flags["regime"] = 15 <= atr_pct <= 85
+
+    dxy = (context or {}).get("dxy_trend")
+    usd = _USD_SIGN.get(symbol, 0)
+    flags["dxy"] = bool(usd and dxy and np.sign(dxy) == usd * sgn)
+
+    delta = close.diff()
+    gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+    rsi = 100 - 100 / (1 + gain / loss.replace(0, np.nan))
+    div = False
+    if sgn > 0 and float(high.iloc[-1]) >= float(high.iloc[-20:].max()):
+        prev = rsi.iloc[-20:-1][high.iloc[-20:-1] == high.iloc[-20:-1].max()]
+        div = bool(len(prev) and float(rsi.iloc[-1]) < float(prev.iloc[-1]) - 3)
+    if sgn < 0 and float(low.iloc[-1]) <= float(low.iloc[-20:].min()):
+        prev = rsi.iloc[-20:-1][low.iloc[-20:-1] == low.iloc[-20:-1].min()]
+        div = bool(len(prev) and float(rsi.iloc[-1]) > float(prev.iloc[-1]) + 3)
+    flags["rsi_divergence_against"] = div
+
+    macd = close.ewm(span=12, adjust=False).mean() - close.ewm(span=26, adjust=False).mean()
+    hist_m = macd - macd.ewm(span=9, adjust=False).mean()
+    flags["macd"] = bool((hist_m.iloc[-1] > 0) == (sgn > 0)
+                         and (hist_m.iloc[-1] > hist_m.iloc[-2]) == (sgn > 0))
+    mid, sd = close.rolling(20).mean(), close.rolling(20).std()
+    bw = (4 * sd / mid).replace([np.inf, -np.inf], np.nan)
+    bw_pct = float((bw.iloc[-200:] <= bw.iloc[-1]).mean() * 100) if len(bw.dropna()) else 50.0
+    flags["bb_squeeze"] = bw_pct <= 35
+    flags["supertrend"] = _supertrend_dir(df) == sgn
+    rng = float(high.iloc[-1] - low.iloc[-1]) or np.nan
+    close_loc = ((last_close - float(low.iloc[-1])) / rng if sgn > 0
+                 else (float(high.iloc[-1]) - last_close) / rng)
+    displacement = abs(last_close - float(open_.iloc[-1])) >= 0.5 * atr
+
+    score = (mtf * 2 + flags["vwap"] * 2 + flags["poc"] + flags["sweep"] * 2
+             + flags["fvg"] * 2 + flags["order_block"] + flags["killzone"]
+             + flags["regime"] + flags["dxy"] + flags["macd"] * 2
+             + flags["bb_squeeze"] + flags["supertrend"] * 2
+             + int(close_loc >= 0.7) + int(displacement) - flags["rsi_divergence_against"] * 3)
+    labels = [("MTF 15m/1H/4H", f"{mtf}/3 aligned"), ("VWAP", "aligned" if flags["vwap"] else "against"),
+              ("Volume POC", "aligned" if flags["poc"] else "against"),
+              ("Asian sweep", "yes" if sweep else "no"),
+              ("FVG", "yes" if flags["fvg"] else "no"),
+              ("Order block", "yes" if ob else "no"),
+              ("Killzone", "London/NY" if flags["killzone"] else "off-peak"),
+              ("ATR regime", f"{atr_pct:.0f}th pct"),
+              ("DXY proxy", "aligned" if flags["dxy"] else "n/a or against"),
+              ("RSI divergence", "against" if div else "none"),
+              ("MACD", "aligned" if flags["macd"] else "against"),
+              ("BB squeeze", "yes" if flags["bb_squeeze"] else "no"),
+              ("Supertrend", "aligned" if flags["supertrend"] else "against"),
+              ("Confluence score", f"{score}/24")]
+    checklist = [{"check": k, "detail": v} for k, v in labels]
+    flags.update(mtf=mtf, atr_pct=round(atr_pct, 1), score=int(score))
+    return int(score), checklist, flags
+
+
+def _news_blackout(hour, minute):
+    """Env STRATEGY_C_NEWS_BLACKOUT_UTC='12:30-13:00,14:00-14:15'."""
+    spec = os.environ.get("STRATEGY_C_NEWS_BLACKOUT_UTC", "")
+    now = hour * 60 + minute
+    for part in spec.split(","):
+        if "-" not in part:
+            continue
+        try:
+            a, b = part.strip().split("-")
+            ah, am = map(int, a.split(":")); bh, bm = map(int, b.split(":"))
+            if ah * 60 + am <= now < bh * 60 + bm:
+                return part.strip()
+        except ValueError:
+            continue
+    return None
+
+
+def _generate_strategy_c_optimized(df, symbol="UNKNOWN", context=None):
     """Return (setup|None, reason). Diagnostics name every filter."""
     if df is None or len(df) < 220:
         return None, "insufficient_candle_data: need 220+ closed 15m candles"
@@ -402,25 +573,20 @@ def _generate_strategy_c_optimized(df, symbol="UNKNOWN"):
     if risk_atr > risk_max:
         return None, f"risk_too_wide: {risk_atr:.2f} ATR > {risk_max:g}"
 
-    # Score: base 88 + confluence (FVG / displacement / strong ADX / sweep)
-    score = 88
-    fvg = (float(df["Low"].iloc[-1]) > float(df["High"].iloc[-3])) if direction == "BUY" \
-        else (float(df["High"].iloc[-1]) < float(df["Low"].iloc[-3]))
+    blackout = _news_blackout(hour, int(last_time.minute))
+    if blackout:
+        return None, f"news_blackout: {blackout} UTC"
+    conf_score, checklist, flags = _confluence(df, symbol, direction, atr, context)
+    if _env_int("STRATEGY_C_REQUIRE_KILLZONE_OR_SWEEP", 1) and not (flags["killzone"] or flags["sweep"]):
+        return None, f"off_killzone_no_sweep: {hour:02d} UTC, confluence {conf_score}/24"
+    if _env_int("STRATEGY_C_REQUIRE_SUPERTREND", 1) and not flags["supertrend"]:
+        return None, f"supertrend_against: confluence {conf_score}/24"
+    min_conf = _env_int("STRATEGY_C_MIN_CONFLUENCE", 0)
+    if conf_score < min_conf:
+        return None, f"confluence_too_low: {conf_score}/24 < {min_conf}"
+    fvg, sweep = flags["fvg"], flags["sweep"]
     displacement = abs(close - float(df["Open"].iloc[-1])) >= 0.5 * atr
-    asian = detect_asian_range(df)
-    sweep = False
-    if asian:
-        sw = detect_liquidity_sweep(df, asian)
-        sweep = sw["sell_side_liquidity_taken"] if direction == "BUY" else sw["buy_side_liquidity_taken"]
-    if fvg:
-        score += 3
-    if displacement:
-        score += 2
-    if adx >= 20:
-        score += 2
-    if sweep:
-        score += 1
-    score = min(score, 96)
+    score = min(96, 84 + conf_score // 2 + (2 if adx >= 20 else 0))
 
     setup = {
         "strategy": "Strategy C",
@@ -436,8 +602,10 @@ def _generate_strategy_c_optimized(df, symbol="UNKNOWN"):
         "score": score,
         "reason": (f"Optimized C: BOS+impulse, 1H trend, ADX {adx:.0f}, "
                    f"RSI {rsi:.0f}, risk {risk_atr:.2f} ATR, TP {tp1_r:g}/{tp2_r:g}/{tp3_r:g}R"),
+        "checklist": checklist,
         "diagnostics": {"adx": round(adx, 1), "rsi": round(rsi, 1),
                         "risk_atr": round(risk_atr, 2), "fvg": bool(fvg),
-                        "displacement": bool(displacement), "sweep": bool(sweep)},
+                        "displacement": bool(displacement), "sweep": bool(sweep),
+                        "confluence": flags},
     }
     return setup, f"{direction} optimized Strategy C grade score {score}"

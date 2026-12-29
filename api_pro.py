@@ -1839,6 +1839,16 @@ def generate_strategy_c_signals():
         reasons[key] = reasons.get(key, 0) + 1
         details.append({"symbol": symbol, "outcome": outcome, "reason": reason})
 
+    # DXY proxy trend for Strategy C confluence (optional; failure = None).
+    context = {}
+    try:
+        dxy = get_yahoo_history("DX-Y.NYB", period="30d", interval="15m")
+        if dxy is not None and len(dxy) > 300:
+            hourly = dxy["Close"].resample("1h").last().dropna()
+            ema = hourly.ewm(span=50, adjust=False).mean()
+            context["dxy_trend"] = 1 if float(hourly.iloc[-2]) > float(ema.iloc[-2]) else -1
+    except Exception:
+        pass
     # Gold first; one-active-per-pair (incl. opposite flips) is decided
     # in approve_and_insert_signal, not by a blunt symbol pre-block.
     for symbol, yahoo_symbol in ordered_symbols():
@@ -1857,7 +1867,7 @@ def generate_strategy_c_signals():
                 note(symbol, "rejected", f"stale_candles_market_closed ({int(age)}m old)")
                 continue
 
-            setup, why = explain_strategy_c_signal(data, symbol)
+            setup, why = explain_strategy_c_signal(data, symbol, context)
 
             if not setup:
                 rejected += 1
@@ -1900,6 +1910,8 @@ def generate_strategy_c_signals():
                 "confidence": setup.get("confidence", 88),
                 "score": setup.get("score", setup.get("confidence", 88)),
                 "is_premium": int(setup.get("score", 88)) >= 92,
+                "checklist": setup.get("checklist") or [],
+                "diagnostics": setup.get("diagnostics") or {},
                 "status": "ACTIVE",
                 "result": "RUNNING",
                 "hit_tp1": False,
@@ -3487,7 +3499,7 @@ def enrich_signal(row):
     out["confidenceScore"] = confidence
     out["strategyName"] = row.get("strategy")
     out["reason"] = row.get("note") or row.get("pattern") or None
-    checklist = []
+    checklist = list(row.get("checklist") or [])
     if row.get("pattern"):
         checklist.append({"check": "Pattern", "detail": str(row.get("pattern"))})
     if row.get("timeframe"):
