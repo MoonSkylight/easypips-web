@@ -13,6 +13,7 @@ import HomeDashboard from "./HomeDashboard";
 import LiveSignalsExperience from "../live-signals/LiveSignalsExperience";
 import type { ResultSignal } from "../live-signals/ResultsGeneral";
 import ActiveSignalsRollingBar from "../signals/ActiveSignalsRollingBar";
+import { InstallAppPanel } from "../pwa/InstallApp";
 
 /* Heavy tabs load on first open via React.lazy (prefetched on tab
    hover/focus), not in
@@ -352,6 +353,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
           panel(
             tab,
             <div className="mx-auto max-w-7xl px-3 py-3 sm:px-6">
+              <InstallAppPanel />
               <Suspense fallback={<PanelLoading />}><EasyPipsShell page="help-center" embedded /></Suspense>
               {tab === "help" && (
                 <div className="mx-auto mt-8 max-w-4xl pb-10">

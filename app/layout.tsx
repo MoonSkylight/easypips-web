@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../lib/seo";
 import { FREE_MODE } from "../lib/freeMode";
+import { InstallAppBanner } from "./components/pwa/InstallApp";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -11,6 +12,16 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "EasyPips", statusBarStyle: "black-translucent" },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.webp", sizes: "192x192", type: "image/webp" },
+      { url: "/icons/icon-512.webp", sizes: "512x512", type: "image/webp" },
+    ],
+    apple: [{ url: "/icons/icon-192.webp", sizes: "192x192", type: "image/webp" }],
+  },
   keywords: [
     "gold signals",
     "XAUUSD signals",
@@ -106,6 +117,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
         {children}
+        <InstallAppBanner />
       </body>
     </html>
   );
