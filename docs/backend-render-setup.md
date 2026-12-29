@@ -50,7 +50,13 @@ Supabase is connected when signals are served locally.
   self-host with a Docker volume (see Dockerfile).
 - Backup/migration: `GET /signals-export` returns every locally stored
   signal as JSON (signal rows only, no secrets/account data).
-- Restore: `POST /signals-import` with that export JSON as the body.
+- Auto-restore (no token, no manual step): on startup the API imports
+  `data/signals-seed.json` — the committed public ledger history —
+  through the same de-duplicated, fresher-only import, so a wiped
+  ephemeral store self-heals on the next boot and history persists
+  across deploys. Override with `EASYPIPS_SIGNAL_SEED_PATH`, disable
+  with `EASYPIPS_SIGNAL_SEED=false`.
+- Manual restore: `POST /signals-import` with that export JSON as the body.
   Admin-only — set `EASYPIPS_ADMIN_TOKEN` on the server and send it as
   `X-Admin-Token` (or `Authorization: Bearer <token>`). With no token
   configured the endpoint is disabled (503); wrong token = 401.
@@ -75,6 +81,7 @@ Supabase is connected when signals are served locally.
 | `EASYPIPS_DB_PATH` | SQLite file path (put on persistent disk/volume) |
 | `EASYPIPS_ADMIN_TOKEN` | Enables admin-only `POST /signals-import` restore (unset = disabled) |
 | `EASYPIPS_AUTO_BACKUP_PATH` | Rolling JSON backup file rewritten after signal changes |
+| `EASYPIPS_SIGNAL_SEED` / `EASYPIPS_SIGNAL_SEED_PATH` | Startup ledger auto-restore on/off and seed file path (default `data/signals-seed.json`) |
 | `PORT` | API port (default 8000) |
 | `SUPABASE_URL` / `SUPABASE_KEY` | Optional; only for Supabase-primary mode and client-account/coin features |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Optional signal alerts |

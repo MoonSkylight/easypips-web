@@ -789,6 +789,46 @@ def local_import_signals(signals) -> dict:
             "totalInStore": total}
 
 
+def import_signal_seed() -> dict:
+    """Auto-restore the public ledger history on startup - no token,
+    no manual step. Reads data/signals-seed.json (public signal rows
+    only, committed with the code) and imports it through
+    local_import_signals, so it is idempotent, de-duplicated by id and
+    can never roll back a newer live row. This makes the ledger
+    self-healing: a deploy/instance wipe on ephemeral storage restores
+    history on the next boot. Override the path with
+    EASYPIPS_SIGNAL_SEED_PATH, disable with EASYPIPS_SIGNAL_SEED=false.
+    Best-effort: a missing/corrupt seed never blocks startup."""
+    if os.environ.get("EASYPIPS_SIGNAL_SEED", "true").strip().lower() == "false":
+        return {"seeded": False, "reason": "disabled"}
+    path = os.environ.get("EASYPIPS_SIGNAL_SEED_PATH") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "data",
+        "signals-seed.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            payload = _json.load(fh)
+        signals = payload.get("signals") if isinstance(payload, dict) else payload
+        if not isinstance(signals, list) or not signals:
+            return {"seeded": False, "reason": "empty_seed", "path": path}
+        result = local_import_signals(signals)
+        logger.info(
+            "Signal seed auto-restore: %d imported, %d updated, %d skipped, "
+            "%d total in store", len(result["imported"]),
+            len(result["updated"]), len(result["skipped"]),
+            result["totalInStore"])
+        return {"seeded": True, "path": path,
+                "importedCount": len(result["imported"]),
+                "updatedCount": len(result["updated"]),
+                "skippedCount": len(result["skipped"]),
+                "totalInStore": result["totalInStore"]}
+    except FileNotFoundError:
+        logger.warning("Signal seed not found at %s; starting without it", path)
+        return {"seeded": False, "reason": "not_found", "path": path}
+    except Exception as e:
+        logger.error("Signal seed auto-restore failed: %s", e)
+        return {"seeded": False, "reason": str(e), "path": path}
+
+
 def supabase_healthy() -> bool:
     if SIGNAL_STORE_MODE == "local":
         return False
@@ -5887,6 +5927,9 @@ def engine_loop():
 
 @app.on_event("startup")
 def start_engine_loop():
+    # Restore ledger history first (idempotent, no token needed) so a
+    # wiped ephemeral store self-heals before the engine scans.
+    import_signal_seed()
     ensure_tick_poller()
     global ENGINE_STARTED
 
