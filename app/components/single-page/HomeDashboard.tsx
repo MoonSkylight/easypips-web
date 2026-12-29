@@ -295,7 +295,7 @@ export default function HomeDashboard({
       </div>
 
       {/* Active signals rolling bar */}
-      <div className="ep-ticker relative flex h-12 shrink-0 items-center overflow-hidden rounded-2xl border border-[#262626] bg-[#111111]">
+      <div className="ep-ticker ep-rolling relative flex h-12 shrink-0 items-center overflow-hidden rounded-full">
         <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-[#262626] bg-[#161616] px-3.5 text-[11px] font-black tracking-widest text-yellow-300 uppercase">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
           Active
@@ -311,7 +311,7 @@ export default function HomeDashboard({
                     key={`${s.id || sym}-${i}`}
                     type="button"
                     onClick={() => onOpenTab("signals")}
-                    className="flex shrink-0 items-center gap-2 rounded-full border border-[#262626] bg-[#161616] px-3.5 py-1.5 text-xs font-black whitespace-nowrap transition hover:border-yellow-400/40 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-rolling-pill flex shrink-0 items-center gap-2 rounded-full border border-yellow-300/25 bg-gradient-to-b from-white/[0.06] to-black/70 px-3.5 py-1.5 text-xs font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     {sym}
                     <span className={s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}>{s.direction}</span>
@@ -322,7 +322,7 @@ export default function HomeDashboard({
                         {r.toFixed(2)}R
                       </span>
                     )}
-                    {s.grade && <span className="text-yellow-300">Grade {s.grade}</span>}
+                    {s.grade && <span className="ep-gold-badge px-2 py-0.5 text-[10px] uppercase tracking-widest">Grade {s.grade}</span>}
                     {s.isProtected && <span className="text-yellow-300">TP1 protected</span>}
                   </button>
                 );
@@ -357,10 +357,10 @@ export default function HomeDashboard({
                     <button
                       type="button"
                       onClick={() => onOpenTab("signals")}
-                      className="w-full rounded-xl border border-[#262626] bg-[#161616] p-3 text-left transition hover:border-yellow-400/40 hover:bg-[#1a1a1a] focus-visible:outline-2 focus-visible:outline-yellow-300"
+                      className="ep-luxury-panel ep-luxury-lift w-full rounded-2xl p-3.5 text-left transition hover:border-yellow-300/60 focus-visible:outline-2 focus-visible:outline-yellow-300"
                     >
                       <span className="flex items-center justify-between gap-2">
-                        <span className="font-black">{sym}</span>
+                        <span className="ep-gold-foil-text font-black tracking-wide">{sym}</span>
                         <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
                           {s.direction}
                         </span>

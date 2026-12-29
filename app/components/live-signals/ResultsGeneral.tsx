@@ -271,7 +271,7 @@ export default function ResultsGeneral({
     <section
       id="results-general"
       aria-label="Results and general signal record"
-      className="relative scroll-mt-24 overflow-hidden rounded-3xl border border-yellow-300/25 bg-gradient-to-br from-yellow-400/[0.10] via-white/[0.04] to-emerald-400/[0.07] p-5 sm:p-7"
+      className="ep-luxury-panel relative scroll-mt-24 overflow-hidden rounded-3xl p-5 sm:p-7"
     >
       <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-yellow-400/10 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 -right-16 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl" />
@@ -294,7 +294,7 @@ export default function ResultsGeneral({
         {/* Summary stat cards */}
         <div className="mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-4" aria-live="polite">
           {statCards.map((card) => (
-            <div key={card.label} className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3.5 backdrop-blur transition hover:border-yellow-300/35">
+            <div key={card.label} className="ep-luxury-panel rounded-2xl px-4 py-3.5 transition hover:border-yellow-300/60">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">{card.label}</p>
               <p className={`mt-1 text-2xl font-black tabular-nums ${card.tone}`}>{loading ? "…" : card.value}</p>
               <p className="mt-0.5 text-[11px] font-bold text-slate-400">{card.sub}</p>
@@ -304,7 +304,7 @@ export default function ResultsGeneral({
 
         {/* Curve + donut + breakdowns */}
         <div className="mt-4 grid gap-3 lg:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-4 backdrop-blur lg:col-span-2">
+          <div className="ep-luxury-panel rounded-2xl p-4 lg:col-span-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h4 className="text-xs font-black uppercase tracking-[0.2em] text-white">Cumulative R curve</h4>
               <span className="text-xs font-black tabular-nums text-slate-300">
@@ -313,7 +313,7 @@ export default function ResultsGeneral({
             </div>
             <RCurve closedRows={stats.closedRows} />
           </div>
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-4 backdrop-blur">
+          <div className="ep-luxury-panel rounded-2xl p-4">
             <h4 className="text-xs font-black uppercase tracking-[0.2em] text-white">Win / Loss</h4>
             <WinLossDonut wins={stats.wins} losses={stats.losses} breakeven={stats.breakeven} winRate={stats.winRate} />
           </div>
@@ -364,7 +364,7 @@ export default function ResultsGeneral({
         </div>
 
         {/* All-signals table */}
-        <div className="ep-panel-scroll mt-3 overflow-x-auto rounded-2xl border border-neutral-300/20 bg-black/30 shadow-[0_18px_45px_-28px_rgba(0,0,0,0.9)] backdrop-blur">
+        <div className="ep-luxury-panel ep-panel-scroll mt-3 overflow-x-auto rounded-2xl">
           <table className="w-full min-w-[860px] text-left text-sm">
             <caption className="sr-only">All EasyPips signals and their results</caption>
             <thead>
@@ -453,12 +453,12 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
       : fmtR(category === "closed" ? row.r : progress.rMultiple);
 
   return (
-    <tr className="border-b border-white/[0.06] transition last:border-0 hover:bg-white/[0.03]">
+    <tr className="border-b border-yellow-300/[0.08] transition last:border-0 hover:bg-yellow-400/[0.045]">
       <td className="px-4 py-3.5">
         <div className="flex items-center gap-3">
           <span className="relative inline-flex h-10 w-10 shrink-0" aria-hidden>
             <svg viewBox="0 0 36 36" className="h-10 w-10" aria-hidden>
-              <rect x="3" y="3" width="30" height="30" rx="9" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3.5" />
+              <rect x="3" y="3" width="30" height="30" rx="9" fill="rgba(0,0,0,0.55)" stroke="rgba(250,204,21,0.35)" strokeWidth="3.5" />
               <rect
                 x="3" y="3" width="30" height="30" rx="9" fill="none"
                 stroke={ringColor} strokeWidth="3.5" strokeLinecap="round"
@@ -501,7 +501,7 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
         <span className="block text-xs font-bold text-slate-400">{category === "upcoming" ? "awaiting publish" : row.outcomeKind === "superseded" ? "replaced by newer call" : rLabel}</span>
       </td>
       <td className="px-4 py-3.5">
-        <span className="inline-block rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2.5 py-0.5 text-xs font-black text-yellow-200">
+        <span className="ep-gold-badge px-2.5 py-0.5 text-xs uppercase tracking-wider">
           Grade {gradeOf(s)}
         </span>
         <span className="mt-1 block text-xs font-bold text-slate-400">
@@ -652,7 +652,7 @@ function Breakdown({
 }) {
   const maxTotal = Math.max(1, ...items.map((i) => i.total));
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/35 p-4 backdrop-blur">
+    <div className="ep-luxury-panel rounded-2xl p-4">
       <h4 className="text-xs font-black uppercase tracking-[0.2em] text-white">{title}</h4>
       {items.length === 0 ? (
         <p className="mt-3 text-sm text-slate-500">No signals yet.</p>

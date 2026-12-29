@@ -1,9 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 
 /**
- * Rounded-square signal card (choice B).
+ * Luxury rounded-square signal card: black glass, gold-foil border
+ * gradient under the progress border, bull watermark, shine sweep on
+ * hover, gold grade badge and a luxury entry/SL/TP ladder.
  *
  * - All signal details live inside the rounded square, with more
  *   room to breathe than the old circle.
@@ -77,7 +79,7 @@ function fmt(v: unknown): string {
     ? x.toLocaleString(undefined, { maximumFractionDigits: 2 })
     : String(v);
 }
-function gradeOf(s: CircleSignal): string {
+export function signalGrade(s: CircleSignal): string {
   if (s.grade) return s.grade;
   const c = num(s.confidenceScore ?? s.confidence ?? s.score);
   if (c === null) return "—";
@@ -231,6 +233,7 @@ export default function RoundedSquareSignalCard({
   footer?: ReactNode;
   id?: string;
 }) {
+  const foilId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const symbol = s.symbol || s.pair || s.pair_name || "Signal";
   const buy = String(s.direction || s.type || "").toUpperCase().includes("BUY");
   const conf = num(s.confidenceScore ?? s.confidence ?? s.score);
@@ -252,7 +255,7 @@ export default function RoundedSquareSignalCard({
           : s.hit_tp1 || s.isProtected
             ? "TP1 hit · protected"
             : "Live · running";
-  const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${gradeOf(s)}${conf !== null ? `, confidence ${conf}%` : ""}. Entry ${fmt(entry)}, stop loss ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}${prog.units !== null ? `, ${prog.units >= 0 ? "positive" : "negative"} ${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}.`;
+  const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${signalGrade(s)}${conf !== null ? `, confidence ${conf}%` : ""}. Entry ${fmt(entry)}, stop loss ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}${prog.units !== null ? `, ${prog.units >= 0 ? "positive" : "negative"} ${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}.`;
 
   const ladder: { label: string; value: unknown; hit?: boolean; danger?: boolean; rr?: number | null }[] = [
     { label: "SL", value: sl, hit: s.hit_sl, danger: true },
@@ -272,7 +275,7 @@ export default function RoundedSquareSignalCard({
       <style jsx global>{`
         @keyframes ep-signal-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
         .ep-signal-border { transition: stroke-dashoffset .8s cubic-bezier(.22,1,.36,1), stroke .4s ease; }
-        .ep-signal-card { animation: ep-signal-in .55s cubic-bezier(.22,1,.36,1) both; }
+        .ep-signal-card { animation: ep-signal-in .55s cubic-bezier(.22,1,.36,1) backwards; }
         @media (prefers-reduced-motion: reduce) {
           .ep-signal-border { transition: none !important; }
           .ep-signal-card { animation: none !important; }
@@ -282,14 +285,14 @@ export default function RoundedSquareSignalCard({
       {/* Live positive / negative amount ABOVE the card */}
       <div
         aria-live="off"
-        className={`mb-3 flex min-h-11 min-w-[min(92vw,320px)] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border px-4 py-2 text-center shadow-[0_12px_30px_-18px_rgba(0,0,0,0.9)] backdrop-blur transition-colors duration-500 ${
+        className={`ep-luxury-live-pill mb-3 flex min-h-11 min-w-[min(92vw,320px)] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border px-5 py-2 text-center transition-colors duration-500 ${
           variant === "upcoming"
-            ? "border-yellow-300/40 bg-yellow-400/10 text-yellow-100"
+            ? "border-yellow-300/50 text-yellow-100"
             : prog.units === null && prog.rMultiple === null
-              ? "border-white/15 bg-black/40 text-slate-300"
+              ? "border-yellow-300/25 text-neutral-300"
               : positive
-                ? "border-emerald-300/40 bg-emerald-400/10 text-emerald-100"
-                : "border-rose-300/40 bg-rose-500/10 text-rose-100"
+                ? "border-emerald-300/45 text-emerald-100"
+                : "border-rose-300/45 text-rose-100"
         }`}
       >
         {variant === "upcoming" ? (
@@ -316,7 +319,7 @@ export default function RoundedSquareSignalCard({
 
       {/* The rounded square */}
       <div
-        className={`ep-signal-card relative aspect-[1/1.04] w-[min(94vw,384px)] rounded-[2.4rem] ${
+        className={`ep-signal-card ep-luxury-lift group relative aspect-[1/1.04] w-[min(94vw,384px)] rounded-[2.4rem] ${
           highlighted ? "drop-shadow-[0_0_28px_rgba(250,204,21,0.45)]" : ""
         }`}
         style={{
@@ -330,7 +333,19 @@ export default function RoundedSquareSignalCard({
         }}
       >
         <svg viewBox="0 0 100 104" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
-          <rect x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
+          <defs>
+            <linearGradient id={`ep-foil-${foilId}`} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#fff7cc" />
+              <stop offset="24%" stopColor="#fde68a" />
+              <stop offset="48%" stopColor="#facc15" />
+              <stop offset="70%" stopColor="#b45309" />
+              <stop offset="90%" stopColor="#fde68a" />
+              <stop offset="100%" stopColor="#fff7cc" />
+            </linearGradient>
+          </defs>
+          {/* Gold-foil border gradient (progress border draws over it) */}
+          <rect x="1.1" y="1.1" width="97.8" height="101.8" rx="13.6" fill="none" stroke={`url(#ep-foil-${foilId})`} strokeWidth="1.1" opacity="0.85" vectorEffect="non-scaling-stroke" />
+          <rect x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke="rgba(250,204,21,0.16)" strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
           {variant === "upcoming" ? (
             <rect
               x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke="#facc15" strokeWidth="2.6"
@@ -378,7 +393,7 @@ export default function RoundedSquareSignalCard({
                 ? `Progress toward stop loss: ${Math.round(prog.fraction * 100)}%`
                 : `Progress toward take profit: ${Math.round(prog.fraction * 100)}%`
           }
-          className="absolute inset-[3.2%] flex flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-b from-[#161616] via-[#111111] to-[#0a0a0a] px-[7%] py-[6%] text-center shadow-inner"
+          className="ep-luxury-inner absolute inset-[3.2%] flex flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-yellow-300/20 px-[7%] py-[5.5%] text-center"
         >
           <div
             aria-hidden
@@ -386,18 +401,34 @@ export default function RoundedSquareSignalCard({
               buy ? "bg-emerald-400/15" : "bg-rose-500/15"
             }`}
           />
-          <h3 className="relative text-[clamp(1.2rem,6vw,1.65rem)] font-black leading-none tracking-tight text-white">
+          {/* Bull watermark + gold corner accents */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/easypips-bull-logo.svg"
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute -right-[13%] top-1/2 w-[72%] -translate-y-1/2 opacity-[0.08] saturate-150"
+          />
+          <span aria-hidden className="pointer-events-none absolute left-3 top-3 h-4 w-4 rounded-tl-xl border-l border-t border-yellow-300/50" />
+          <span aria-hidden className="pointer-events-none absolute right-3 top-3 h-4 w-4 rounded-tr-xl border-r border-t border-yellow-300/50" />
+          <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 rounded-bl-xl border-b border-l border-yellow-300/50" />
+          <span aria-hidden className="pointer-events-none absolute bottom-3 right-3 h-4 w-4 rounded-br-xl border-b border-r border-yellow-300/50" />
+          <p className="relative text-[9px] font-black uppercase tracking-[0.34em] text-yellow-200/80">
+            EasyPips <span aria-hidden className="text-yellow-400">◆</span> {variant === "closed" ? "Result" : variant === "upcoming" ? "Upcoming" : "Live Signal"}
+          </p>
+          <h3 className="ep-gold-foil-text relative mt-1 text-[clamp(1.3rem,6.4vw,1.8rem)] font-black leading-none tracking-[0.01em]">
             {symbol}
           </h3>
+          <span aria-hidden className="relative mt-2 h-px w-24 bg-gradient-to-r from-transparent via-yellow-300/80 to-transparent" />
           <div className="relative mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-black ${buy ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200"}`}>
+            <span className={`rounded-full border px-3 py-1 text-xs font-black tracking-[0.14em] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur ${buy ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : "border-rose-300/50 bg-rose-500/15 text-rose-200"}`}>
               {buy ? "▲ BUY" : "▼ SELL"}
             </span>
-            <span className="rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-0.5 text-[10px] font-black text-yellow-200">
-              Grade {gradeOf(s)}{conf !== null ? ` · ${conf}%` : ""}
+            <span className="ep-gold-badge px-2.5 py-1 text-[10px] uppercase tracking-[0.14em]">
+              Grade {signalGrade(s)}{conf !== null ? ` · ${conf}%` : ""}
             </span>
           </div>
-          <p className="relative mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          <p className="relative mt-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-400">
             {s.strategyName || s.strategy || "AI Engine"} · {s.timeframe || "15m"} ·{" "}
             {variant === "closed" ? timeAgo(s.closed_at || s.created_at) : timeAgo(s.created_at)}
           </p>
@@ -408,19 +439,21 @@ export default function RoundedSquareSignalCard({
               <p className="mt-1 text-xs font-black text-white">Entry, SL and TP hidden</p>
             </div>
           ) : (
-            <ol className="relative mt-3 w-full space-y-1.5">
+            <ol className="relative z-[2] mt-3 w-full space-y-1.5">
               {ladder.map((row) => (
                 <li
                   key={row.label}
-                  className={`flex items-center justify-between rounded-xl border px-3.5 py-[5px] text-[clamp(0.74rem,3.6vw,0.9rem)] ${
+                  className={`flex items-center justify-between rounded-xl border px-3.5 py-[5px] text-[clamp(0.74rem,3.6vw,0.9rem)] backdrop-blur-sm ${
                     row.hit
                       ? row.danger
-                        ? "border-rose-300/40 bg-rose-500/15"
-                        : "border-emerald-300/40 bg-emerald-400/15"
-                      : "border-white/5 bg-black/35"
+                        ? "border-rose-300/45 bg-rose-500/15 shadow-[inset_2px_0_0_rgba(251,113,133,0.9)]"
+                        : "border-emerald-300/45 bg-emerald-400/15 shadow-[inset_2px_0_0_rgba(52,211,153,0.9)]"
+                      : row.label === "Entry"
+                        ? "ep-luxury-row-entry border-yellow-300/35"
+                        : "ep-luxury-row border-white/[0.07]"
                   }`}
                 >
-                  <span className={`font-black uppercase tracking-widest ${row.danger ? "text-rose-300" : "text-slate-400"}`}>
+                  <span className={`text-[0.72em] font-black uppercase tracking-[0.22em] ${row.danger ? "text-rose-300" : row.label === "Entry" ? "text-yellow-200" : "text-emerald-300/90"}`}>
                     {row.label}{row.hit ? " ✓" : ""}
                   </span>
                   <span className="font-black tabular-nums text-white">
@@ -433,12 +466,12 @@ export default function RoundedSquareSignalCard({
           )}
 
           {(s.reason || s.note || s.pattern) && !locked && (
-            <p className="relative mt-2.5 line-clamp-2 max-w-[96%] text-xs leading-snug text-slate-300">
+            <p className="relative z-[2] mt-2.5 line-clamp-2 max-w-[96%] text-xs leading-snug text-neutral-300">
               {s.reason || s.note || s.pattern}
             </p>
           )}
           <span
-            className={`relative mt-2 inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest ${
+            className={`relative z-[2] mt-2 inline-block rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] backdrop-blur ${
               variant === "upcoming"
                 ? "border-yellow-300/40 bg-yellow-400/10 text-yellow-200"
                 : prog.tone === "red"
@@ -450,7 +483,7 @@ export default function RoundedSquareSignalCard({
           >
             {statusLabel}
           </span>
-          {footer && <div className="relative mt-2.5 w-full">{footer}</div>}
+          {footer && <div className="relative z-[2] mt-2.5 w-full">{footer}</div>}
         </div>
       </div>
       <span className="sr-only">{ariaSummary}</span>
