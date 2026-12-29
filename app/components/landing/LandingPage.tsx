@@ -1778,7 +1778,7 @@ type LedgerSignal = LiveSignal & {
 };
 type LedgerSummary = {
   closedCount?: number; wins?: number; losses?: number; breakeven?: number;
-  winRate?: number | null; totalR?: number | null; averageR?: number | null;
+  winRate?: number | null; totalR?: number | null; averageR?: number | null; supersededCount?: number;
   openCount?: number; protectedCount?: number; securedR?: number | null;
 };
 
@@ -1822,7 +1822,7 @@ export function ResultsLedger() {
           <div className="mb-5" aria-live="polite">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
               {[
-                { label: "Closed", value: String(summary.closedCount ?? 0), sub: `${summary.wins ?? 0}W · ${summary.losses ?? 0}L · ${summary.breakeven ?? 0} BE`, tone: "text-white" },
+                { label: "Closed", value: String(summary.closedCount ?? 0), sub: `${summary.wins ?? 0}W · ${summary.losses ?? 0}L · ${summary.breakeven ?? 0} BE${summary.supersededCount ? ` · ${summary.supersededCount} superseded` : ""}`, tone: "text-white" },
                 { label: "Win rate", value: summary.winRate != null ? `${summary.winRate}%` : "—", sub: summary.winRate != null ? "closed wins ÷ decided" : "no decided trades yet", tone: "text-emerald-300" },
                 { label: "Total R", value: summary.totalR != null ? `${summary.totalR > 0 ? "+" : ""}${summary.totalR.toFixed(2)}R` : "—", sub: "closed signals only", tone: summary.totalR != null && summary.totalR < 0 ? "text-rose-300" : "text-emerald-300" },
                 { label: "Average R", value: summary.averageR != null ? `${summary.averageR > 0 ? "+" : ""}${summary.averageR.toFixed(2)}R` : "—", sub: "per closed signal", tone: summary.averageR != null && summary.averageR < 0 ? "text-rose-300" : "text-emerald-300" },
@@ -1882,14 +1882,15 @@ export function ResultsLedger() {
               </thead>
               <tbody>
                 {rows.map((r, i) => {
-                  const result = String(r.result ?? r.status ?? "Closed");
-                  const stopped = /sl|loss|stop/i.test(result);
+                  const result = String(r.outcome ?? r.result ?? r.status ?? "Closed");
+                  const superseded = /supersed/i.test(result);
+                  const stopped = !superseded && /sl|loss|stop/i.test(result);
                   return (
                     <tr key={String(r.id ?? i)} className="border-b border-white/[0.06] last:border-0">
                       <td className="px-5 py-4 font-black">{r.pair ?? r.symbol ?? "—"}</td>
                       <td className="px-5 py-4 font-bold">{String(r.direction ?? r.type ?? "—").toUpperCase()}</td>
                       <td className="px-5 py-4 tabular-nums">{String(r.entry ?? r.entry_price ?? "—")}</td>
-                      <td className={`px-5 py-4 font-black ${stopped ? "text-rose-300" : "text-emerald-300"}`}>{result}</td>
+                      <td className={`px-5 py-4 font-black ${superseded ? "text-slate-400" : stopped ? "text-rose-300" : "text-emerald-300"}`}>{superseded ? "↪ Superseded" : result}</td>
                       <td className="px-5 py-4 text-slate-400">{r.closed_at ? new Date(r.closed_at).toLocaleDateString() : "—"}</td>
                     </tr>
                   );

@@ -127,6 +127,9 @@ export function signalProgress(
   const tp1 = num(s.tp1 ?? s.take_profit);
   const unit = unitFor(symbol);
   const outcome = String(s.outcome || s.result || "").toUpperCase();
+  if (variant === "closed" && outcome === "SUPERSEDED") {
+    return { fraction: 0, tone: "neutral", units: null, unitLabel: unit.label, rMultiple: null, pct: null, headline: "Superseded · newer call replaced this" };
+  }
   const closedTp = variant === "closed" && (outcome.startsWith("TP") || s.hit_tp1 || s.hit_tp2 || s.hit_tp3) && !s.hit_sl;
   const closedSl = variant === "closed" && (outcome === "SL" || s.hit_sl);
 

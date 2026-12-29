@@ -29,13 +29,13 @@ type Row = {
   symbol: string;
   buy: boolean;
   isGold: boolean;
-  outcomeKind: "win" | "loss" | "breakeven" | null;
+  outcomeKind: "win" | "loss" | "breakeven" | "superseded" | null;
   r: number | null;
   openedMs: number;
   closedMs: number;
 };
 
-const FILTERS = ["All", "Wins", "Losses", "Active", "Protected", "Gold", "Forex"] as const;
+const FILTERS = ["All", "Wins", "Losses", "Active", "Protected", "Superseded", "Gold", "Forex"] as const;
 type ResultFilter = (typeof FILTERS)[number];
 const SORTS = [
   { id: "newest", label: "Newest first" },
@@ -94,6 +94,7 @@ function classify(s: ResultSignal, hint: Category): Category {
 
 function outcomeKindOf(s: ResultSignal, category: Category): Row["outcomeKind"] {
   if (category !== "closed") return null;
+  if (String(s.outcome || s.result || "").toUpperCase() === "SUPERSEDED") return "superseded";
   const r = num(s.rMultiple);
   if (r !== null) return r > 0 ? "win" : r < 0 ? "loss" : "breakeven";
   const outcome = String(s.outcome || s.result || "").toUpperCase();
@@ -180,7 +181,8 @@ export default function ResultsGeneral({
   }, [active, upcoming, closed, protectedSignals]);
 
   const stats = useMemo(() => {
-    const closedRows = rows.filter((r) => r.category === "closed");
+    const supersededRows = rows.filter((r) => r.outcomeKind === "superseded");
+    const closedRows = rows.filter((r) => r.category === "closed" && r.outcomeKind !== "superseded");
     const wins = closedRows.filter((r) => r.outcomeKind === "win").length;
     const losses = closedRows.filter((r) => r.outcomeKind === "loss").length;
     const breakeven = closedRows.filter((r) => r.outcomeKind === "breakeven").length;
@@ -196,6 +198,7 @@ export default function ResultsGeneral({
       active: rows.filter((r) => r.category === "active").length,
       upcoming: rows.filter((r) => r.category === "upcoming").length,
       closed: closedRows.length,
+      superseded: supersededRows.length,
       wins, losses, breakeven,
       winRate: decided > 0 ? Math.round((wins / decided) * 1000) / 10 : null,
       totalR,
@@ -238,6 +241,7 @@ export default function ResultsGeneral({
         case "Losses": return r.outcomeKind === "loss";
         case "Active": return r.category === "active" || r.category === "upcoming";
         case "Protected": return r.category === "protected";
+        case "Superseded": return r.outcomeKind === "superseded";
         case "Gold": return r.isGold;
         case "Forex": return !r.isGold && !r.symbol.includes("BTC");
         default: return true;
@@ -255,7 +259,7 @@ export default function ResultsGeneral({
   const statCards: { label: string; value: string; sub: string; tone: string }[] = [
     { label: "Total signals", value: String(stats.total), sub: "every signal on record", tone: "text-white" },
     { label: "Active now", value: String(stats.active), sub: stats.upcoming ? `+ ${stats.upcoming} publishing soon` : "running live", tone: "text-yellow-200" },
-    { label: "Closed", value: String(stats.closed), sub: `${stats.wins}W · ${stats.losses}L · ${stats.breakeven} BE`, tone: "text-white" },
+    { label: "Closed", value: String(stats.closed), sub: `${stats.wins}W · ${stats.losses}L · ${stats.breakeven} BE${stats.superseded ? ` · ${stats.superseded} superseded` : ""}`, tone: "text-white" },
     { label: "Win rate", value: stats.winRate === null ? "—" : `${stats.winRate}%`, sub: stats.winRate === null ? "no decided trades yet" : "closed wins ÷ decided", tone: "text-emerald-300" },
     { label: "Total R", value: fmtR(stats.totalR), sub: stats.totalR === null ? "awaiting first close" : "closed signals only", tone: stats.totalR !== null && stats.totalR < 0 ? "text-rose-300" : "text-emerald-300" },
     { label: "Average R", value: fmtR(stats.avgR), sub: "per closed signal", tone: stats.avgR !== null && stats.avgR < 0 ? "text-rose-300" : "text-emerald-300" },
@@ -398,6 +402,7 @@ export default function ResultsGeneral({
         <p className="mt-3 text-xs leading-5 text-slate-500">
           R = result measured against the signal&apos;s own stop-loss distance (1R = full stop).
           TP-protected signals show secured R separately and are never counted as closed wins.
+          Superseded signals were replaced by a newer call on the same pair and are excluded from win/loss/R.
           Past results do not guarantee future performance. Times shown in your local timezone.
         </p>
       </div>
@@ -415,7 +420,9 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
   const ringColor =
     progress.tone === "green" ? "#34d399" : progress.tone === "red" ? "#fb7185" : progress.tone === "gold" ? "#facc15" : "#64748b";
   const resultLabel =
-    category === "closed"
+    row.outcomeKind === "superseded"
+      ? "↪ Superseded"
+      : category === "closed"
       ? row.outcomeKind === "win"
         ? `🏆 ${String(s.outcome || s.result || "TP hit")}`
         : row.outcomeKind === "loss"
@@ -427,7 +434,9 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
           ? "⏳ Publishing soon"
           : "● Running live";
   const resultTone =
-    row.outcomeKind === "win" || category === "protected"
+    row.outcomeKind === "superseded"
+      ? "border-slate-400/40 bg-slate-400/10 text-slate-300"
+      : row.outcomeKind === "win" || category === "protected"
       ? "border-emerald-300/40 bg-emerald-400/10 text-emerald-200"
       : row.outcomeKind === "loss"
         ? "border-rose-300/40 bg-rose-400/10 text-rose-200"
@@ -487,9 +496,9 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
       </td>
       <td className="px-4 py-3.5 tabular-nums">
         <span className={`block font-black ${progress.tone === "green" ? "text-emerald-300" : progress.tone === "red" ? "text-rose-300" : "text-slate-200"}`}>
-          {category === "upcoming" ? "—" : unitsLabel}
+          {category === "upcoming" || row.outcomeKind === "superseded" ? "—" : unitsLabel}
         </span>
-        <span className="block text-xs font-bold text-slate-400">{category === "upcoming" ? "awaiting publish" : rLabel}</span>
+        <span className="block text-xs font-bold text-slate-400">{category === "upcoming" ? "awaiting publish" : row.outcomeKind === "superseded" ? "replaced by newer call" : rLabel}</span>
       </td>
       <td className="px-4 py-3.5">
         <span className="inline-block rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2.5 py-0.5 text-xs font-black text-yellow-200">
