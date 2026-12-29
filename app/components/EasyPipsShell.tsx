@@ -1267,7 +1267,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
         </span>
       </div>
 
-      <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+      <div className="ep-meter">
         <div className="h-full w-[82%] animate-pulse rounded-full bg-gradient-to-r from-emerald-300 via-yellow-300 to-emerald-300"></div>
       </div>
 
@@ -2893,7 +2893,7 @@ function Slider({ label, value }: { label: string; value: string }) {
         <p className="font-black">{label}</p>
         <p className="text-[9px] text-slate-500">Set your minimum quality level</p>
       </div>
-      <div className="h-2 rounded-full bg-white/10"><div className="h-2 w-3/4 rounded-full bg-yellow-400" /></div>
+      <div className="ep-meter"><div className="w-3/4 bg-gradient-to-r from-yellow-300 to-amber-500" /></div>
       <span className="rounded-lg border border-yellow-400/50 px-2 py-1.5 text-center font-black">{value}</span>
     </div>
   );

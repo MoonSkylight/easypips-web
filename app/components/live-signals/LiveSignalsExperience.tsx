@@ -422,10 +422,10 @@ export default function LiveSignalsExperience({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/" className="rounded-xl border border-yellow-300/40 bg-yellow-400/10 px-4 py-2 text-sm font-black text-yellow-200 transition hover:bg-yellow-400/20">
+            <Link href="/" className="ep-chip min-h-11 border border-yellow-300/40 bg-yellow-400/10 text-sm text-yellow-200 transition hover:bg-yellow-400/20">
               ← Home
             </Link>
-            <Link href="/live-stream" className="inline-flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-2 text-sm font-black text-rose-200 transition hover:bg-rose-500/20">
+            <Link href="/live-stream" className="ep-chip min-h-11 border border-rose-400/40 bg-rose-500/10 text-sm text-rose-200 transition hover:bg-rose-500/20">
               <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
               Watch Live
             </Link>
@@ -433,7 +433,7 @@ export default function LiveSignalsExperience({
               type="button"
               onClick={() => setSoundOn((v) => !v)}
               aria-pressed={soundOn}
-              className="rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-black text-slate-200 transition hover:bg-white/10"
+              className="ep-chip min-h-11 border border-violet-300/25 bg-violet-400/10 text-sm text-violet-100 transition hover:bg-violet-400/20"
             >
               {soundOn ? "🔔 Alert sound on" : "🔕 Alert sound off"}
             </button>
@@ -817,7 +817,7 @@ function SessionClocks({ nowMs }: { nowMs: number }) {
         {SESSIONS.map((s) => {
           const open = sessionOpen(s.start, s.end, hour);
           return (
-            <div key={s.name} className={`rounded-2xl border px-1 py-2.5 ${open ? "border-emerald-300/35 bg-emerald-400/10" : "border-white/5 bg-black/30 opacity-60"}`}>
+            <div key={s.name} className={`flex min-h-[72px] flex-col items-center justify-center rounded-2xl border px-1 py-2.5 transition ${open ? "border-emerald-300/40 bg-emerald-400/10 shadow-[0_10px_28px_-16px_rgba(52,211,153,0.8)]" : "border-white/5 bg-black/30 opacity-60"}`}>
               <span className={`mx-auto block h-1.5 w-1.5 rounded-full ${open ? "bg-emerald-400" : "bg-slate-600"}`} aria-hidden />
               <p className="mt-1.5 text-[11px] font-black text-white">{s.name}</p>
               <p className={`text-[10px] font-black uppercase tracking-widest ${open ? "text-emerald-300" : "text-slate-500"}`}>{open ? "Open" : "Closed"}</p>
@@ -875,7 +875,7 @@ function GoldPanel({ price, ticks, detail, tick, live, reduced, nowMs }: { price
           <span>Session tick momentum</span>
           <span>{momentum === null ? "—" : momentum >= 0 ? "Bullish ticks" : "Bearish ticks"}</span>
         </div>
-        <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="ep-meter relative mt-1.5">
           <div className="absolute inset-y-0 left-1/2 w-px bg-white/40" aria-hidden />
           {momentum !== null && (
             <div
@@ -899,7 +899,7 @@ function BreadthPanel({ breadth }: { breadth: { buys: number; sells: number; tot
         <p className="mt-2 text-sm font-bold text-slate-400">No passing setups on the last scan — no breadth to show.</p>
       ) : (
         <>
-          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${breadth.buys} buy setups, ${breadth.sells} sell setups`}>
+          <div className="ep-meter ep-meter-lg mt-3 flex" role="img" aria-label={`${breadth.buys} buy setups, ${breadth.sells} sell setups`}>
             <div className="bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-700" style={{ width: `${buyPct}%` }} />
             <div className="bg-gradient-to-r from-rose-400 to-rose-600 transition-all duration-700" style={{ width: `${100 - buyPct}%` }} />
           </div>

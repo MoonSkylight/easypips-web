@@ -442,7 +442,7 @@ export function DemoSignalCard({ reduced }: { reduced: boolean }) {
   }, [run, pairIdx, reduced]);
 
   const bar = (pct: number, color: string) => (
-    <div className="h-2 overflow-hidden rounded-full bg-white/10">
+    <div className="ep-meter">
       <div
         className={`h-full rounded-full ${color}`}
         style={{
@@ -541,7 +541,7 @@ export function DemoSignalCard({ reduced }: { reduced: boolean }) {
                 );
               })}
             </ul>
-            <div className="relative mt-5 h-2 overflow-hidden rounded-full bg-white/10">
+            <div className="ep-meter relative mt-5">
               <div className="ep-scan-bar absolute inset-y-0 w-1/4 rounded-full bg-gradient-to-r from-yellow-300 to-emerald-400" />
             </div>
           </div>
@@ -688,8 +688,8 @@ export function Ticker({ reduced }: { reduced: boolean }) {
   );
 
   return (
-    <section aria-label="Live prices from the EasyPips API" className="border-y border-white/10 bg-black/40">
-      <div className="ep-ticker relative min-h-[52px] overflow-hidden py-3">
+    <section aria-label="Live prices from the EasyPips API" className="border-y border-violet-300/15 bg-[#0d0520]/80 backdrop-blur">
+      <div className="ep-ticker ep-fade-x relative flex h-12 items-center overflow-hidden">
         {state === "live" ? (
           <div className={`flex w-max ${reduced ? "" : "ep-ticker-track"}`}>
             {row(false)}
@@ -698,7 +698,7 @@ export function Ticker({ reduced }: { reduced: boolean }) {
         ) : state === "loading" ? (
           <div className="flex items-center justify-center gap-3 px-5" aria-live="polite">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="h-5 w-32 animate-pulse rounded bg-white/10" />
+              <span key={i} className="ep-skeleton h-8 w-36 rounded-full" />
             ))}
             <span className="sr-only">Loading live prices…</span>
           </div>
@@ -708,7 +708,7 @@ export function Ticker({ reduced }: { reduced: boolean }) {
           </p>
         )}
       </div>
-      <p className="pb-2 text-center text-[11px] font-bold tracking-wide text-slate-500">
+      <p className="sr-only">
         {state === "live" && updatedAt
           ? `${live ? "● LIVE" : "○"} spot ticks · Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
           : "Live pairs from the EasyPips API"}
@@ -799,7 +799,7 @@ function ScanStory() {
             )}
           </svg>
 
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+          <div className="ep-meter mt-4" aria-hidden="true">
             <div
               className="h-full rounded-full bg-gradient-to-r from-yellow-300 to-emerald-400"
               style={{ width: `${progress}%`, transition: "width 600ms cubic-bezier(0.22,1,0.36,1)" }}
@@ -965,7 +965,7 @@ function ScrollProgress() {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-x-0 top-0 z-[60] h-1 origin-left bg-gradient-to-r from-yellow-300 to-emerald-400"
+      className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-gradient-to-r from-yellow-300 via-violet-400 to-cyan-300"
       style={{ transform: `scaleX(${progress})` }}
     />
   );
@@ -1615,7 +1615,7 @@ function BreakEvenCalculator() {
         <span>{label}</span>
         <span className="tabular-nums">${value.toFixed(2)}/mo</span>
       </div>
-      <div className="h-3 overflow-hidden rounded-full bg-white/10">
+      <div className="ep-meter ep-meter-lg">
         <div className={`h-full rounded-full ${cls}`} style={{ width: `${Math.min(100, (value / max) * 100)}%`, transition: "width 500ms cubic-bezier(0.22,1,0.36,1)" }} />
       </div>
     </div>
@@ -1973,14 +1973,14 @@ function StickyCta() {
   return (
     <div
       aria-hidden={!show}
-      className="fixed inset-x-0 bottom-0 z-40 px-4 pb-4 transition-all duration-500"
+      className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] transition-all duration-500"
       style={{
         transform: show ? "translateY(0)" : "translateY(120%)",
         opacity: show ? 1 : 0,
         pointerEvents: show ? "auto" : "none",
       }}
     >
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-3 rounded-2xl border border-yellow-300/30 bg-[#120826]/95 px-4 py-3 shadow-2xl backdrop-blur sm:justify-between">
+      <div className="ep-bar-shell mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-2.5 sm:justify-between sm:rounded-full">
         <p className="text-sm font-black">
           See today&apos;s signals{" "}
           <span className="font-bold text-slate-400">{FREE_MODE ? "· free, no sign-up" : "· from 1 coin ($1.50)"}</span>
