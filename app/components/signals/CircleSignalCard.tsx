@@ -52,6 +52,7 @@ export type CircleSignal = {
   pips?: number | null;
   is_premium?: boolean;
   isProtected?: boolean;
+  protectedTarget?: string | null;
   protectedLabel?: string | null;
   securedR?: number | null;
   hit_tp1?: boolean;

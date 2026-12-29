@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { signalProgress, type CircleSignal } from "../signals/CircleSignalCard";
 
 /**
@@ -120,6 +120,32 @@ export default function ResultsGeneral({
   const [filter, setFilter] = useState<ResultFilter>("All");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortId>("newest");
+
+  /* Recent-outcomes bar pills open this tab pre-filtered: the click
+     stores {filter, search} in sessionStorage (panel may mount after
+     the click) and fires an event for already-mounted instances. */
+  useEffect(() => {
+    const apply = (detail: { filter?: string; search?: string } | null) => {
+      if (!detail) return;
+      if (detail.filter && (FILTERS as readonly string[]).includes(detail.filter)) {
+        setFilter(detail.filter as ResultFilter);
+      }
+      if (typeof detail.search === "string") setSearch(detail.search);
+    };
+    try {
+      const saved = sessionStorage.getItem("ep-results-filter");
+      if (saved) {
+        apply(JSON.parse(saved) as { filter?: string; search?: string });
+        sessionStorage.removeItem("ep-results-filter");
+      }
+    } catch {
+      /* storage optional */
+    }
+    const onEvent = (e: Event) =>
+      apply((e as CustomEvent<{ filter?: string; search?: string }>).detail);
+    window.addEventListener("ep:results-filter", onEvent);
+    return () => window.removeEventListener("ep:results-filter", onEvent);
+  }, []);
 
   const rows = useMemo<Row[]>(() => {
     const byKey = new Map<string, Row>();
