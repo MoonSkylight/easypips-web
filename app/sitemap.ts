@@ -10,11 +10,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: number;
   }> = [
     { path: "/", changeFrequency: "daily", priority: 1 },
-    { path: "/live-signals", changeFrequency: "hourly", priority: 0.9 },
-    { path: "/live-stream", changeFrequency: "daily", priority: 0.8 },
+    { path: "/?tab=signals", changeFrequency: "hourly", priority: 0.9 },
+    { path: "/?tab=results", changeFrequency: "daily", priority: 0.85 },
+    { path: "/?tab=stream", changeFrequency: "daily", priority: 0.8 },
     { path: "/pricing", changeFrequency: "weekly", priority: 0.9 },
-    { path: "/performance", changeFrequency: "daily", priority: 0.8 },
-    { path: "/help-center", changeFrequency: "monthly", priority: 0.6 },
+    { path: "/?tab=performance", changeFrequency: "daily", priority: 0.8 },
+    { path: "/?tab=help", changeFrequency: "monthly", priority: 0.6 },
     { path: "/legal/disclaimer", changeFrequency: "yearly", priority: 0.3 },
     { path: "/legal/terms", changeFrequency: "yearly", priority: 0.3 },
     { path: "/legal/privacy", changeFrequency: "yearly", priority: 0.3 },

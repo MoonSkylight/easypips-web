@@ -148,7 +148,7 @@ function nextSession(now: Date) {
   return best!;
 }
 
-export default function LiveStreamHub() {
+export default function LiveStreamHub({ embedded = false }: { embedded?: boolean } = {}) {
   const [tab, setTab] = useState<PlatformKey>("youtube");
   const [signals, setSignals] = useState<Signal[]>([]);
   const [brief, setBrief] = useState<string>("");
@@ -212,8 +212,9 @@ export default function LiveStreamHub() {
   const active = PLATFORMS.find((p) => p.key === tab)!;
 
   return (
-    <main className="ep-app min-h-screen px-5 py-8 sm:px-8">
+    <main className={embedded ? "px-1 py-2" : "ep-app min-h-screen px-5 py-8 sm:px-8"}>
       <div className="mx-auto max-w-7xl">
+        {!embedded && (
         <div className="flex flex-wrap items-center justify-between gap-4">
           <PageTopNav />
           <nav aria-label="Live stream" className="flex flex-wrap gap-2 text-sm font-black">
@@ -222,6 +223,7 @@ export default function LiveStreamHub() {
             <Link href="/dashboard" className="ep-btn-gold text-sm">Dashboard</Link>
           </nav>
         </div>
+        )}
 
         <header className="mt-10 flex flex-wrap items-end justify-between gap-6">
           <div className="flex items-center gap-4">

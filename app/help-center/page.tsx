@@ -1,6 +1,6 @@
-﻿import EasyPipsShell from "../components/EasyPipsShell";
+import { redirect } from "next/navigation";
 
+/* Single-page app: this section lives in a tab on the home page. */
 export default function Page() {
-  return <EasyPipsShell page="help-center" />;
+  redirect("/?tab=help");
 }
-

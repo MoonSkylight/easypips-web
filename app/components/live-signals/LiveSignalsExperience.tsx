@@ -154,10 +154,12 @@ export default function LiveSignalsExperience({
   isPremium,
   unlockedSignals,
   onUnlocked,
+  showResults = true,
 }: {
   isPremium: boolean;
   unlockedSignals: string[];
   onUnlocked: (signalId: string, coinBalance: number, message: string) => void;
+  showResults?: boolean;
 }) {
   const [signals, setSignals] = useState<LiveSignal[]>([]);
   const [upcoming, setUpcoming] = useState<LiveSignal[]>([]);
@@ -628,14 +630,14 @@ export default function LiveSignalsExperience({
       )}
 
       {/* Results & General: every signal reflected below the live area */}
-      <ResultsGeneral
+      {showResults && <ResultsGeneral
         active={signals}
         upcoming={upcoming}
         closed={closed}
         protectedSignals={protectedSignals}
         prices={prices}
         loading={loading}
-      />
+      />}
 
       {/* Recent outcomes */}
       {(closed.length > 0 || protectedSignals.length > 0) && (
