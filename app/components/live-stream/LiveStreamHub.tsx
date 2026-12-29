@@ -130,6 +130,7 @@ type Signal = {
   status?: string;
   grade?: string;
   confidence?: number;
+  setupScore?: number | null;
 };
 
 function nextSession(now: Date) {
@@ -365,7 +366,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
                       </span>
                       <span className="text-slate-400">{s.entry ?? ""}</span>
                       <span className="text-xs font-bold text-slate-500">
-                        {s.grade ? `Grade ${s.grade}` : s.confidence ? `${s.confidence}%` : s.status || ""}
+                        {s.grade ? `Grade ${s.grade}${(s.setupScore ?? s.confidence) ? ` · Setup Score ${s.setupScore ?? s.confidence}/100` : ""}` : (s.setupScore ?? s.confidence) ? `Setup Score ${s.setupScore ?? s.confidence}/100` : s.status || ""}
                       </span>
                     </li>
                   ))}

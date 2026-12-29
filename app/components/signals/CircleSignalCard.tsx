@@ -40,6 +40,7 @@ export type CircleSignal = {
   confidence?: string | number;
   score?: string | number;
   confidenceScore?: number | null;
+  setupScore?: number | null;
   grade?: string | null;
   strategy?: string;
   strategyName?: string | null;
@@ -81,7 +82,7 @@ function fmt(v: unknown): string {
 }
 export function signalGrade(s: CircleSignal): string {
   if (s.grade) return s.grade;
-  const c = num(s.confidenceScore ?? s.confidence ?? s.score);
+  const c = num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score);
   if (c === null) return "—";
   return c >= 92 ? "A" : c >= 88 ? "B" : c >= 80 ? "C" : "D";
 }
@@ -236,7 +237,7 @@ export default function RoundedSquareSignalCard({
   const foilId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const symbol = s.symbol || s.pair || s.pair_name || "Signal";
   const buy = String(s.direction || s.type || "").toUpperCase().includes("BUY");
-  const conf = num(s.confidenceScore ?? s.confidence ?? s.score);
+  const conf = num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score);
   const prog = signalProgress(s, livePrice, variant);
   const entry = s.entry ?? s.entry_price;
   const sl = s.sl ?? s.stop_loss;
@@ -255,7 +256,7 @@ export default function RoundedSquareSignalCard({
           : s.hit_tp1 || s.isProtected
             ? "TP1 hit · protected"
             : "Live · running";
-  const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${signalGrade(s)}${conf !== null ? `, confidence ${conf}%` : ""}. Entry ${fmt(entry)}, stop loss ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}${prog.units !== null ? `, ${prog.units >= 0 ? "positive" : "negative"} ${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}.`;
+  const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${signalGrade(s)}${conf !== null ? `, setup score ${conf} out of 100, not a win probability` : ""}. Entry ${fmt(entry)}, stop loss ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}${prog.units !== null ? `, ${prog.units >= 0 ? "positive" : "negative"} ${Math.abs(prog.units).toFixed(1)} ${prog.unitLabel}` : ""}.`;
 
   const ladder: { label: string; value: unknown; hit?: boolean; danger?: boolean; rr?: number | null }[] = [
     { label: "SL", value: sl, hit: s.hit_sl, danger: true },
@@ -424,8 +425,11 @@ export default function RoundedSquareSignalCard({
             <span className={`rounded-full border px-3 py-1 text-xs font-black tracking-[0.14em] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur ${buy ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : "border-rose-300/50 bg-rose-500/15 text-rose-200"}`}>
               {buy ? "▲ BUY" : "▼ SELL"}
             </span>
-            <span className="ep-gold-badge px-2.5 py-1 text-[10px] uppercase tracking-[0.14em]">
-              Grade {signalGrade(s)}{conf !== null ? ` · ${conf}%` : ""}
+            <span
+              className="ep-gold-badge px-2.5 py-1 text-[10px] uppercase tracking-[0.14em]"
+              title="Setup Score is setup quality out of 100 — not a win probability. Grade is based on this score."
+            >
+              Grade {signalGrade(s)}{conf !== null ? ` · Setup Score ${conf}/100` : ""}
             </span>
           </div>
           <p className="relative mt-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-neutral-400">

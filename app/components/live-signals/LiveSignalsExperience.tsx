@@ -25,6 +25,7 @@ export type LiveSignal = {
   confidence?: string | number;
   score?: string | number;
   confidenceScore?: number | null;
+  setupScore?: number | null;
   grade?: string | null;
   strategy?: string;
   strategyName?: string | null;
@@ -115,7 +116,7 @@ function isLocked(s: LiveSignal, isPremium: boolean, unlocked: string[]): boolea
 }
 function gradeOf(s: LiveSignal): string {
   if (s.grade) return s.grade;
-  const c = num(s.confidenceScore ?? s.confidence ?? s.score);
+  const c = num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score);
   if (c === null) return "—";
   return c >= 92 ? "A" : c >= 88 ? "B" : c >= 80 ? "C" : "D";
 }
@@ -355,8 +356,8 @@ export default function LiveSignalsExperience({
     if (!signals.length) return null;
     return [...signals].sort((a, b) => {
       const goldBoost = (x: LiveSignal) => (String(x.symbol || "").includes("XAU") ? 1000 : 0);
-      return goldBoost(b) + (num(b.confidenceScore ?? b.confidence ?? b.score) ?? 0)
-        - (goldBoost(a) + (num(a.confidenceScore ?? a.confidence ?? a.score) ?? 0));
+      return goldBoost(b) + (num(b.setupScore ?? b.confidenceScore ?? b.confidence ?? b.score) ?? 0)
+        - (goldBoost(a) + (num(a.setupScore ?? a.confidenceScore ?? a.confidence ?? a.score) ?? 0));
     })[0];
   }, [signals]);
   const breadth = useMemo(() => {
@@ -691,8 +692,11 @@ export default function LiveSignalsExperience({
                 <p className="mt-2 text-xl font-black text-white">
                   {s.symbol || s.pair_name}{" "}
                   <span className={buy ? "text-emerald-300" : "text-rose-300"}>{s.direction}</span>
-                  <span className="ml-2 rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-0.5 align-middle text-[11px] font-black text-yellow-200">
-                    Grade {gradeOf(s)}
+                  <span
+                    className="ml-2 rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-0.5 align-middle text-[11px] font-black text-yellow-200"
+                    title="Setup Score is setup quality out of 100 — not a win probability."
+                  >
+                    Grade {gradeOf(s)}{num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score) !== null ? ` · Setup Score ${num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score)}/100` : ""}
                   </span>
                 </p>
                 {locked ? (
@@ -746,7 +750,7 @@ function SignalCard({
   onUnlocked: (signalId: string, coinBalance: number, message: string) => void;
 }) {
   const [unlocking, setUnlocking] = useState(false);
-  const conf = num(s.confidenceScore ?? s.confidence ?? s.score);
+  const conf = num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score);
 
   async function unlock() {
     try {
@@ -971,7 +975,7 @@ function VerdictCard({ top, locked, lastScan, countdown, onView }: {
 }) {
   const buy = top ? String(top.direction || "").toUpperCase().includes("BUY") : false;
   const verdict = top ? (buy ? "BUY" : "SELL") : "WAIT";
-  const conf = top ? num(top.confidenceScore ?? top.confidence ?? top.score) : null;
+  const conf = top ? num(top.setupScore ?? top.confidenceScore ?? top.confidence ?? top.score) : null;
   return (
     <section className="ep-verdict-glow relative overflow-hidden rounded-3xl border border-yellow-300/35 bg-gradient-to-br from-yellow-400/[0.16] via-[#0a0a0a] to-emerald-400/[0.08] p-5 sm:p-6 lg:col-span-3" aria-label="Top signal verdict">
       <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-yellow-400/15 blur-3xl" aria-hidden />
@@ -993,7 +997,7 @@ function VerdictCard({ top, locked, lastScan, countdown, onView }: {
           <p className="text-xl font-black text-white">{top ? top.symbol || top.pair_name : "No published signal"}</p>
           <p className="text-sm font-bold text-slate-400">
             {top
-              ? `${top.strategyName || top.strategy || "AI Engine"} · Grade ${gradeOf(top)}${conf !== null ? ` · ${conf}% confidence` : ""}`
+              ? `${top.strategyName || top.strategy || "AI Engine"} · Grade ${gradeOf(top)}${conf !== null ? ` · Setup Score ${conf}/100 (not win probability)` : ""}`
               : "No setup passed every quality check on the last scan. Waiting is a position."}
           </p>
         </div>

@@ -61,6 +61,7 @@ type Signal = {
   tp2?: string | number;
   tp3?: string | number;
   confidence?: string | number;
+  setupScore?: number | null;
   analyst?: string;
   note?: string;
   status?: string;
@@ -479,7 +480,7 @@ function LockedSignalCard({
 
        <span>{s.strategy || "AI Strategy"}</span>
         <span>Live</span>
-        <span>{confidenceValue}%</span>
+        <span title="Setup Score is setup quality out of 100 — not a win probability.">Setup Score {confidenceValue}/100</span>
       </div>
 
       <button
@@ -506,7 +507,7 @@ function SignalCard({ s }: { s: Signal }) {
   {formatDate(s.created_at)}
 </p>
           <p className="rounded-full bg-yellow-400/10 px-2 py-1 text-[10px] font-black text-yellow-300 inline-block mt-1">
-  Signal Quality: {s.confidence || s.score || "-"}</p>
+  Setup Score: {s.setupScore ?? s.confidence ?? s.score ?? "-"}/100 (not win probability)</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-sm font-black ${isLocked ? "bg-red-500/20 text-red-300" : "bg-emerald-500/20 text-emerald-300"}`}>
           {s.direction}
@@ -624,40 +625,47 @@ function LiveTradingChart() {
 }
 
 function NewsCalendar({ events }: { events: NewsEvent[] }) {
+  const live = events.length > 0;
   return (
     <Panel title="Economic News Calendar">
       <div className="mb-2 flex flex-wrap gap-1.5">
-        <Badge color="blue">Live Feed</Badge>
+        <Badge color={live ? "blue" : "yellow"}>{live ? "Live · ForexFactory" : "Connecting"}</Badge>
         <Badge color="red">High Impact</Badge>
         <Badge color="yellow">Medium</Badge>
       </div>
-
-      <div className="overflow-hidden rounded-xl border border-white/8">
-        <div className="grid grid-cols-[70px_70px_1fr_80px] bg-black/40 px-3 py-2 text-sm font-black text-slate-400">
-          <span>Time</span>
-          <span>Curr.</span>
-          <span>Event</span>
-          <span className="text-right">Impact</span>
-        </div>
-        {(events.length ? events.slice(0, 5) : [
-          { time: "12:30", currency: "USD", event: "Non-Farm Payrolls", impact: "High" },
-          { time: "14:00", currency: "USD", event: "ISM Manufacturing PMI", impact: "High" },
-          { time: "15:30", currency: "USD", event: "Fed Chair Speech", impact: "High" },
-          { time: "16:00", currency: "USD", event: "Crude Oil Inventories", impact: "Medium" },
-          { time: "18:00", currency: "GBP", event: "BoE Speech", impact: "Medium" },
-        ]).map((e, i) => (
-          <div key={i} className="grid grid-cols-[70px_70px_1fr_80px] border-t border-white/5 px-3 py-2 text-sm">
-            <span>{e.time}</span>
-            <span className="font-black">{e.currency}</span>
-            <span>{e.event}</span>
-            <span className={`rounded-lg px-2 py-1 text-center text-sm font-black ${String(e.impact).toLowerCase().includes("high") ? "bg-red-500/20 text-red-300" : "bg-yellow-500/20 text-yellow-300"}`}>
-              {e.impact}
-            </span>
+      {live ? (
+        <div className="overflow-hidden rounded-xl border border-white/8">
+          <div className="grid grid-cols-[70px_70px_1fr_80px] bg-black/40 px-3 py-2 text-sm font-black text-slate-400">
+            <span>Time UTC</span>
+            <span>Curr.</span>
+            <span>Event</span>
+            <span className="text-right">Impact</span>
           </div>
-        ))}
-      </div>
+          {events.slice(0, 8).map((e, i) => (
+            <div key={i} className="grid grid-cols-[70px_70px_1fr_80px] border-t border-white/5 px-3 py-2 text-sm">
+              <span>{e.time}</span>
+              <span className="font-black">{e.currency}</span>
+              <span>{e.event}</span>
+              <span className={`rounded-lg px-2 py-1 text-center text-sm font-black ${String(e.impact).toLowerCase().includes("high") ? "bg-red-500/20 text-red-300" : "bg-yellow-500/20 text-yellow-300"}`}>
+                {e.impact}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-yellow-300/25 bg-black/40 px-4 py-5 text-center">
+          <p className="font-black text-yellow-200">Live news calendar connecting</p>
+          <p className="mt-1 text-sm text-slate-400">
+            No events shown rather than fake ones — check{" "}
+            <a href="https://www.forexfactory.com/calendar" target="_blank" rel="noreferrer" className="font-black text-yellow-300 hover:text-yellow-200">
+              ForexFactory
+            </a>{" "}
+            for release times before trading news.
+          </p>
+        </div>
+      )}
       <Link href="/news-calendar" className="mt-2 block text-center text-sm font-black text-yellow-300">
-        View full calendar ?
+        View full calendar →
       </Link>
     </Panel>
   );
@@ -2649,7 +2657,7 @@ function HistoryPage({
             <table className="w-full min-w-[1050px] text-left text-sm">
               <thead className="bg-black/30 text-slate-400">
                 <tr>
-                  {["Close Date", "Published Date", "Duration", "Pair", "Type", "Strategy", "Entry", "SL", "TP1 Status", "TP2 Status", "TP3 Status", "Final Result", "RR", "Confidence"].map((h) => (
+                  {["Close Date", "Published Date", "Duration", "Pair", "Type", "Strategy", "Entry", "SL", "TP1 Status", "TP2 Status", "TP3 Status", "Final Result", "RR", "Setup Score /100"].map((h) => (
                     <th key={h} className="p-1.5">{h}</th>
                   ))}
                 </tr>
@@ -2678,7 +2686,7 @@ function HistoryPage({
                       <td className="p-1.5">{tpStatusCell(r, "TP3")}</td>
                       <td className={`p-1.5 font-black ${finalSignalResult(r) === "SL" ? "text-red-400" : "text-emerald-400"}`}>{finalSignalResult(r)}</td>
                       <td className={`p-1.5 ${finalSignalResult(r) === "SL" ? "text-red-300" : "text-emerald-300"}`}>{rrForResult(finalSignalResult(r))}</td>
-                      <td className="p-1.5">{r.confidence || r.score || "-"}%</td>
+                      <td className="p-1.5" title="Setup quality score — not a win probability.">{r.setupScore ?? r.confidence ?? r.score ?? "-"}/100</td>
                     </tr>
                   ))
                 )}
@@ -2864,7 +2872,7 @@ function SettingsPage({
 
           <Panel title="Signal Strength">
             <div className="space-y-6">
-              <Slider label="Minimum Confidence Level" value="80%" />
+              <Slider label="Minimum Setup Score (not win probability)" value="80/100" />
               <Slider label="Minimum Risk/Reward Ratio" value="1.5" />
             </div>
           </Panel>

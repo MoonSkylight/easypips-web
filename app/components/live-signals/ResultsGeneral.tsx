@@ -61,7 +61,7 @@ function fmtR(r: number | null): string {
 }
 function gradeOf(s: ResultSignal): string {
   if (s.grade) return s.grade;
-  const c = num(s.confidenceScore ?? s.confidence ?? s.score);
+  const c = num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score);
   if (c === null) return "—";
   return c >= 92 ? "A" : c >= 88 ? "B" : c >= 80 ? "C" : "D";
 }
@@ -373,7 +373,7 @@ export default function ResultsGeneral({
                 <th scope="col" className="px-4 py-3.5 font-black">Entry / SL / TP1</th>
                 <th scope="col" className="px-4 py-3.5 font-black">Result</th>
                 <th scope="col" className="px-4 py-3.5 font-black">Pips / R</th>
-                <th scope="col" className="px-4 py-3.5 font-black">Grade · Strategy</th>
+                <th scope="col" className="px-4 py-3.5 font-black" title="Setup Score is setup quality out of 100 — not a win probability.">Grade · Setup Score · Strategy</th>
                 <th scope="col" className="px-4 py-3.5 font-black">Opened → Closed</th>
               </tr>
             </thead>
@@ -501,8 +501,11 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
         <span className="block text-xs font-bold text-slate-400">{category === "upcoming" ? "awaiting publish" : row.outcomeKind === "superseded" ? "replaced by newer call" : rLabel}</span>
       </td>
       <td className="px-4 py-3.5">
-        <span className="ep-gold-badge px-2.5 py-0.5 text-xs uppercase tracking-wider">
-          Grade {gradeOf(s)}
+        <span
+          className="ep-gold-badge px-2.5 py-0.5 text-xs uppercase tracking-wider"
+          title="Setup Score is setup quality out of 100 — not a win probability. Grade is based on this score."
+        >
+          Grade {gradeOf(s)}{num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score) !== null ? ` · Setup Score ${num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score)}/100` : ""}
         </span>
         <span className="mt-1 block text-xs font-bold text-slate-400">
           {String(s.strategyName || s.strategy || "Strategy")}
