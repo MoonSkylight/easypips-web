@@ -6,6 +6,7 @@ import { useLivePrices, useAnimatedPrice } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
 import RoundedSquareSignalCard from "../signals/CircleSignalCard";
 import ResultsGeneral from "./ResultsGeneral";
+import RecentOutcomesBar from "./RecentOutcomesBar";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 const POLL_MS = 15000;
@@ -639,38 +640,13 @@ export default function LiveSignalsExperience({
         loading={loading}
       />}
 
-      {/* Recent outcomes */}
-      {(closed.length > 0 || protectedSignals.length > 0) && (
-        <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-white">Recent outcomes</h3>
-          {ledgerSummary && (
-            <p className="mt-2 text-sm font-bold text-slate-300">
-              Closed: {ledgerSummary.wins ?? 0}W / {ledgerSummary.losses ?? 0}L
-              {ledgerSummary.winRate != null ? ` · ${ledgerSummary.winRate}%` : ""}
-              {ledgerSummary.totalR != null ? ` · ${ledgerSummary.totalR > 0 ? "+" : ""}${ledgerSummary.totalR}R` : ""}
-              {(ledgerSummary.protectedCount ?? 0) > 0 && (
-                <span className="text-emerald-300">
-                  {" "}· TP hit protected, still running: {ledgerSummary.protectedCount}
-                  {ledgerSummary.securedR != null ? ` (+${ledgerSummary.securedR}R secured, not counted as a closed win)` : ""}
-                </span>
-              )}
-            </p>
-          )}
-          <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {protectedSignals.map((s, i) => (
-              <RoundedSquareSignalCard
-                key={`protected-${signalKey(s)}`}
-                s={s}
-                index={i}
-                livePrice={num(prices[String(s.symbol || s.pair_name || "")])}
-              />
-            ))}
-            {closed.slice(0, 6).map((s, i) => (
-              <RoundedSquareSignalCard key={signalKey(s)} s={s} variant="closed" index={i} />
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Recent outcomes: one-line bar, never a card grid */}
+      <RecentOutcomesBar
+        closed={closed}
+        protectedSignals={protectedSignals}
+        summary={ledgerSummary}
+        loading={loading}
+      />
 
       {/* Automatic popups */}
       <div className="pointer-events-none fixed bottom-24 right-3 z-[60] flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2 sm:right-5" aria-live="polite">

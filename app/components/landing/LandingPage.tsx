@@ -14,6 +14,7 @@ import {
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
 import RoundedSquareSignalCard, { type CircleSignal } from "../signals/CircleSignalCard";
+import RecentOutcomesBar from "../live-signals/RecentOutcomesBar";
 
 /* ------------------------------------------------------------------ */
 /* Data — pricing is the real EasyPips pricing. No performance stats. */
@@ -1842,19 +1843,15 @@ export function ResultsLedger() {
             </p>
           </div>
         )}
-        {protectedRows.length > 0 && (
-          <div className="mb-5 space-y-2" aria-label="Protected signals still running">
-            {protectedRows.map((r, i) => (
-              <div key={String(r.id ?? i)} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300/30 bg-emerald-400/[0.06] px-5 py-3 text-sm">
-                <span className="font-black">{r.pair ?? r.symbol ?? "—"} · {String(r.direction ?? "").toUpperCase()}</span>
-                <span className="font-black text-emerald-300">
-                  {r.protectedLabel ?? "TP1 hit — protected, still running"}
-                  {r.securedR != null ? ` · +${r.securedR}R secured` : ""}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
+        {/* Recent outcomes: one-line bar (protected + closed) */}
+        <div className="mb-5">
+          <RecentOutcomesBar
+            closed={rows ?? []}
+            protectedSignals={protectedRows}
+            summary={summary}
+            loading={rows === null}
+          />
+        </div>
         {rows === null ? (
           <div className="space-y-3" aria-live="polite">
             {[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" />)}
