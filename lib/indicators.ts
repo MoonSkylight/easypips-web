@@ -258,3 +258,285 @@ export const lastValue = (s: Series): number | null => {
   for (let i = s.length - 1; i >= 0; i--) if (s[i] !== null) return s[i];
   return null;
 };
+
+/* ---- Premium suite 2.0: volume profile, flow, liquidity, SMC, signals ----
+   All computed from real candles. Order-flow delta is an approximation from
+   candle close location x volume (no tick/footprint feed) — labelled in UI. */
+
+export function vwapBands(c: Candle[]) {
+  const base = vwap(c);
+  const upper1: Series = Array(c.length).fill(null), lower1: Series = Array(c.length).fill(null);
+  const upper2: Series = Array(c.length).fill(null), lower2: Series = Array(c.length).fill(null);
+  let day = -1, pv = 0, pv2 = 0, vol = 0;
+  c.forEach((x, i) => {
+    const d = Math.floor(x.time / 86400);
+    if (d !== day) { day = d; pv = 0; pv2 = 0; vol = 0; }
+    const tp = (x.high + x.low + x.close) / 3;
+    const w = x.volume > 0 ? x.volume : 1;
+    pv += tp * w; pv2 += tp * tp * w; vol += w;
+    const mean = pv / vol;
+    const sd = Math.sqrt(Math.max(pv2 / vol - mean * mean, 0));
+    if (base.series[i] !== null) {
+      upper1[i] = mean + sd; lower1[i] = mean - sd;
+      upper2[i] = mean + 2 * sd; lower2[i] = mean - 2 * sd;
+    }
+  });
+  return { ...base, upper1, lower1, upper2, lower2 };
+}
+
+export function volumeProfile(c: Candle[], rows = 24) {
+  if (c.length < 10) return null;
+  const high = Math.max(...c.map((x) => x.high));
+  const low = Math.min(...c.map((x) => x.low));
+  const step = (high - low) / rows || 1;
+  const bins = Array(rows).fill(0);
+  const hasVolume = c.some((x) => x.volume > 0);
+  c.forEach((x) => {
+    const w = hasVolume ? Math.max(x.volume, 0) : 1;
+    const from = Math.max(0, Math.floor((x.low - low) / step));
+    const to = Math.min(rows - 1, Math.floor((x.high - low) / step));
+    const share = w / (to - from + 1);
+    for (let b = from; b <= to; b++) bins[b] += share;
+  });
+  const total = bins.reduce((a, b) => a + b, 0) || 1;
+  const pocIdx = bins.indexOf(Math.max(...bins));
+  let vaVol = bins[pocIdx], vaLo = pocIdx, vaHi = pocIdx;
+  while (vaVol < total * 0.7 && (vaLo > 0 || vaHi < rows - 1)) {
+    const below = vaLo > 0 ? bins[vaLo - 1] : -1;
+    const above = vaHi < rows - 1 ? bins[vaHi + 1] : -1;
+    if (above >= below) { vaHi++; vaVol += bins[vaHi]; } else { vaLo--; vaVol += bins[vaLo]; }
+  }
+  return {
+    poc: low + (pocIdx + 0.5) * step,
+    vah: low + (vaHi + 1) * step,
+    val: low + vaLo * step,
+    hasVolume,
+    bins: bins.map((v, i) => ({ price: low + (i + 0.5) * step, volume: v, pct: (v / Math.max(...bins)) * 100 })),
+  };
+}
+
+export function moneyFlowIndex(c: Candle[], period = 14): Series {
+  const out: Series = Array(c.length).fill(null);
+  const tp = c.map((x) => (x.high + x.low + x.close) / 3);
+  for (let i = period; i < c.length; i++) {
+    let pos = 0, neg = 0;
+    for (let j = i - period + 1; j <= i; j++) {
+      const flow = tp[j] * (c[j].volume > 0 ? c[j].volume : 1);
+      if (tp[j] > tp[j - 1]) pos += flow; else if (tp[j] < tp[j - 1]) neg += flow;
+    }
+    out[i] = neg === 0 ? 100 : 100 - 100 / (1 + pos / neg);
+  }
+  return out;
+}
+
+/* Order flow approximation: delta = volume x close-location value.
+   Buy/sell pressure + cumulative delta. NOT tick data — labelled in UI. */
+export function orderFlow(c: Candle[]) {
+  const delta: Series = c.map((x) => {
+    const range = x.high - x.low;
+    const clv = range === 0 ? 0 : ((x.close - x.low) - (x.high - x.close)) / range;
+    return clv * (x.volume > 0 ? x.volume : 1);
+  });
+  const cumulative: Series = [];
+  let sum = 0, day = -1;
+  c.forEach((x, i) => {
+    const d = Math.floor(x.time / 86400);
+    if (d !== day) { day = d; sum = 0; }
+    sum += delta[i] as number;
+    cumulative.push(sum);
+  });
+  const buyPct: Series = c.map((x) => {
+    const range = x.high - x.low;
+    return range === 0 ? 50 : ((x.close - x.low) / range) * 100;
+  });
+  return { delta, cumulative, buyPct, hasVolume: c.some((x) => x.volume > 0) };
+}
+
+export type Level = { price: number; label: string; kind: "liquidity" | "pool" | "sweep" | "ob" | "fvg" | "sniper" };
+export type Marker = { index: number; kind: "buy" | "sell" | "sweep" | "bos" | "choch" | "breakout" | "fakeout"; label: string };
+
+function swings(c: Candle[], left = 3, right = 3) {
+  const highs: { i: number; price: number }[] = [], lows: { i: number; price: number }[] = [];
+  for (let i = left; i < c.length - right; i++) {
+    const slice = c.slice(i - left, i + right + 1);
+    if (c[i].high === Math.max(...slice.map((x) => x.high))) highs.push({ i, price: c[i].high });
+    if (c[i].low === Math.min(...slice.map((x) => x.low))) lows.push({ i, price: c[i].low });
+  }
+  return { highs, lows };
+}
+
+export function liquidity(c: Candle[]) {
+  const a = atr(c); const tol = (lastValue(a) || 0) * 0.15;
+  const { highs, lows } = swings(c);
+  const levels: Level[] = [];
+  const cluster = (pts: { i: number; price: number }[], label: string) => {
+    const used = new Set<number>();
+    pts.forEach((p, idx) => {
+      if (used.has(idx)) return;
+      const group = pts.filter((q, j) => Math.abs(q.price - p.price) <= tol && (used.add(j), true));
+      if (group.length >= 2) levels.push({ price: group.reduce((s, q) => s + q.price, 0) / group.length, label: `${label} x${group.length}`, kind: "liquidity" });
+    });
+  };
+  cluster(highs, "Equal highs liquidity");
+  cluster(lows, "Equal lows liquidity");
+  const recentHigh = Math.max(...c.slice(-50).map((x) => x.high));
+  const recentLow = Math.min(...c.slice(-50).map((x) => x.low));
+  levels.push({ price: recentHigh, label: "Buy-side liquidity pool", kind: "pool" });
+  levels.push({ price: recentLow, label: "Sell-side liquidity pool", kind: "pool" });
+  const markers: Marker[] = [];
+  c.forEach((x, i) => {
+    if (i < 20) return;
+    const priorHigh = Math.max(...c.slice(i - 20, i).map((y) => y.high));
+    const priorLow = Math.min(...c.slice(i - 20, i).map((y) => y.low));
+    if (x.high > priorHigh && x.close < priorHigh) markers.push({ index: i, kind: "sweep", label: "Liquidity sweep ↑" });
+    if (x.low < priorLow && x.close > priorLow) markers.push({ index: i, kind: "sweep", label: "Liquidity sweep ↓" });
+  });
+  return { levels: levels.slice(0, 10), markers: markers.slice(-12) };
+}
+
+export function smartMoney(c: Candle[]) {
+  const { highs, lows } = swings(c);
+  const markers: Marker[] = [];
+  const levels: Level[] = [];
+  let trend: 1 | -1 = 1;
+  const lastHighs = highs.slice(-6), lastLows = lows.slice(-6);
+  c.forEach((x, i) => {
+    const ph = [...highs].reverse().find((h) => h.i < i - 3);
+    const pl = [...lows].reverse().find((l) => l.i < i - 3);
+    if (ph && x.close > ph.price && c[i - 1].close <= ph.price) {
+      markers.push({ index: i, kind: trend === 1 ? "bos" : "choch", label: trend === 1 ? "BOS" : "CHoCH" });
+      trend = 1;
+    }
+    if (pl && x.close < pl.price && c[i - 1].close >= pl.price) {
+      markers.push({ index: i, kind: trend === -1 ? "bos" : "choch", label: trend === -1 ? "BOS" : "CHoCH" });
+      trend = -1;
+    }
+  });
+  /* Order blocks: last opposite candle before a strong displacement. */
+  const a = atr(c);
+  for (let i = 2; i < c.length; i++) {
+    const body = Math.abs(c[i].close - c[i].open);
+    if (a[i] && body > (a[i] as number) * 1.4) {
+      const prev = c[i - 1];
+      if (c[i].close > c[i].open && prev.close < prev.open)
+        levels.push({ price: prev.low, label: "Bullish order block", kind: "ob" });
+      if (c[i].close < c[i].open && prev.close > prev.open)
+        levels.push({ price: prev.high, label: "Bearish order block", kind: "ob" });
+    }
+  }
+  /* Fair value gaps (3-candle imbalance), unfilled only. */
+  for (let i = 2; i < c.length; i++) {
+    if (c[i].low > c[i - 2].high && !c.slice(i + 1).some((x) => x.low <= c[i - 2].high))
+      levels.push({ price: (c[i].low + c[i - 2].high) / 2, label: "Bullish FVG", kind: "fvg" });
+    if (c[i].high < c[i - 2].low && !c.slice(i + 1).some((x) => x.high >= c[i - 2].low))
+      levels.push({ price: (c[i].high + c[i - 2].low) / 2, label: "Bearish FVG", kind: "fvg" });
+  }
+  const rangeHigh = lastHighs.length ? Math.max(...lastHighs.map((h) => h.price)) : Math.max(...c.map((x) => x.high));
+  const rangeLow = lastLows.length ? Math.min(...lastLows.map((l) => l.price)) : Math.min(...c.map((x) => x.low));
+  const equilibrium = (rangeHigh + rangeLow) / 2;
+  return { markers: markers.slice(-14), levels: levels.slice(-8), premiumAbove: equilibrium, equilibrium, rangeHigh, rangeLow };
+}
+
+/* FXD Sniper-style (original): sniper entry zone = confluence of EMA21,
+   VWAP and nearest liquidity/order-block, with ATR stop/target plan. */
+export function sniperZones(c: Candle[]) {
+  const closesArr = closes(c);
+  const e21 = ema(closesArr, 21), vw = vwap(c).series, a = atr(c);
+  const i = c.length - 1;
+  if (!c.length || e21[i] === null || vw[i] === null || a[i] === null) return null;
+  const zone = ((e21[i] as number) + (vw[i] as number)) / 2;
+  const atrV = a[i] as number;
+  const bullish = c[i].close >= zone;
+  return {
+    bullish,
+    levels: [
+      { price: zone, label: "🎯 Sniper entry zone", kind: "sniper" as const },
+      { price: bullish ? zone - atrV : zone + atrV, label: "Sniper SL (1 ATR)", kind: "sniper" as const },
+      { price: bullish ? zone + 2 * atrV : zone - 2 * atrV, label: "Sniper TP (2R)", kind: "sniper" as const },
+    ],
+  };
+}
+
+export function breakoutFakeout(c: Candle[], lookback = 20) {
+  const markers: Marker[] = [];
+  const a = atr(c);
+  c.forEach((x, i) => {
+    if (i < lookback) return;
+    const prior = c.slice(i - lookback, i);
+    const hi = Math.max(...prior.map((y) => y.high));
+    const lo = Math.min(...prior.map((y) => y.low));
+    const volAvg = prior.reduce((s, y) => s + y.volume, 0) / lookback;
+    const strongVol = volAvg === 0 || x.volume > volAvg * 1.2;
+    if (x.close > hi && strongVol) markers.push({ index: i, kind: "breakout", label: "Breakout ↑" });
+    else if (x.close < lo && strongVol) markers.push({ index: i, kind: "breakout", label: "Breakout ↓" });
+    else if (x.high > hi && x.close < hi && a[i] && x.high - hi > (a[i] as number) * 0.2)
+      markers.push({ index: i, kind: "fakeout", label: "Fakeout ↑" });
+    else if (x.low < lo && x.close > lo && a[i] && lo - x.low > (a[i] as number) * 0.2)
+      markers.push({ index: i, kind: "fakeout", label: "Fakeout ↓" });
+  });
+  return markers.slice(-16);
+}
+
+/* Signal indicators: confluence arrows. v1 = EMA cross + RSI filter.
+   2.0 = weighted score (EMA trend, RSI, MACD, Supertrend, VWAP, volume)
+   with score label. Volume signal = volume spike + direction candle. */
+export function signalArrows(c: Candle[]) {
+  const closesArr = closes(c);
+  const e9 = ema(closesArr, 9), e21 = ema(closesArr, 21), r = rsi(c);
+  const m = macd(c), st = supertrend(c), vw = vwap(c).series;
+  const v1: Marker[] = [], v2: (Marker & { score: number })[] = [], volumeSignals: Marker[] = [];
+  c.forEach((x, i) => {
+    if (i < 30 || e9[i] === null || e21[i] === null || e9[i - 1] === null || e21[i - 1] === null) return;
+    const crossUp = (e9[i - 1] as number) <= (e21[i - 1] as number) && (e9[i] as number) > (e21[i] as number);
+    const crossDown = (e9[i - 1] as number) >= (e21[i - 1] as number) && (e9[i] as number) < (e21[i] as number);
+    if (crossUp && (r[i] ?? 50) < 70) v1.push({ index: i, kind: "buy", label: "BUY" });
+    if (crossDown && (r[i] ?? 50) > 30) v1.push({ index: i, kind: "sell", label: "SELL" });
+    let score = 0;
+    if ((e9[i] as number) > (e21[i] as number)) score += 2; else score -= 2;
+    if ((r[i] ?? 50) > 55) score += 1; else if ((r[i] ?? 50) < 45) score -= 1;
+    if (m.hist[i] !== null) score += (m.hist[i] as number) > 0 ? 1 : -1;
+    if (st.direction[i]) score += st.direction[i] as number;
+    if (vw[i] !== null) score += x.close > (vw[i] as number) ? 1 : -1;
+    const prevScore = v2.length && v2[v2.length - 1].index === i - 1 ? v2[v2.length - 1].score : null;
+    if (score >= 5 && prevScore !== null && prevScore < 5) v2.push({ index: i, kind: "buy", label: `BUY ${score}/6`, score });
+    else if (score <= -5 && prevScore !== null && prevScore > -5) v2.push({ index: i, kind: "sell", label: `SELL ${Math.abs(score)}/6`, score });
+    else v2.push({ index: i, kind: score >= 0 ? "buy" : "sell", label: "", score });
+    const volAvg = c.slice(Math.max(0, i - 20), i).reduce((s, y) => s + y.volume, 0) / Math.min(20, i);
+    if (volAvg > 0 && x.volume > volAvg * 1.8)
+      volumeSignals.push({ index: i, kind: x.close >= x.open ? "buy" : "sell", label: "Volume spike" });
+  });
+  return {
+    v1: v1.slice(-20),
+    v2: v2.filter((m2) => m2.label).slice(-20),
+    latestScore: v2.length ? v2[v2.length - 1].score : 0,
+    volumeSignals: volumeSignals.slice(-16),
+  };
+}
+
+/* Simplified Lazy Trader: one trend ribbon (EMA34/50 cloud state) + plain
+   BUY/SELL/WAIT verdict. Simple mode for beginners. */
+export function lazyTrader(c: Candle[]) {
+  const closesArr = closes(c);
+  const fast = ema(closesArr, 34), slow = ema(closesArr, 50);
+  const i = c.length - 1;
+  const bullish = fast[i] !== null && slow[i] !== null && (fast[i] as number) > (slow[i] as number) && c[i].close > (fast[i] as number);
+  const bearish = fast[i] !== null && slow[i] !== null && (fast[i] as number) < (slow[i] as number) && c[i].close < (fast[i] as number);
+  return { fast, slow, verdict: bullish ? "BUY" : bearish ? "SELL" : "WAIT" as const };
+}
+
+export type ScanRow = { symbol: string; trend: string; rsi: number | null; changePct: number; breakout: string; score: number };
+export function scanCandles(symbol: string, c: Candle[]): ScanRow | null {
+  if (c.length < 60) return null;
+  const closesArr = closes(c);
+  const e21 = ema(closesArr, 21), e50 = ema(closesArr, 50), r = rsi(c);
+  const i = c.length - 1;
+  const trendUp = e21[i] !== null && e50[i] !== null && (e21[i] as number) > (e50[i] as number);
+  const prior = c.slice(i - 20, i);
+  const hi = Math.max(...prior.map((y) => y.high)), lo = Math.min(...prior.map((y) => y.low));
+  const breakout = c[i].close > hi ? "Breakout ↑" : c[i].close < lo ? "Breakout ↓" : c[i].high > hi || c[i].low < lo ? "Fakeout?" : "—";
+  const changePct = ((c[i].close - c[Math.max(0, i - 24)].close) / c[Math.max(0, i - 24)].close) * 100;
+  let score = trendUp ? 2 : -2;
+  if ((r[i] ?? 50) > 55) score += 1; else if ((r[i] ?? 50) < 45) score -= 1;
+  if (breakout.includes("↑")) score += 2; if (breakout.includes("↓")) score -= 2;
+  return { symbol, trend: trendUp ? "▲ Up" : "▼ Down", rsi: r[i], changePct, breakout, score };
+}
