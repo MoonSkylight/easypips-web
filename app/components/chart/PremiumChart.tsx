@@ -97,7 +97,8 @@ export default function PremiumChart() {
   const [timeframe, setTimeframe] = useState<(typeof TIMEFRAMES)[number]>("15m");
   const [preset, setPreset] = useState("Trend");
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({ ...ALL_OFF, ...PRESETS.Trend });
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [indicatorSearch, setIndicatorSearch] = useState("");
   const [candles, setCandles] = useState<Candle[]>([]);
   const [source, setSource] = useState("");
   const [loadedKey, setLoadedKey] = useState("");
@@ -109,8 +110,7 @@ export default function PremiumChart() {
   const [scanKey, setScanKey] = useState("");
   const scanning = toggles.scanner && scanKey !== timeframe;
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const arrowBarRef = useRef<HTMLDivElement | null>(null);
-  const [barEdges, setBarEdges] = useState({ left: false, right: true });
+  const chartRef = useRef<IChartApi | null>(null);
   const { ticks } = useLivePrices();
   const liveTick = ticks[symbol];
 
@@ -195,7 +195,10 @@ export default function PremiumChart() {
       rightPriceScale: { borderColor: "rgba(255,255,255,0.25)" },
       timeScale: { borderColor: "rgba(255,255,255,0.25)", timeVisible: true, secondsVisible: false },
       crosshair: { vertLine: { color: "rgba(250,204,21,0.5)" }, horzLine: { color: "rgba(250,204,21,0.5)" } },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
+    chartRef.current = chart;
     const toData = (s: Series) =>
       candles.flatMap((c, i) => (s[i] === null ? [] : [{ time: c.time as UTCTimestamp, value: s[i] as number }]));
     const line = (s: Series, color: string, width: 1 | 2 = 1, pane = 0, style = LineStyle.Solid) => {
@@ -358,7 +361,7 @@ export default function PremiumChart() {
       setHover(t !== null ? byTime.get(t) || null : null);
     };
     chart.subscribeCrosshairMove(onCrosshair as never);
-    return () => { chart.unsubscribeCrosshairMove(onCrosshair as never); chart.remove(); };
+    return () => { chart.unsubscribeCrosshairMove(onCrosshair as never); if (chartRef.current === chart) chartRef.current = null; chart.remove(); };
   }, [candles, computed, toggles, signals, symbol]);
 
   const last = candles[candles.length - 1];
@@ -389,14 +392,22 @@ export default function PremiumChart() {
     setToggles({ ...ALL_OFF, signals: toggles.signals, ...PRESETS[name] });
   };
   const activeCount = Object.values(toggles).filter(Boolean).length;
-  const updateBarEdges = () => {
-    const el = arrowBarRef.current;
-    if (!el) return;
-    setBarEdges({ left: el.scrollLeft > 8, right: el.scrollLeft < el.scrollWidth - el.clientWidth - 8 });
+  const zoomChart = (factor: number) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const range = chart.timeScale().getVisibleLogicalRange();
+    if (!range) { chart.timeScale().fitContent(); return; }
+    const center = (range.from + range.to) / 2;
+    const half = Math.max(((range.to - range.from) / 2) * factor, 5);
+    chart.timeScale().setVisibleLogicalRange({ from: center - half, to: center + half });
   };
-  const scrollBar = (dir: 1 | -1) => {
-    arrowBarRef.current?.scrollBy({ left: dir * 340, behavior: "smooth" });
-  };
+  const resetZoom = () => chartRef.current?.timeScale().fitContent();
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanelOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panelOpen]);
   const compact = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
   return (
@@ -416,45 +427,8 @@ export default function PremiumChart() {
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen}
-            className="ml-auto h-10 rounded-xl border border-neutral-300/30 bg-neutral-400/10 px-3 text-xs font-black text-neutral-100">
-            Indicators ({activeCount} on) {panelOpen ? "▲" : "▼"}
-          </button>
         </div>
 
-
-        {panelOpen && (
-          <div className="ep-bar-shell relative mt-3 flex items-center gap-1 p-1.5" aria-label="Indicators arrow bar">
-            <button type="button" onClick={() => scrollBar(-1)} disabled={!barEdges.left} aria-label="Scroll indicators left"
-              className="z-10 grid h-11 w-9 shrink-0 place-items-center rounded-full border border-neutral-300/30 bg-[#111111] text-lg font-black text-yellow-200 transition enabled:hover:bg-neutral-400/25 disabled:opacity-30">‹</button>
-            <div ref={arrowBarRef} onScroll={updateBarEdges}
-              className="ep-no-scrollbar ep-fade-x flex min-w-0 flex-1 snap-x items-center gap-1.5 overflow-x-auto scroll-smooth px-1 py-0.5"
-              role="group" aria-label="Indicator presets and toggles — swipe or use arrows">
-              <span className="shrink-0 snap-start px-1 text-[10px] font-black uppercase tracking-widest text-neutral-300">Presets</span>
-              {Object.keys(PRESETS).map((name) => (
-                <button key={name} type="button" onClick={() => applyPreset(name)} aria-pressed={preset === name}
-                  className={`ep-chip shrink-0 snap-start border transition ${preset === name ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black shadow-[0_8px_22px_-8px_rgba(250,204,21,0.9)]" : "border-neutral-300/25 bg-neutral-400/10 text-neutral-100 hover:bg-neutral-400/20"}`}>
-                  {name}
-                </button>
-              ))}
-              {GROUPS.map((group) => (
-                <span key={group.title} className="contents">
-                  <span className="mx-1 h-8 w-px shrink-0 bg-neutral-300/25" aria-hidden="true" />
-                  <span className="shrink-0 snap-start px-1 text-[10px] font-black uppercase tracking-widest text-neutral-300">{group.title}</span>
-                  {group.items.map((item) => (
-                    <button key={item.key} type="button" aria-pressed={toggles[item.key]}
-                      onClick={() => { setPreset("Custom"); setToggles((t) => ({ ...t, [item.key]: !t[item.key] })); }}
-                      className={`ep-chip shrink-0 snap-start border transition ${toggles[item.key] ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black shadow-[0_8px_22px_-8px_rgba(250,204,21,0.9)]" : "border-neutral-300/25 bg-neutral-400/10 text-neutral-100 hover:bg-neutral-400/20"}`}>
-                      {toggles[item.key] ? "✓ " : ""}{item.label}
-                    </button>
-                  ))}
-                </span>
-              ))}
-            </div>
-            <button type="button" onClick={() => scrollBar(1)} disabled={!barEdges.right} aria-label="Scroll indicators right"
-              className="z-10 grid h-11 w-9 shrink-0 place-items-center rounded-full border border-neutral-300/30 bg-[#111111] text-lg font-black text-yellow-200 transition enabled:hover:bg-neutral-400/25 disabled:opacity-30">›</button>
-          </div>
-        )}
 
         {shown && (
           <p className="mt-2 text-xs font-bold tabular-nums text-slate-300" aria-live="off">
@@ -479,6 +453,73 @@ export default function PremiumChart() {
               </div>
             )}
             <div ref={containerRef} className="h-[420px] w-full sm:h-[520px]" aria-label={`${symbol} ${timeframe} premium indicator chart`} />
+
+            {/* Indicators hidden in one tab on the chart — click to open, tick your own */}
+            <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} aria-haspopup="dialog"
+              className="absolute left-3 top-3 z-20 flex h-11 items-center gap-2 rounded-xl border border-yellow-200/60 bg-black/85 px-3.5 text-sm font-black text-yellow-100 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)] backdrop-blur transition hover:bg-neutral-900">
+              📈 Indicators
+              <span className="grid min-w-6 place-items-center rounded-full bg-gradient-to-b from-yellow-200 to-amber-500 px-1.5 py-0.5 text-[11px] font-black text-black" aria-label={`${activeCount} indicators on`}>{activeCount}</span>
+              <span aria-hidden="true">{panelOpen ? "▲" : "▼"}</span>
+            </button>
+
+            {/* Zoom controls on the chart */}
+            <div className="absolute right-3 top-3 z-20 flex overflow-hidden rounded-xl border border-neutral-300/30 bg-black/85 shadow-lg backdrop-blur" role="group" aria-label="Chart zoom controls">
+              <button type="button" onClick={() => zoomChart(0.65)} aria-label="Zoom in" title="Zoom in"
+                className="grid h-11 w-11 place-items-center text-xl font-black text-yellow-100 transition hover:bg-neutral-800">+</button>
+              <button type="button" onClick={() => zoomChart(1.55)} aria-label="Zoom out" title="Zoom out"
+                className="grid h-11 w-11 place-items-center border-x border-neutral-300/20 text-xl font-black text-yellow-100 transition hover:bg-neutral-800">−</button>
+              <button type="button" onClick={resetZoom} aria-label="Reset zoom, fit chart" title="Fit / reset zoom"
+                className="grid h-11 w-11 place-items-center text-base font-black text-yellow-100 transition hover:bg-neutral-800">⛶</button>
+            </div>
+
+            {panelOpen && (
+              <div role="dialog" aria-label="Choose indicators"
+                className="absolute inset-x-2 bottom-2 z-30 flex max-h-[78%] flex-col overflow-hidden rounded-2xl border border-yellow-200/40 bg-[#0a0a0a]/97 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] backdrop-blur sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-16 sm:max-h-[calc(100%-5rem)] sm:w-[340px]">
+                <div className="flex items-center gap-2 border-b border-neutral-800 px-4 py-3">
+                  <h3 className="text-sm font-black text-white">Indicators</h3>
+                  <span className="rounded-full bg-yellow-400/15 px-2 py-0.5 text-[11px] font-black text-yellow-200">{activeCount} on</span>
+                  <button type="button" onClick={() => setPanelOpen(false)} aria-label="Close indicators panel"
+                    className="ml-auto grid h-9 w-9 place-items-center rounded-full border border-neutral-700 bg-neutral-900 text-base font-black text-neutral-100 transition hover:border-yellow-200/60 hover:text-yellow-100">✕</button>
+                </div>
+                <div className="border-b border-neutral-800 px-4 py-3">
+                  <input value={indicatorSearch} onChange={(e) => setIndicatorSearch(e.target.value)} type="search"
+                    placeholder="🔎 Search indicators…" aria-label="Search indicators"
+                    className="h-11 w-full rounded-xl border border-neutral-700 bg-black px-3 text-sm font-bold text-white outline-none placeholder:text-neutral-500 focus:border-yellow-200/70" />
+                  <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Indicator presets">
+                    {Object.keys(PRESETS).map((name) => (
+                      <button key={name} type="button" onClick={() => applyPreset(name)} aria-pressed={preset === name}
+                        className={`rounded-full border px-2.5 py-1.5 text-[11px] font-black transition ${preset === name ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-neutral-700 bg-neutral-900 text-neutral-200 hover:border-yellow-200/50"}`}>
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2">
+                  {GROUPS.map((group) => {
+                    const items = group.items.filter((item) =>
+                      `${group.title} ${item.label}`.toLowerCase().includes(indicatorSearch.trim().toLowerCase()));
+                    if (!items.length) return null;
+                    return (
+                      <div key={group.title} className="mb-1">
+                        <p className="px-2 pb-1 pt-2.5 text-[10px] font-black uppercase tracking-widest text-neutral-400">{group.title}</p>
+                        {items.map((item) => (
+                          <button key={item.key} type="button" aria-pressed={toggles[item.key]}
+                            onClick={() => { setPreset("Custom"); setToggles((t) => ({ ...t, [item.key]: !t[item.key] })); }}
+                            className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-neutral-900">
+                            <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[13px] font-black ${toggles[item.key] ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-neutral-600 bg-black text-transparent"}`}>✓</span>
+                            <span className={`text-sm font-bold ${toggles[item.key] ? "text-yellow-100" : "text-neutral-200"}`}>{item.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })}
+                  {indicatorSearch.trim() && GROUPS.every((g) => g.items.every((item) => !`${g.title} ${item.label}`.toLowerCase().includes(indicatorSearch.trim().toLowerCase()))) && (
+                    <p className="px-3 py-6 text-center text-sm font-bold text-neutral-400">No indicator matches “{indicatorSearch}”.</p>
+                  )}
+                </div>
+                <p className="border-t border-neutral-800 px-4 py-2.5 text-[11px] font-bold text-neutral-500">Tick to add, untick to remove. Zoom: + / − / ⛶, mouse wheel or pinch.</p>
+              </div>
+            )}
           </div>
 
           <p className="mt-2 px-1 text-[11px] leading-5 text-slate-500">
