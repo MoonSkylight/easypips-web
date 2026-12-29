@@ -2,9 +2,9 @@
 
 :root {
   color-scheme: dark;
-  --ep-bg:#030811; --ep-surface:#07101b; --ep-card:rgba(255,255,255,.045);
+  --ep-bg:#120826; --ep-surface:#1d0b3d; --ep-card:rgba(167,139,250,.07);
   --ep-gold:#facc15; --ep-gold-soft:#fde68a; --ep-emerald:#34d399;
-  --ep-border:rgba(250,204,21,.22); --ep-text:#fff; --ep-muted:#94a3b8;
+  --ep-border:rgba(167,139,250,.30); --ep-text:#fff; --ep-muted:#b8a9d9; --ep-violet:#a78bfa; --ep-cyan:#22d3ee;
 }
 
 * {
@@ -15,7 +15,7 @@ html,
 body {
   margin: 0;
   min-height: 100%;
-  background: #030811;
+  background:#120826;
   color: white;
 }
 
@@ -364,14 +364,14 @@ input[type="range"].ep-range {
 .ep-aurora-emerald {
   top: 22%;
   right: -24vw;
-  background: radial-gradient(circle, rgba(52, 211, 153, 0.16), transparent 65%);
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.15), transparent 65%);
   animation-duration: 32s;
   animation-direction: reverse;
 }
 .ep-aurora-violet {
   bottom: -30vw;
   left: 26%;
-  background: radial-gradient(circle, rgba(167, 139, 250, 0.10), transparent 65%);
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.26), transparent 65%);
   animation-duration: 38s;
 }
 @keyframes ep-grid-pan {
@@ -380,8 +380,8 @@ input[type="range"].ep-range {
 }
 .ep-bg-grid {
   background-image:
-    linear-gradient(rgba(250, 204, 21, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(250, 204, 21, 0.045) 1px, transparent 1px);
+    linear-gradient(rgba(167, 139, 250, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(167, 139, 250, 0.055) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse at 50% 32%, black 30%, transparent 78%);
   -webkit-mask-image: radial-gradient(ellipse at 50% 32%, black 30%, transparent 78%);
@@ -390,3 +390,33 @@ input[type="range"].ep-range {
 @media (prefers-reduced-motion: reduce) {
   .ep-aurora, .ep-bg-grid { animation: none !important; }
 }
+
+/* ---- COSMIC GOLD identity: deep violet space, gold stars, nebula ---- */
+.ep-app{background:
+ radial-gradient(1000px 540px at 12% -10%,rgba(139,92,246,.34),transparent 62%),
+ radial-gradient(900px 520px at 92% 0%,rgba(34,211,238,.14),transparent 60%),
+ radial-gradient(760px 460px at 55% 110%,rgba(250,204,21,.12),transparent 62%),
+ linear-gradient(180deg,#2b1055 0%,#120826 46%,#0d0520 100%);color:var(--ep-text)}
+.ep-card{border:1px solid rgba(167,139,250,.30);background:linear-gradient(160deg,rgba(167,139,250,.10),rgba(43,16,85,.42));box-shadow:0 18px 50px -24px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(14px)}
+.ep-btn-ghost{border-color:rgba(167,139,250,.45);background:rgba(139,92,246,.14);color:#ddd6fe}
+.ep-btn-ghost:hover{background:rgba(139,92,246,.26)}
+.ep-badge{border-color:rgba(167,139,250,.45);background:rgba(139,92,246,.16);color:#ddd6fe}
+.ep-bull{filter:drop-shadow(0 8px 22px rgba(250,204,21,.55)) drop-shadow(0 0 34px rgba(139,92,246,.45))}
+.ep-app input,.ep-app select,.ep-app textarea{background:rgba(18,8,38,.62);border-color:rgba(167,139,250,.28)}
+.ep-app input:focus,.ep-app select:focus,.ep-app textarea:focus{border-color:rgba(250,204,21,.7);box-shadow:0 0 0 3px rgba(139,92,246,.28)}
+.ep-app ::-webkit-scrollbar-thumb{background:linear-gradient(#facc15,#8b5cf6,#22d3ee)}
+.ep-stars{position:absolute;inset:0;background-image:
+ radial-gradient(1.5px 1.5px at 12% 22%,rgba(253,224,71,.9),transparent 60%),
+ radial-gradient(1px 1px at 32% 68%,rgba(255,255,255,.85),transparent 60%),
+ radial-gradient(1.5px 1.5px at 58% 14%,rgba(165,243,252,.9),transparent 60%),
+ radial-gradient(1px 1px at 76% 42%,rgba(221,214,254,.9),transparent 60%),
+ radial-gradient(2px 2px at 88% 78%,rgba(253,224,71,.8),transparent 60%),
+ radial-gradient(1px 1px at 44% 88%,rgba(255,255,255,.7),transparent 60%),
+ radial-gradient(1px 1px at 5% 82%,rgba(196,181,253,.85),transparent 60%),
+ radial-gradient(1.5px 1.5px at 94% 10%,rgba(255,255,255,.85),transparent 60%);
+ background-size:720px 520px;opacity:.75}
+@keyframes ep-twinkle{0%,100%{opacity:.45}50%{opacity:.95}}
+.ep-stars{animation:ep-twinkle 5s ease-in-out infinite}
+.ep-cosmic-text{background:linear-gradient(90deg,#fde68a,#facc15 32%,#c4b5fd 62%,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ep-supernova{box-shadow:0 0 34px rgba(52,211,153,.65),0 0 80px rgba(250,204,21,.35)}
+@media (prefers-reduced-motion:reduce){.ep-stars{animation:none}}
