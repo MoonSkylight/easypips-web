@@ -24,12 +24,14 @@ import ResultsGeneral, { type ResultSignal } from "../live-signals/ResultsGenera
 import LiveStreamHub from "../live-stream/LiveStreamHub";
 import EasyPipsShell from "../EasyPipsShell";
 import ClientBrokersPage from "../brokers/BrokersPanel";
+import PremiumChart from "../chart/PremiumChart";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 
 const TABS = [
   { id: "home", label: "Home", icon: "⌂" },
   { id: "signals", label: "Live Signals", icon: "⚡" },
+  { id: "chart", label: "Chart", icon: "📊" },
   { id: "results", label: "Results", icon: "🏆" },
   { id: "stream", label: "Live Stream", icon: "📺" },
   { id: "dashboard", label: "Dashboard", icon: "▦" },
@@ -45,6 +47,7 @@ const TAB_IDS = TABS.map((t) => t.id) as readonly string[];
 const ROUTE_TO_TAB: Record<string, TabId> = {
   "/": "home",
   "/live-signals": "signals",
+  "/chart": "chart",
   "/live-stream": "stream",
   "/dashboard": "dashboard",
   "/performance": "performance",
@@ -57,6 +60,7 @@ const HASH_TO_TAB: Record<string, TabId> = {
   "daily-brief": "home",
   "live-signals": "signals",
   signals: "signals",
+  chart: "chart",
   "results-ledger": "results",
   results: "results",
   stream: "stream",
@@ -440,6 +444,8 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
             />
           </div>
         )}
+
+        {visited.has("chart") && panel("chart", <PremiumChart />)}
 
         {visited.has("results") &&
           panel("results", <ResultsPanel />)}
