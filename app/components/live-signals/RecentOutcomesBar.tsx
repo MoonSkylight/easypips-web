@@ -213,7 +213,7 @@ export default function RecentOutcomesBar({
         tabIndex={duplicate ? -1 : undefined}
         onClick={() => openResults(o)}
         title={`See ${o.symbol} in Results & General`}
-        className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-black text-white transition ${style.pill}`}
+        className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-black tabular-nums text-white transition focus-visible:outline-2 focus-visible:outline-yellow-300 ${style.pill}`}
       >
         <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${style.dot}`} />
         {o.symbol}
@@ -229,7 +229,7 @@ export default function RecentOutcomesBar({
   return (
     <section
       aria-label="Recent outcomes"
-      className="flex h-[52px] items-center gap-3 overflow-hidden rounded-full border border-white/10 bg-white/[0.04] py-2 pl-4 pr-2 backdrop-blur-xl"
+      className="ep-bar-shell flex h-12 items-center gap-3 overflow-hidden py-1.5 pl-4 pr-1.5"
     >
       {/* Summary fixed at the start of the bar */}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
@@ -255,7 +255,7 @@ export default function RecentOutcomesBar({
       {/* One-line strip: never wraps */}
       <div
         ref={stripRef}
-        className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="ep-no-scrollbar ep-fade-x min-w-0 flex-1 overflow-x-auto"
         onPointerEnter={() => { pausedRef.current = true; }}
         onPointerLeave={() => { pausedRef.current = false; }}
         onPointerDown={() => { pausedRef.current = true; }}
@@ -266,7 +266,7 @@ export default function RecentOutcomesBar({
         onTouchEnd={() => { pausedRef.current = false; }}
       >
         {loading && outcomes.length === 0 ? (
-          <p className="whitespace-nowrap text-xs font-bold text-slate-400">Loading recent outcomes…</p>
+          <span className="ep-skeleton block h-8 w-56 rounded-full" aria-label="Loading recent outcomes" />
         ) : outcomes.length === 0 ? (
           <p className="whitespace-nowrap text-xs font-bold text-slate-400">
             No closed signals yet — wins and stopped-out losses will appear here automatically.

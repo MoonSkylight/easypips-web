@@ -323,7 +323,7 @@ export default function ResultsGeneral({
         </div>
 
         {/* Filters / search / sort */}
-        <div className="mt-6 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Result filters">
+        <div className="ep-tabbar ep-no-scrollbar mt-6 overflow-x-auto" role="tablist" aria-label="Result filters">
           {FILTERS.map((f) => (
             <button
               key={f}
@@ -331,30 +331,26 @@ export default function ResultsGeneral({
               role="tab"
               aria-selected={filter === f}
               onClick={() => setFilter(f)}
-              className={`rounded-xl px-3.5 py-2 text-sm font-black transition ${
-                filter === f
-                  ? "bg-yellow-400 text-black shadow-lg shadow-yellow-400/20"
-                  : "bg-white/10 text-white hover:bg-white/15"
-              }`}
+              className="ep-tab min-w-[5.5rem] focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               {f}
             </button>
           ))}
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2 pl-2">
             <label className="sr-only" htmlFor="results-search">Search pair</label>
             <input
               id="results-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search pair…"
-              className="w-36 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-bold text-white placeholder:text-slate-500 focus:border-yellow-300/60 focus:outline-none"
+              className="h-11 w-36 rounded-xl border border-violet-300/25 bg-[#120826]/80 px-3 text-sm font-bold text-white placeholder:text-slate-500 focus:border-yellow-300/60 focus:outline-none"
             />
             <label className="sr-only" htmlFor="results-sort">Sort results</label>
             <select
               id="results-sort"
               value={sort}
               onChange={(e) => setSort(e.target.value as SortId)}
-              className="rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-sm font-bold text-white focus:border-yellow-300/60 focus:outline-none"
+              className="h-11 rounded-xl border border-violet-300/25 bg-[#120826]/80 px-3 text-sm font-bold text-white focus:border-yellow-300/60 focus:outline-none"
             >
               {SORTS.map((s) => (
                 <option key={s.id} value={s.id}>{s.label}</option>
@@ -364,7 +360,7 @@ export default function ResultsGeneral({
         </div>
 
         {/* All-signals table */}
-        <div className="mt-3 overflow-x-auto rounded-2xl border border-white/10 bg-black/30 backdrop-blur">
+        <div className="ep-panel-scroll mt-3 overflow-x-auto rounded-2xl border border-violet-300/20 bg-black/30 shadow-[0_18px_45px_-28px_rgba(0,0,0,0.9)] backdrop-blur">
           <table className="w-full min-w-[860px] text-left text-sm">
             <caption className="sr-only">All EasyPips signals and their results</caption>
             <thead>
@@ -665,7 +661,7 @@ function Breakdown({
                   ) : null}
                 </span>
               </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+              <div className="ep-meter mt-1.5" aria-hidden>
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-yellow-400 to-emerald-400 transition-[width] duration-700 motion-reduce:transition-none"
                   style={{ width: `${Math.round((item.total / maxTotal) * 100)}%` }}

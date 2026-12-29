@@ -236,7 +236,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       id={`ep-panel-${id}`}
       aria-labelledby={`ep-tab-${id}`}
       hidden={tab !== id}
-      className="h-full min-h-0 overflow-y-auto overscroll-contain"
+      className="ep-panel-scroll h-full min-h-0 overflow-y-auto overscroll-contain"
     >
       {children}
     </section>
@@ -247,12 +247,12 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       <LandingBackground reduced={reduced} />
 
       {/* Fixed header */}
-      <header className="relative z-20 shrink-0 border-b border-white/10 bg-[#120826]/90 backdrop-blur-xl">
+      <header className="relative z-20 shrink-0 border-b border-violet-300/15 bg-[#120826]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <button
             type="button"
             onClick={() => openTab("home")}
-            className="flex shrink-0 items-center gap-2.5 text-lg font-black tracking-tight focus-visible:outline-2 focus-visible:outline-yellow-300"
+            className="flex h-11 shrink-0 items-center gap-2.5 rounded-xl pr-1 text-lg font-black tracking-tight focus-visible:outline-2 focus-visible:outline-yellow-300"
             aria-label="EasyPips AI home"
           >
             <LogoMark size={38} />
@@ -264,7 +264,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
 
           <div className="flex items-center gap-2 sm:gap-3">
             <div
-              className="flex items-center gap-2 rounded-xl border border-yellow-400/25 bg-yellow-400/[0.07] px-3 py-1.5"
+              className="ep-chip border border-yellow-400/30 bg-yellow-400/[0.08]"
               aria-live="off"
               title="Live gold spot price"
             >
@@ -278,28 +278,28 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 {gold ? `$${gold.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
               </span>
             </div>
-            <span className="hidden rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-bold text-slate-300 md:inline">
+            <span className="ep-chip hidden border border-violet-300/20 bg-violet-400/[0.08] text-xs text-violet-200 md:inline-flex">
               {sessionLabel(now)}
             </span>
             {FREE_MODE && (
-              <span className="hidden rounded-xl border border-emerald-300/30 bg-emerald-400/10 px-3 py-1.5 text-xs font-black text-emerald-300 lg:inline">
+              <span className="ep-chip hidden border border-emerald-300/30 bg-emerald-400/10 text-xs text-emerald-300 lg:inline-flex">
                 Free · no sign-up
               </span>
             )}
             <button
               type="button"
               onClick={() => openTab("stream")}
-              className="flex items-center gap-2 rounded-xl border border-rose-400/40 bg-rose-500/10 px-3.5 py-2 text-sm font-black text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-chip min-h-11 border border-rose-400/40 bg-rose-500/10 text-sm text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
-              Watch Live
+              <span className="hidden min-[420px]:inline">Watch Live</span><span className="min-[420px]:hidden">Live</span>
             </button>
           </div>
         </div>
 
         {/* Desktop / tablet tab bar */}
         <nav aria-label="EasyPips sections" className="mx-auto hidden max-w-7xl px-4 pb-2.5 sm:px-6 md:block">
-          <div role="tablist" aria-label="Open a section" className="flex gap-1.5 overflow-x-auto">
+          <div role="tablist" aria-label="Open a section" className="ep-tabbar">
             {TABS.map((t, i) => (
               <button
                 key={t.id}
@@ -314,13 +314,9 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => openTab(t.id)}
                 onKeyDown={(e) => onTabKeyDown(e, i)}
-                className={`shrink-0 rounded-xl px-4 py-2 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300 ${
-                  tab === t.id
-                    ? "bg-yellow-400 text-black shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)]"
-                    : "border border-white/10 bg-white/[0.04] text-slate-300 hover:border-yellow-300/40 hover:text-yellow-300"
-                }`}
+                className="ep-tab focus-visible:outline-2 focus-visible:outline-yellow-300"
               >
-                <span aria-hidden className="mr-1.5">{t.icon}</span>
+                <span aria-hidden className="hidden text-[15px] leading-none lg:inline">{t.icon}</span>
                 {t.label}
               </button>
             ))}
@@ -357,21 +353,21 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                   <button
                     type="button"
                     onClick={() => openTab("signals")}
-                    className="ep-cta-shine rounded-2xl bg-yellow-400 px-6 py-3.5 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] transition hover:bg-yellow-300 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-cta-shine inline-flex h-12 items-center rounded-2xl bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-500 px-6 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     {FREE_MODE ? "See free live signals" : "See live signals"}
                   </button>
                   <button
                     type="button"
                     onClick={() => openTab("results")}
-                    className="rounded-2xl border border-white/15 bg-white/[0.03] px-6 py-3.5 font-black backdrop-blur transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="inline-flex h-12 items-center rounded-2xl border border-violet-300/30 bg-violet-400/10 px-6 font-black text-violet-100 backdrop-blur transition hover:bg-violet-400/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     See results
                   </button>
                   <button
                     type="button"
                     onClick={() => openTab("stream")}
-                    className="rounded-2xl border border-rose-400/40 bg-rose-500/10 px-6 py-3.5 font-black text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="inline-flex h-12 items-center rounded-2xl border border-rose-400/40 bg-rose-500/10 px-6 font-black text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     Watch live stream
                   </button>
@@ -487,9 +483,9 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="EasyPips sections"
-        className="relative z-20 shrink-0 border-t border-white/10 bg-[#120826]/95 backdrop-blur-xl md:hidden"
+        className="relative z-20 shrink-0 border-t border-violet-300/15 bg-[#120826]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
       >
-        <div role="tablist" aria-label="Open a section" className="flex overflow-x-auto px-2 py-2">
+        <div role="tablist" aria-label="Open a section" className="ep-no-scrollbar ep-fade-x flex snap-x snap-mandatory overflow-x-auto px-2 py-2">
           {TABS.map((t, i) => (
             <button
               key={t.id}
@@ -501,9 +497,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => openTab(t.id)}
               onKeyDown={(e) => onTabKeyDown(e, i)}
-              className={`flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-3.5 py-1.5 text-[11px] font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300 ${
-                tab === t.id ? "bg-yellow-400 text-black" : "text-slate-300 hover:text-yellow-300"
-              }`}
+              className="ep-bottom-tab focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               <span aria-hidden className="text-base leading-none">{t.icon}</span>
               {t.label.replace("Live ", "")}
