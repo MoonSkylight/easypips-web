@@ -323,6 +323,18 @@ SYMBOLS = {
     "AUD/NZD": "AUDNZD=X",
 }
 
+# Gold is the flagship pair: it scans first and holds a reserved slot
+# (see quality_gate / Strategy A cap) so forex duplicates can never
+# crowd XAU/USD out of the board again.
+GOLD_SYMBOL = "XAU/USD"
+
+
+def ordered_symbols():
+    """Scan order with gold first, then the configured order."""
+    items = list(SYMBOLS.items())
+    return sorted(items, key=lambda kv: 0 if kv[0] == GOLD_SYMBOL else 1)
+
+
 
 class ManualSignal(BaseModel):
     symbol: str
@@ -811,6 +823,10 @@ def import_signal_seed() -> dict:
         if not isinstance(signals, list) or not signals:
             return {"seeded": False, "reason": "empty_seed", "path": path}
         result = local_import_signals(signals)
+        # One active per pair: seed/live duplicates (incl. opposite
+        # directions) are superseded honestly on every boot, so a
+        # restored board is always clean. Protected/closed rows kept.
+        cleanup = dedupe_open_signals()
         logger.info(
             "Signal seed auto-restore: %d imported, %d updated, %d skipped, "
             "%d total in store", len(result["imported"]),
@@ -820,6 +836,7 @@ def import_signal_seed() -> dict:
                 "importedCount": len(result["imported"]),
                 "updatedCount": len(result["updated"]),
                 "skippedCount": len(result["skipped"]),
+                "supersededCount": len(cleanup.get("superseded") or []),
                 "totalInStore": result["totalInStore"]}
     except FileNotFoundError:
         logger.warning("Signal seed not found at %s; starting without it", path)
@@ -1407,6 +1424,9 @@ def count_today_approved_signals():
             {"source": "AI Engine", "status": "CLOSED"},
             gte_created_at=today_start.isoformat(),
         )
+        # Superseded rows do not spend a slot: a clean flip replaces the
+        # old call instead of double-spending the daily cap.
+        rows = [r for r in rows if not is_superseded(r)]
     except Exception as e:
         print("count_today_approved_signals failed:", str(e))
         return 0
@@ -1458,6 +1478,132 @@ def active_strategy_signal_exists(symbol: str, strategy: str):
         print("active_strategy_signal_exists failed:", str(e))
         return False
 
+def is_superseded(row) -> bool:
+    """A signal replaced by a newer call on the same pair. Shown in
+    Results as Superseded (grey), never counted as win/loss/R."""
+    if not isinstance(row, dict):
+        return False
+    return "SUPERSED" in " ".join(
+        str(row.get(k) or "") for k in ("result", "final_result", "progress_status")
+    ).upper()
+
+
+def _signal_score(row) -> float:
+    try:
+        return float(row.get("score") or row.get("confidence") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _is_protected_row(row) -> bool:
+    return bool(row.get("hit_tp1") or row.get("hit_tp2") or row.get("hit_tp3")) \
+        and str(row.get("status") or "").upper() != "CLOSED"
+
+
+def open_signals_for_symbol(symbol: str):
+    """All ACTIVE/UPCOMING AI signals for one pair, any strategy/direction."""
+    rows = []
+    for status in ("ACTIVE", "UPCOMING"):
+        rows += query_signals(
+            {"status": status, "symbol": symbol, "source": "AI Engine"},
+            limit=50,
+        )
+    return rows
+
+
+def supersede_signal(row, superseded_by_id=None, when=None):
+    """Close a duplicate honestly as SUPERSEDED (not a win, not a loss)."""
+    if not row or not row.get("id") or is_superseded(row):
+        return None
+    when = when or datetime.now(timezone.utc)
+    return update_signal_row(row["id"], {
+        "status": "CLOSED",
+        "result": "SUPERSEDED",
+        "final_result": "SUPERSEDED",
+        "progress_status": "superseded",
+        "closed_at": when.isoformat() if hasattr(when, "isoformat") else str(when),
+        "reject_reason": (
+            f"superseded_by_newer_signal:{superseded_by_id}"
+            if superseded_by_id else "superseded_duplicate_cleanup"
+        ),
+    })
+
+
+def _keeper_rank(row):
+    """Which duplicate survives cleanup: protected TP first, then
+    ACTIVE over UPCOMING, then higher score, then newest."""
+    return (
+        1 if _is_protected_row(row) else 0,
+        2 if str(row.get("status") or "").upper() == "ACTIVE" else 1,
+        _signal_score(row),
+        str(row.get("created_at") or ""),
+    )
+
+
+def dedupe_open_signals(when=None) -> dict:
+    """Enforce one ACTIVE/UPCOMING signal per pair across the board.
+
+    Existing duplicates/opposite calls: keep the best-ranked row per
+    symbol (protected > active > score > newest), mark the rest
+    CLOSED/SUPERSEDED. Closed and protected history is preserved.
+    Idempotent; safe on every startup/seed import."""
+    superseded = []
+    try:
+        rows = []
+        for status in ("ACTIVE", "UPCOMING"):
+            rows += query_signals({"status": status, "source": "AI Engine"})
+    except Exception as e:
+        print("dedupe_open_signals query failed:", str(e))
+        return {"superseded": superseded}
+    by_symbol = {}
+    for row in rows:
+        if row.get("symbol"):
+            by_symbol.setdefault(row["symbol"], []).append(row)
+    for symbol, group in by_symbol.items():
+        if len(group) < 2:
+            continue
+        keeper = max(group, key=_keeper_rank)
+        for row in group:
+            if str(row.get("id")) == str(keeper.get("id")):
+                continue
+            if supersede_signal(row, keeper.get("id"), when=when):
+                superseded.append(row.get("id"))
+    if superseded:
+        logger.info("One-active-per-pair cleanup superseded %d duplicate(s)",
+                    len(superseded))
+    return {"superseded": superseded}
+
+
+def one_active_decision(signal: dict):
+    """Clean expert rule for a new setup vs the open call on its pair.
+
+    Returns (allowed, reason, rows_to_supersede_after_insert):
+    - No open call: allowed.
+    - Open call is TP-protected: never superseded; new setup blocked.
+    - Opposite direction at >= score: regime flip, newest wins and the
+      old call is superseded honestly. Lower score: blocked as conflict.
+    - Same direction: only a materially better setup (score +4) refreshes
+      the call; otherwise blocked as duplicate (no churn).
+    Opposite directions therefore never sit active together."""
+    existing = open_signals_for_symbol(signal.get("symbol"))
+    if not existing:
+        return True, "no_open_signal_for_pair", []
+    if any(_is_protected_row(r) for r in existing):
+        return False, "protected_active_signal_exists", []
+    new_score = _signal_score(signal)
+    new_dir = str(signal.get("direction") or "").upper()
+    best_existing = max(_signal_score(r) for r in existing)
+    opposite = [r for r in existing
+                if str(r.get("direction") or "").upper() != new_dir]
+    if opposite:
+        if new_score >= best_existing:
+            return True, "opposite_flip_supersedes", existing
+        return False, "conflicting_active_signal_lower_score", []
+    if new_score >= best_existing + 4:
+        return True, "higher_score_refresh_supersedes", existing
+    return False, "duplicate_active_signal", []
+
+
 def cooldown_duplicate_exists(symbol: str, strategy: str, direction: str):
     since = datetime.now(timezone.utc) - timedelta(minutes=SIGNAL_COOLDOWN_MINUTES)
     try:
@@ -1491,14 +1637,18 @@ def quality_gate(signal: dict):
         return False, f"Score too low: {score}"
 
     used_today = count_today_approved_signals()
-    if used_today >= MAX_SIGNALS_PER_DAY:
+    # Reserved gold slot: XAU/USD may always publish (one active gold
+    # call max, enforced by one_active_decision), so the flagship pair
+    # is never crowded out by forex signals spending the daily cap.
+    is_gold = signal.get("symbol") == GOLD_SYMBOL
+    if used_today >= MAX_SIGNALS_PER_DAY and not is_gold:
         return False, "Daily AI signal limit reached"
 
     # Session reserve: do not spend London/New York slots in Asia.
     # Premium signals and grade-A scores (>= SESSION_SLOT_BYPASS_SCORE)
     # may borrow from the reserve, still within the total daily cap.
     slots = session_slot_state(used=used_today)
-    may_borrow = bool(signal.get("is_premium")) or score >= SESSION_SLOT_BYPASS_SCORE
+    may_borrow = is_gold or bool(signal.get("is_premium")) or score >= SESSION_SLOT_BYPASS_SCORE
     if used_today >= slots["allowance"] and not may_borrow:
         return False, (
             f"Daily slot reserve: {used_today}/{slots['allowance']} slots used "
@@ -1651,9 +1801,22 @@ def approve_and_insert_signal(signal: dict):
     approved, reason = quality_gate(signal)
     if not approved:
         return False, reason
+    allowed, decision, to_supersede = one_active_decision(signal)
+    if not allowed:
+        return False, decision
     saved = insert_signal(signal, send_alert=True)
     if not saved:
         return False, "storage_unreachable: setup passed but could not be saved"
+    # Supersede only after the new call is safely stored, so a storage
+    # failure never leaves the pair with no signal at all.
+    superseded = 0
+    for row in to_supersede:
+        if supersede_signal(row, saved.get("id")):
+            superseded += 1
+    if to_supersede and superseded < len(to_supersede):
+        dedupe_open_signals()  # safety net: newest call wins
+    if superseded:
+        return True, f"Approved; superseded {superseded} duplicate(s) ({decision})"
     return True, "Approved"
 
 
@@ -1676,19 +1839,10 @@ def generate_strategy_c_signals():
         reasons[key] = reasons.get(key, 0) + 1
         details.append({"symbol": symbol, "outcome": outcome, "reason": reason})
 
-    try:
-        existing_c = get_active_signals(source="AI Engine", strategy="Strategy C")
-        existing_symbols = set([s.get("symbol") for s in existing_c])
-    except Exception as e:
-        print("Strategy C pre-check failed:", str(e))
-        existing_symbols = set()
-
-    for symbol, yahoo_symbol in SYMBOLS.items():
+    # Gold first; one-active-per-pair (incl. opposite flips) is decided
+    # in approve_and_insert_signal, not by a blunt symbol pre-block.
+    for symbol, yahoo_symbol in ordered_symbols():
         try:
-            if symbol in existing_symbols:
-                rejected += 1
-                note(symbol, "rejected", "duplicate_active_signal")
-                continue
 
             data = get_yahoo_history(yahoo_symbol, period="7d", interval="15m")
 
@@ -1754,17 +1908,11 @@ def generate_strategy_c_signals():
                 "telegram_sent": False,
             }
 
-            approved, reason = quality_gate(new_signal)
-            if not approved:
-                rejected += 1
-                note(symbol, "rejected", f"quality_gate: {reason}")
-                continue
-
-            saved = insert_signal(new_signal, send_alert=True)
-            if saved:
+            approved, reason = approve_and_insert_signal(new_signal)
+            if approved:
                 created += 1
                 note(symbol, "created", f"{direction} setup saved")
-            else:
+            elif reason.startswith(("database_unreachable", "storage_unreachable")):
                 rejected += 1
                 would_create.append({
                     "symbol": symbol, "direction": direction,
@@ -1773,6 +1921,9 @@ def generate_strategy_c_signals():
                     "saved": False,
                 })
                 note(symbol, "would_create", "storage_unreachable: setup passed but could not be saved")
+            else:
+                rejected += 1
+                note(symbol, "rejected", f"quality_gate: {reason}")
 
         except Exception as e:
             print("Strategy C error for", symbol, str(e))
@@ -1977,19 +2128,20 @@ def generate_strategy_a_signals():
             entry.update({k: diag.get(k) for k in ("rsi", "trend", "rows", "lastCandleAt", "candleAgeMinutes")})
         details.append(entry)
 
-    for symbol, yahoo_symbol in SYMBOLS.items():
+    for symbol, yahoo_symbol in ordered_symbols():
         if symbol == "USD/CAD":
             note(symbol, "skipped", "excluded_by_config")
             continue
 
-        if active_strategy_signal_exists(symbol, "Strategy A"):
-            rejected += 1
-            note(symbol, "rejected", "duplicate_active_signal")
+        # Reserved gold slot: non-gold Strategy A calls may use all but
+        # one active slot while no gold call is open; gold itself is
+        # exempt from the cap. Never break: gold must still be scanned.
+        active_a = get_active_signals(source="AI Engine", strategy="Strategy A")
+        gold_open = any(r.get("symbol") == GOLD_SYMBOL for r in active_a)
+        non_gold_cap = MAX_AI_SIGNALS_PER_STRATEGY if gold_open else max(0, MAX_AI_SIGNALS_PER_STRATEGY - 1)
+        if symbol != GOLD_SYMBOL and len([r for r in active_a if r.get("symbol") != GOLD_SYMBOL]) >= non_gold_cap:
+            note(symbol, "skipped", "max_active_strategy_a_signals_reached_gold_slot_reserved")
             continue
-
-        if len(get_active_signals(source="AI Engine", strategy="Strategy A")) >= MAX_AI_SIGNALS_PER_STRATEGY:
-            note(symbol, "skipped", "max_active_strategy_a_signals_reached")
-            break
 
         analysis, diag = analyze_strategy_a_detailed(symbol, yahoo_symbol)
 
@@ -2044,20 +2196,15 @@ def generate_strategy_b_signals():
 
     try:
         existing_b = get_active_signals(source="AI Engine", strategy="Strategy B")
-        if len(existing_b) >= 3:
-            return {"created": 0, "rejected": 0}
-
-        existing_symbols = set([s.get("symbol") for s in existing_b])
     except Exception as e:
         print("Strategy B pre-check failed:", str(e))
-        existing_symbols = set()
+        existing_b = []
 
-    for symbol, yahoo_symbol in SYMBOLS.items():
+    for symbol, yahoo_symbol in ordered_symbols():
         try:
             if created >= 1:
                 break
-
-            if symbol in existing_symbols:
+            if symbol != GOLD_SYMBOL and len(existing_b) >= 3:
                 continue
 
             data = get_yahoo_history(yahoo_symbol, period="10d", interval="15m")
@@ -2096,8 +2243,11 @@ def generate_strategy_b_signals():
                 "telegram_sent": False,
             }
 
-            insert_signal(new_signal, send_alert=True)
-            created += 1
+            approved, _reason = approve_and_insert_signal(new_signal)
+            if approved:
+                created += 1
+            else:
+                rejected += 1
 
         except Exception as e:
             print("Strategy B error for", symbol, str(e))
@@ -2546,13 +2696,15 @@ def build_signal_stats():
 
     all_signals = get_all_signals()
     active = [s for s in all_signals if s.get("status") == "ACTIVE"]
-    closed = [s for s in all_signals if s.get("status") == "CLOSED"]
+    closed = [s for s in all_signals if s.get("status") == "CLOSED" and not is_superseded(s)]
+    superseded = [s for s in all_signals if is_superseded(s)]
     rejected = [s for s in all_signals if s.get("status") == "REJECTED"]
 
     return {
         "totalSignals": len(all_signals),
         "runningSignals": len(active),
         "closedSignals": len(closed),
+        "supersededSignals": len(superseded),
         "rejectedSignals": len(rejected),
         "strategyA": performance_for_strategy("Strategy A", 7),
         "strategyB": performance_for_strategy("Strategy B", 7),
@@ -2676,7 +2828,8 @@ def system_status():
         "telegram": "connected" if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID else "not connected",
         "totalSignals": len(signals),
         "activeSignals": len([s for s in signals if s.get("status") == "ACTIVE"]),
-        "closedSignals": len([s for s in signals if s.get("status") == "CLOSED"]),
+        "closedSignals": len([s for s in signals if s.get("status") == "CLOSED" and not is_superseded(s)]),
+        "supersededSignals": len([s for s in signals if is_superseded(s)]),
         "rejectedSignals": len([s for s in signals if s.get("status") == "REJECTED"]),
         "lastSignalTime": signals[0].get("created_at") if signals else None,
         "engineHealth": ENGINE_HEALTH if "ENGINE_HEALTH" in globals() else None,
@@ -2975,6 +3128,7 @@ def signals_import(payload: dict,
                             detail="Too many signals in one import (max 5000)")
     try:
         result = local_import_signals(signals)
+        dedupe_open_signals()
     except Exception as e:
         logger.error("signals-import failed: %s", e)
         raise HTTPException(status_code=500, detail=f"Import failed: {e}")
@@ -3294,6 +3448,8 @@ def signal_grade(confidence):
 def signal_outcome(row):
     """Outcome label from hit flags / result text. None while running."""
     result = str(row.get("result") or "").upper()
+    if is_superseded(row):
+        return "SUPERSEDED"
     if row.get("hit_tp3") or "TP3" in result:
         return "TP3"
     if row.get("hit_tp2") or "TP2" in result:
@@ -3351,6 +3507,7 @@ def enrich_signal(row):
 
     outcome = signal_outcome(row)
     out["outcome"] = outcome
+    out["isSuperseded"] = outcome == "SUPERSEDED"
 
     # TP1/TP2-protected: target hit but signal still running. Secured R is
     # the R multiple locked in at the highest target hit so far; it is NOT
@@ -3372,6 +3529,14 @@ def enrich_signal(row):
 
     # R-multiple + pips, only when computable from real fields.
     r_multiple = None
+    if outcome == "SUPERSEDED":
+        out["rMultiple"] = None
+        out["pips"] = None
+        out["isProtected"] = False
+        out["protectedTarget"] = None
+        out["securedR"] = None
+        out["protectedLabel"] = None
+        return out
     exit_price = _to_float(row.get("exit_price") or row.get("exit") or row.get("close_price"))
     if exit_price is not None and entry is not None and risk:
         r_multiple = round(sign * (exit_price - entry) / risk, 2)
@@ -3404,7 +3569,9 @@ def ledger_summary(rows, active_rows=None):
     separately (protectedCount/securedR) and never counted as closed wins,
     so there is no double counting when they later close. winRate is null
     (not 0, not invented) when there are no decided trades yet."""
-    enriched = enrich_signals(rows)
+    all_enriched = enrich_signals(rows)
+    superseded = [r for r in all_enriched if r.get("outcome") == "SUPERSEDED"]
+    enriched = [r for r in all_enriched if r.get("outcome") != "SUPERSEDED"]
     active_enriched = enrich_signals(active_rows or [])
     protected = [r for r in active_enriched if r.get("isProtected")]
     secured = [r["securedR"] for r in protected if r.get("securedR") is not None]
@@ -3415,6 +3582,7 @@ def ledger_summary(rows, active_rows=None):
     r_values = [r["rMultiple"] for r in enriched if r.get("rMultiple") is not None]
     return {
         "closedCount": len(enriched),
+        "supersededCount": len(superseded),
         "wins": len(wins),
         "losses": len(losses),
         "breakeven": len(breakeven),
@@ -3470,6 +3638,72 @@ DAILY_BRIEF_CACHE_SECONDS = 60
 
 LIVE_PRICES_CACHE = {"payload": None, "fetched_at": 0.0}
 LIVE_PRICES_CACHE_SECONDS = 1
+
+
+CANDLES_CACHE = {}
+CANDLE_INTERVALS = {
+    "1m": "2d", "5m": "5d", "15m": "7d",
+    "1h": "1mo", "4h": "3mo", "1d": "1y",
+}
+
+
+@app.get("/candles")
+def candles(symbol: str = "XAU/USD", interval: str = "15m"):
+    """Real OHLCV candles for the premium chart (Yahoo chart API).
+
+    Gold maps to COMEX GC=F futures via SYMBOLS, so it is labelled as
+    such; FX/BTC are spot. Never fabricates: empty + error when the
+    feed fails. 30s cache per symbol/interval.
+    """
+    interval = interval.lower()
+    if symbol not in SYMBOLS:
+        return {"success": False, "error": f"Unknown symbol {symbol}",
+                "symbols": sorted(SYMBOLS), "candles": []}
+    if interval not in CANDLE_INTERVALS:
+        return {"success": False, "error": f"Unknown interval {interval}",
+                "intervals": sorted(CANDLE_INTERVALS), "candles": []}
+    key = f"{symbol}:{interval}"
+    cached = CANDLES_CACHE.get(key)
+    if cached and time.time() - cached["time"] < 30:
+        return cached["payload"]
+    yahoo_symbol = SYMBOLS[symbol]
+    # Yahoo has no native 4h interval: fetch 1h and resample below.
+    fetch_interval = "1h" if interval == "4h" else interval
+    try:
+        data = fetch_yahoo_chart_history(
+            yahoo_symbol, period=CANDLE_INTERVALS[interval],
+            interval=fetch_interval)
+    except Exception as e:
+        data = None
+        error = str(e)[:200]
+    else:
+        error = None
+    rows = []
+    if data is not None and not data.empty:
+        if interval == "4h":
+            data = data.resample("4h").agg(
+                {"Open": "first", "High": "max", "Low": "min",
+                 "Close": "last", "Volume": "sum"}).dropna()
+        for ts, row in data.tail(600).iterrows():
+            rows.append({
+                "time": int(pd.Timestamp(ts).timestamp()),
+                "open": float(row["Open"]), "high": float(row["High"]),
+                "low": float(row["Low"]), "close": float(row["Close"]),
+                "volume": float(row.get("Volume") or 0),
+            })
+    payload = {
+        "success": bool(rows),
+        "symbol": symbol,
+        "interval": interval,
+        "source": ("Yahoo Finance COMEX gold futures (GC=F)"
+                   if symbol == "XAU/USD" else "Yahoo Finance spot"),
+        "candles": rows,
+        "error": None if rows else (error or "Candle feed returned no data"),
+        "serverTimeUTC": datetime.now(timezone.utc).isoformat(),
+    }
+    if rows:
+        CANDLES_CACHE[key] = {"time": time.time(), "payload": payload}
+    return payload
 
 
 @app.get("/live-prices-detail")
