@@ -1844,9 +1844,9 @@ def generate_strategy_c_signals():
     for symbol, yahoo_symbol in ordered_symbols():
         try:
 
-            data = get_yahoo_history(yahoo_symbol, period="7d", interval="15m")
+            data = get_yahoo_history(yahoo_symbol, period="30d", interval="15m")
 
-            if data is None or data.empty or len(data) < 100:
+            if data is None or data.empty or len(data) < 220:
                 rejected += 1
                 note(symbol, "rejected", "insufficient_candle_data")
                 continue
@@ -1874,9 +1874,12 @@ def generate_strategy_c_signals():
                 note(symbol, "rejected", "invalid_risk_distance")
                 continue
 
-            # ORIGINAL Strategy C ladder as first submitted:
-            # TP1 = 1R, TP2 = 2R, TP3 = 10R (high-RR runner).
-            if direction == "BUY":
+            # Optimized ladder from setup (default TP1 0.75R / TP2 2R /
+            # TP3 4R, env-tunable in strategy_c.py). Fallback keeps the
+            # original 1R/2R/10R ladder if a setup carries no targets.
+            if setup.get("tp1") and setup.get("tp2") and setup.get("tp3"):
+                tp1, tp2, tp3 = float(setup["tp1"]), float(setup["tp2"]), float(setup["tp3"])
+            elif direction == "BUY":
                 tp1, tp2, tp3 = entry + risk, entry + risk * 2, entry + risk * 10
             else:
                 tp1, tp2, tp3 = entry - risk, entry - risk * 2, entry - risk * 10
