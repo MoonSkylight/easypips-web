@@ -4,7 +4,7 @@ import { pageMetadata } from "../../../lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Refund Policy",
-  description: "EasyPips AI refund policy for coin pack purchases.",
+  description: "FXDADY refund policy for coin pack purchases.",
   path: "/legal/refund-policy",
 });
 

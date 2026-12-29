@@ -276,16 +276,15 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
             type="button"
             onClick={() => openTab("home")}
             className="ep-logo flex h-11 shrink-0 items-center gap-2 rounded-xl pr-1 text-base font-black tracking-tight xl:text-lg focus-visible:outline-2 focus-visible:outline-yellow-300"
-            aria-label="EasyPips AI home"
+            aria-label="FXDADY home"
           >
             <LogoMark size={36} />
             <span className="hidden whitespace-nowrap lg:inline">
-              Easy<span className="text-yellow-300">Pips</span>{" "}
-              <span className="text-neutral-300">AI</span>
+              FX<span className="text-yellow-300">DADY</span>
             </span>
           </button>
           {/* Desktop / tablet tab bar: same single line as logo + Home */}
-          <nav aria-label="EasyPips sections" className="hidden min-w-0 flex-1 md:block">
+          <nav aria-label="FXDADY sections" className="hidden min-w-0 flex-1 md:block">
             <div role="tablist" aria-label="Open a section" className="ep-tabbar ep-no-scrollbar flex-nowrap overflow-x-auto">
             {TABS.map((t, i) => (
               <button
@@ -379,7 +378,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
 
       {/* Mobile bottom tab bar */}
       <nav
-        aria-label="EasyPips sections"
+        aria-label="FXDADY sections"
         className="ep-bottom-nav relative z-20 shrink-0 border-t border-neutral-300/15 bg-[#0a0a0a]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
       >
         <div role="tablist" aria-label="Open a section" className="ep-no-scrollbar ep-fade-x flex snap-x snap-mandatory overflow-x-auto px-2 py-2">

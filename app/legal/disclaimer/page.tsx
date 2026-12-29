@@ -7,8 +7,8 @@ export default function RiskDisclaimerPage() {
       <div className="mx-auto max-w-4xl rounded-3xl border border-white/10 bg-white/[0.04] p-8">
         <h1 className="text-4xl font-black text-yellow-300">Risk Disclaimer</h1>
 
-        <p className="mt-6 text-slate-300">EasyPips AI provides educational market analysis, AI-generated trading insights, and algorithmic signal research for informational and educational purposes only.</p>
-        <p className="mt-4 text-slate-300">EasyPips AI is not a licensed financial advisor, investment advisor, broker, financial services provider, or fund manager.</p>
+        <p className="mt-6 text-slate-300">FXDADY provides educational market analysis, AI-generated trading insights, and algorithmic signal research for informational and educational purposes only.</p>
+        <p className="mt-4 text-slate-300">FXDADY is not a licensed financial advisor, investment advisor, broker, financial services provider, or fund manager.</p>
         <p className="mt-4 text-slate-300">Nothing on this platform is financial advice, investment advice, trading advice, legal advice, tax advice, or a recommendation to buy, sell, hold, or trade any financial instrument.</p>
         <p className="mt-4 text-slate-300">Forex, CFDs, crypto, commodities, indices, and leveraged products involve substantial risk and may result in the loss of some or all capital.</p>
         <p className="mt-4 text-slate-300">Past performance does not guarantee future results. No profit, win rate, accuracy, or future performance is guaranteed.</p>

@@ -1,13 +1,13 @@
-# EasyPips AI on Windows
+# FXDADY on Windows
 
-EasyPips is an installable web app (PWA). Windows users install it from
+FXDADY is an installable web app (PWA). Windows users install it from
 Chrome or Edge — no download file, no .exe, no sign-up:
 
-1. Open https://easypips-web.vercel.app in Chrome or Edge on Windows.
+1. Open https://www.fxdady.com in Chrome or Edge on Windows.
 2. Chrome: **Install** icon in the address bar, or
    **⋮ → Cast, save and share → Install page as app**.
    Edge: **… → Apps → Install this site as an app**.
-3. Confirm **Install**. EasyPips AI lands on the desktop, taskbar and
+3. Confirm **Install**. FXDADY lands on the desktop, taskbar and
    Start menu and opens in its own standalone window. Right-click the
    taskbar icon for Live Signals / Chart / Results shortcuts
    (manifest `shortcuts` in `app/manifest.ts`).
@@ -18,7 +18,7 @@ panel (`app/components/pwa/InstallApp.tsx`) whenever the browser fires
 
 ## How it is built
 
-- `app/manifest.ts` — name **EasyPips AI**, standalone display
+- `app/manifest.ts` — name **FXDADY**, standalone display
   (window-controls-overlay preferred), black theme/background,
   `start_url: /?source=pwa`, shortcuts to Live Signals, Chart, Results.
 - `app/icons/[icon]/route.ts` + `lib/pwaIcons.ts` — exact-size icons

@@ -470,7 +470,7 @@ function LockedSignalCard({
   </p>
 
         <p className="mt-1 text-[9px] text-slate-500">
-          Unlock this signal using your EasyPips Coins
+          Unlock this signal using your FXDADY Coins
 
        </p>
       </div>
@@ -606,7 +606,7 @@ function LiveTradingChart() {
         <div className="h-[300px] md:h-[340px] xl:h-[390px] 2xl:h-[430px] w-full bg-[#000000]">
           <iframe
             key={pair}
-            title="EasyPips Live TradingView Chart"
+            title="FXDADY Live TradingView Chart"
             src={`https://s.tradingview.com/widgetembed/?symbol=${pair}&interval=15&hidesidetoolbar=1&symboledit=0&saveimage=0&toolbarbg=05070D&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&hideideas=1`}
             className="h-full w-full"
             allowFullScreen
@@ -1153,11 +1153,11 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
       </div>
 
       {!embedded && (<aside className="fixed left-0 top-0 z-20 hidden h-screen w-[240px] border-r border-white/8 bg-[#111111]/90 p-2 shadow-lg backdrop-blur-xl xl:block">
-        <Link href="/" className="mb-5 flex items-center gap-1.5 px-1" aria-label="EasyPips AI home">
-          <img src="/easypips-bull-logo.svg" alt="EasyPips golden bull" className="ep-bull h-11 w-11 shrink-0" />
+        <Link href="/" className="mb-5 flex items-center gap-1.5 px-1" aria-label="FXDADY home">
+          <img src="/fxdady-logo.svg" alt="FXDADY gold FX bull-and-bear logo" className="ep-bull h-11 w-11 shrink-0" />
           <div>
             <h1 className="text-sm font-black">
-              Easy<span className="text-yellow-300">Pips</span> <span className="text-emerald-300">AI</span>
+              FX<span className="text-yellow-300">DADY</span>
             </h1>
             <p className="text-[9px] text-slate-500">Capital-Protected AI Signals</p>
           </div>
@@ -1196,7 +1196,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
     </p>
 
     <div className="mt-3 space-y-2 text-[11px] font-bold text-slate-300">
-      <p>Signals generated, filtered, and published by EasyPips AI</p>
+      <p>Signals generated, filtered, and published by FXDADY</p>
       <p>{FREE_MODE ? "AI Engine + Free AI Signals + Automated Market Scanner" : "AI Engine + Premium AI Signals + Automated Market Scanner"}</p>
       <p>News calendar monitoring</p>
       <p>MT4 / MT5 read-side support</p>
@@ -1551,7 +1551,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
   </div>
 
   <p className="mt-2 text-center text-slate-500">
-    © 2026 EasyPips AI. All rights reserved.
+    © 2026 FXDADY. All rights reserved.
   </p>
 </footer></>)}
 </main>
@@ -2918,11 +2918,11 @@ function HelpCenterPage() {
 
           <div className="flex-1 space-y-3 overflow-y-auto rounded-xl border border-white/8 bg-black/20 p-2">
             <div className="max-w-[80%] rounded-xl bg-white/[0.04] p-2 text-sm text-slate-200">
-              Welcome to EasyPips Support. Our team can help with premium access, MT4/MT5 setup, billing, and signal delivery.
+              Welcome to FXDADY Support. Our team can help with premium access, MT4/MT5 setup, billing, and signal delivery.
             </div>
 
             <div className="ml-auto max-w-[80%] rounded-xl bg-yellow-400/10 p-2 text-sm text-yellow-200">
-              I need help with my EasyPips account.
+              I need help with my FXDADY account.
             </div>
 
             <div className="max-w-[80%] rounded-xl bg-white/[0.04] p-2 text-sm text-slate-200">

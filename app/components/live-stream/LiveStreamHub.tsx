@@ -25,7 +25,7 @@ const PLATFORMS: Platform[] = [
   {
     key: "youtube",
     name: "YouTube",
-    handle: "EasyPips AI",
+    handle: "FXDADY",
     url: process.env.NEXT_PUBLIC_YOUTUBE_URL,
     color: "#ff0033",
     blurb: "Main live desk — gold chart, signal walkthroughs and session recaps.",
@@ -38,10 +38,10 @@ const PLATFORMS: Platform[] = [
   {
     key: "facebook",
     name: "Facebook",
-    handle: "EasyPips AI",
+    handle: "FXDADY",
     url: process.env.NEXT_PUBLIC_FACEBOOK_URL,
     color: "#1877f2",
-    blurb: "Live sessions and community updates on the EasyPips page.",
+    blurb: "Live sessions and community updates on the FXDADY page.",
     goLive: [
       "Meta Business Suite / Page → Live video → Use stream key.",
       "Paste the Facebook stream key into OBS as a custom RTMP target or via multistream.",
@@ -84,7 +84,7 @@ const PLATFORMS: Platform[] = [
     goLive: [
       "Snapchat is story-first: post session snaps and spotlight clips around live sessions.",
       "Use Stories to announce when the main YouTube/Facebook stream starts.",
-      "Link back to the EasyPips live-stream page in your profile where possible.",
+      "Link back to the FXDADY live-stream page in your profile where possible.",
     ],
   },
 ];
@@ -229,14 +229,14 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
         <header className="mt-10 flex flex-wrap items-end justify-between gap-6">
           <div className="flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/easypips-bull-logo.svg" alt="EasyPips AI gold bull logo" className="ep-bull h-20 w-20 object-contain" />
+            <img src="/fxdady-logo.svg" alt="FXDADY gold FX bull-and-bear logo" className="ep-bull h-20 w-20 object-contain" />
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-rose-400/30 bg-rose-500/10 px-3 py-1 text-xs font-black uppercase tracking-widest text-rose-300">
                 <span className={`h-2 w-2 rounded-full bg-rose-400 ${hasEmbed ? "animate-pulse" : ""}`} />
                 {hasEmbed ? "Live hub" : "Stream hub"}
               </p>
               <h1 className="mt-2 text-4xl font-black sm:text-5xl">
-                EasyPips <span className="text-yellow-300">Live Stream</span>
+                FXDADY <span className="text-yellow-300">Live Stream</span>
               </h1>
               <p className="mt-2 max-w-2xl text-slate-400">
                 Watch the gold desk live across YouTube, Facebook, TikTok, Instagram and Snapchat —
@@ -283,7 +283,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
             <div className="relative aspect-video w-full bg-black/60">
               {tab === "youtube" && youtubeLiveId ? (
                 <iframe
-                  title="EasyPips YouTube live stream"
+                  title="FXDADY YouTube live stream"
                   src={`https://www.youtube.com/embed/${encodeURIComponent(youtubeLiveId)}?rel=0`}
                   className="absolute inset-0 h-full w-full"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -291,7 +291,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
                 />
               ) : tab === "facebook" && facebookLiveUrl ? (
                 <iframe
-                  title="EasyPips Facebook live stream"
+                  title="FXDADY Facebook live stream"
                   src={`https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(facebookLiveUrl)}&show_text=false`}
                   className="absolute inset-0 h-full w-full"
                   allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
@@ -382,7 +382,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
         </div>
 
         {/* Platform cards */}
-        <section className="mt-10" aria-label="Follow EasyPips everywhere">
+        <section className="mt-10" aria-label="Follow FXDADY everywhere">
           <h2 className="text-2xl font-black">Follow the desk <span className="text-yellow-300">everywhere</span></h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             {PLATFORMS.map((p) => (
@@ -439,7 +439,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
                 <li>Open the Live Signals desk and check scanner status.</li>
                 <li>Show the risk disclaimer on screen — educational only, not financial advice.</li>
                 <li>Never show account logins, balances you don&apos;t want public, or stream keys.</li>
-                <li>Pin the EasyPips live-stream page link in chat.</li>
+                <li>Pin the FXDADY live-stream page link in chat.</li>
               </ol>
             </div>
           </div>
@@ -447,7 +447,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
 
         <footer className="mt-10 border-t border-white/10 pt-6 text-xs leading-6 text-slate-500">
           Risk warning: trading gold and forex is high risk and you could lose some or all of your
-          capital. EasyPips streams are educational analysis only, not financial advice, and no
+          capital. FXDADY streams are educational analysis only, not financial advice, and no
           signal guarantees a profit.
         </footer>
       </div>

@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     name: SITE_NAME,
-    short_name: "EasyPips",
+    short_name: "FXDADY",
     description: SITE_DESCRIPTION,
     lang: "en",
     dir: "ltr",
@@ -43,7 +43,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "maskable",
       },
       {
-        src: "/easypips-bull-logo.svg",
+        src: "/fxdady-logo.svg",
         sizes: "any",
         type: "image/svg+xml",
         purpose: "any",

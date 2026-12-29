@@ -9,12 +9,12 @@ const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.co
 const BROKERS = [
   {
     name: "Broker 1",
-    description: "Recommended EasyPips partner broker.",
+    description: "Recommended FXDADY partner broker.",
     affiliateLink: "https://your-ib-link-broker-1.com",
   },
   {
     name: "Broker 2",
-    description: "Alternative broker option for EasyPips users.",
+    description: "Alternative broker option for FXDADY users.",
     affiliateLink: "https://your-ib-link-broker-2.com",
   },
   {
@@ -118,11 +118,11 @@ export default function ClientBrokersPage({ embedded = false }: { embedded?: boo
           {!embedded && <PageTopNav />}
         <div className="rounded-2xl border border-yellow-300/20 bg-white/[0.04] p-4">
           <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-300">
-            EasyPips Recommended Brokers
+            FXDADY Recommended Brokers
           </p>
           <h1 className="mt-2 text-3xl font-black">Broker IB Rewards</h1>
           <p className="mt-2 text-sm text-slate-400">
-            {FREE_MODE ? "Trade the free EasyPips signals with a broker that suits your country, regulation and spreads. EasyPips never asks for your broker login." : "Open through our official IB link, submit your broker account details, and receive 10 EasyPips Coins per month only after admin verification."}
+            {FREE_MODE ? "Trade the free FXDADY signals with a broker that suits your country, regulation and spreads. FXDADY never asks for your broker login." : "Open through our official IB link, submit your broker account details, and receive 10 FXDADY Coins per month only after admin verification."}
           </p>
         </div>
 

@@ -4,7 +4,7 @@ import { pageMetadata } from "../../../lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Risk Disclaimer",
-  description: "EasyPips risk disclaimer. Trading gold and forex carries substantial risk; signals are educational analysis, not financial advice.",
+  description: "FXDADY risk disclaimer. Trading gold and forex carries substantial risk; signals are educational analysis, not financial advice.",
   path: "/legal/disclaimer",
 });
 

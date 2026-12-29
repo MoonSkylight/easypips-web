@@ -18,11 +18,11 @@ import ActiveSignalsRollingBar, { rollingSignalKey } from "../signals/ActiveSign
 import RecentOutcomesBar from "../live-signals/RecentOutcomesBar";
 
 /* ------------------------------------------------------------------ */
-/* Data — pricing is the real EasyPips pricing. No performance stats. */
+/* Data — pricing is the real FXDADY pricing. No performance stats. */
 /* ------------------------------------------------------------------ */
 
 const PACKS = [
-  { name: "Starter", coins: 5, price: 7.5, priceLabel: "$7.50", tag: "Launch Offer", subtitle: "Perfect for testing EasyPips" },
+  { name: "Starter", coins: 5, price: 7.5, priceLabel: "$7.50", tag: "Launch Offer", subtitle: "Perfect for testing FXDADY" },
   { name: "Trader", coins: 10, price: 15, priceLabel: "$15", tag: "Popular", subtitle: "Best for active traders" },
   { name: "Pro", coins: 25, price: 35, priceLabel: "$35", tag: "Best Value", subtitle: "Lower effective coin cost" },
   { name: "Elite", coins: 60, price: 75, priceLabel: "$75", tag: "Professional", subtitle: "Maximum launch discount" },
@@ -41,7 +41,7 @@ const SCAN_STEPS = [
   {
     title: "Trend",
     heading: "Which way is the market actually moving?",
-    text: "EasyPips checks the higher-timeframe direction first, so a signal never fights the main trend just because of a small pullback.",
+    text: "FXDADY checks the higher-timeframe direction first, so a signal never fights the main trend just because of a small pullback.",
   },
   {
     title: "Momentum",
@@ -68,8 +68,8 @@ const SCAN_STEPS = [
 const FAQS = FREE_MODE
   ? [
       {
-        q: "Are EasyPips signals really free?",
-        a: "Yes. Every published signal is free and fully unlocked — entry, stop loss and take profit included. No sign-up, no login, no card. EasyPips may introduce paid options in the future, and if that day comes we will say so clearly first.",
+        q: "Are FXDADY signals really free?",
+        a: "Yes. Every published signal is free and fully unlocked — entry, stop loss and take profit included. No sign-up, no login, no card. FXDADY may introduce paid options in the future, and if that day comes we will say so clearly first.",
       },
       {
         q: "Do I need an account?",
@@ -81,17 +81,17 @@ const FAQS = FREE_MODE
       },
       {
         q: "Is this financial advice?",
-        a: "No. EasyPips provides educational market analysis and signal ideas, not personalised financial advice. Trading forex and gold carries substantial risk and you can lose money. Past or simulated performance does not guarantee future results.",
+        a: "No. FXDADY provides educational market analysis and signal ideas, not personalised financial advice. Trading forex and gold carries substantial risk and you can lose money. Past or simulated performance does not guarantee future results.",
       },
       {
         q: "Who places the trades?",
-        a: "You do. EasyPips never trades on your account. You review each signal, decide whether it fits your plan and risk tolerance, and execute it yourself with your own broker.",
+        a: "You do. FXDADY never trades on your account. You review each signal, decide whether it fits your plan and risk tolerance, and execute it yourself with your own broker.",
       },
     ]
   : [
   {
-    q: "What is an EasyPips coin?",
-    a: "Coins are how you unlock signals inside EasyPips. At launch pricing, 1 coin = $1.50. You buy a coin pack once and spend coins only on the signals you choose to unlock.",
+    q: "What is an FXDADY coin?",
+    a: "Coins are how you unlock signals inside FXDADY. At launch pricing, 1 coin = $1.50. You buy a coin pack once and spend coins only on the signals you choose to unlock.",
   },
   {
     q: "What is the difference between a Standard and a Premium signal?",
@@ -103,11 +103,11 @@ const FAQS = FREE_MODE
   },
   {
     q: "Is this financial advice?",
-    a: "No. EasyPips provides educational market analysis and signal ideas, not personalised financial advice. Trading forex and gold carries substantial risk and you can lose money. Past or simulated performance does not guarantee future results.",
+    a: "No. FXDADY provides educational market analysis and signal ideas, not personalised financial advice. Trading forex and gold carries substantial risk and you can lose money. Past or simulated performance does not guarantee future results.",
   },
   {
     q: "Who places the trades?",
-    a: "You do. EasyPips never trades on your account. You review each signal, decide whether it fits your plan and risk tolerance, and execute it yourself with your own broker.",
+    a: "You do. FXDADY never trades on your account. You review each signal, decide whether it fits your plan and risk tolerance, and execute it yourself with your own broker.",
   },
 ];
 
@@ -561,7 +561,7 @@ export function DemoSignalCard({ reduced }: { reduced: boolean }) {
 
             {pair.direction === "WAIT" ? (
               <p className="mt-4 leading-7 text-slate-300">
-                The honest answer is sometimes to wait. EasyPips shows WAIT
+                The honest answer is sometimes to wait. FXDADY shows WAIT
                 instead of forcing a trade when the checks do not line up.
               </p>
             ) : (
@@ -689,7 +689,7 @@ export function Ticker({ reduced }: { reduced: boolean }) {
   );
 
   return (
-    <section aria-label="Live prices from the EasyPips API" className="border-y border-neutral-300/15 bg-[#000000]/80 backdrop-blur">
+    <section aria-label="Live prices from the FXDADY API" className="border-y border-neutral-300/15 bg-[#000000]/80 backdrop-blur">
       <div className="ep-ticker ep-fade-x relative flex h-12 items-center overflow-hidden">
         {state === "live" ? (
           <div className={`flex w-max ${reduced ? "" : "ep-ticker-track"}`}>
@@ -712,7 +712,7 @@ export function Ticker({ reduced }: { reduced: boolean }) {
       <p className="sr-only">
         {state === "live" && updatedAt
           ? `${live ? "● LIVE" : "○"} spot ticks · Updated ${updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
-          : "Live pairs from the EasyPips API"}
+          : "Live pairs from the FXDADY API"}
       </p>
     </section>
   );
@@ -1218,10 +1218,10 @@ function spotlightProps() {
 export function LogoMark({ size = 40 }: { size?: number }) {
   return (
     <Image
-      src="/easypips-bull-logo.svg"
+      src="/fxdady-logo.svg"
       unoptimized
-      alt="EasyPips gold bull logo"
-      width={size}
+      alt="FXDADY gold FX bull-and-bear logo"
+      width={Math.round(size*1.38)}
       height={size}
       sizes={`${size}px`}
       className="shrink-0 object-contain drop-shadow-[0_0_14px_rgba(250,204,21,0.45)]"
@@ -1299,7 +1299,7 @@ export function SystemStatusPill() {
       </span>
       {String(data.database || "").includes("local-sqlite") && (
         <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-emerald-300">
-          Signals saving in EasyPips own setup ✓
+          Signals saving in FXDADY own setup ✓
         </span>
       )}
       <span
@@ -1374,7 +1374,7 @@ export function LiveSignalsSection() {
     <section id="live-signals" className="scroll-mt-24 px-5 pb-20 sm:px-8" aria-label="Live signals">
       <div className="mx-auto max-w-7xl">
         <SectionHeading
-          eyebrow="Live from the EasyPips API"
+          eyebrow="Live from the FXDADY API"
           title={
             <>
               Signals published{" "}
@@ -1384,7 +1384,7 @@ export function LiveSignalsSection() {
             </>
           }
         >
-          This section reads the real EasyPips signal feed. If nothing is
+          This section reads the real FXDADY signal feed. If nothing is
           published, it says so — no filler, no fake signals.
         </SectionHeading>
 
@@ -1597,23 +1597,23 @@ export function ComparisonSection() {
     ["Your broker account", "You trade it yourself — we never ask for your password", "Some services ask for account access"],
   ];
   return (
-    <section className="px-5 pb-20 sm:px-8" aria-label="EasyPips compared with typical VIP subscriptions">
+    <section className="px-5 pb-20 sm:px-8" aria-label="FXDADY compared with typical VIP subscriptions">
       <div className="mx-auto max-w-5xl">
         <SectionHeading
           eyebrow="No subscription trap"
           title={FREE_MODE ? <>Free signals. <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">No sign-up.</span></> : <>$1.50 a signal. <span className="bg-gradient-to-r from-yellow-300 to-emerald-400 bg-clip-text text-transparent">No subscription.</span></>}
         >
           {FREE_MODE
-            ? "Most signal providers sell a monthly VIP whether you trade or not. EasyPips signals are free and fully unlocked while we grow — no account, no card."
-            : "Most signal providers sell a monthly VIP whether you trade or not. EasyPips sells coins — you only spend on signals you actually unlock."}
+            ? "Most signal providers sell a monthly VIP whether you trade or not. FXDADY signals are free and fully unlocked while we grow — no account, no card."
+            : "Most signal providers sell a monthly VIP whether you trade or not. FXDADY sells coins — you only spend on signals you actually unlock."}
         </SectionHeading>
         <div data-reveal className="ep-reveal overflow-x-auto rounded-[1.75rem] border border-white/10 bg-white/[0.04]">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <caption className="sr-only">{FREE_MODE ? "EasyPips free signals compared with typical VIP signal subscriptions" : "EasyPips coin pricing compared with typical VIP signal subscriptions"}</caption>
+            <caption className="sr-only">{FREE_MODE ? "FXDADY free signals compared with typical VIP signal subscriptions" : "FXDADY coin pricing compared with typical VIP signal subscriptions"}</caption>
             <thead>
               <tr className="border-b border-white/10">
                 <th scope="col" className="px-5 py-4 font-black text-slate-400">Compare</th>
-                <th scope="col" className="px-5 py-4 font-black text-yellow-300">{FREE_MODE ? "EasyPips (free)" : "EasyPips coins"}</th>
+                <th scope="col" className="px-5 py-4 font-black text-yellow-300">{FREE_MODE ? "FXDADY (free)" : "FXDADY coins"}</th>
                 <th scope="col" className="px-5 py-4 font-black text-slate-300">Typical VIP subscription</th>
               </tr>
             </thead>
@@ -1631,7 +1631,7 @@ export function ComparisonSection() {
         <p className="mt-4 text-xs leading-5 text-slate-500">
           *Typical competitor VIP pricing observed across gold/forex signal
           providers in December 2026 (commonly $59.99–$199.99/month). Prices
-          change; check any provider before paying.{FREE_MODE ? " EasyPips is free for now; paid options may come later and will be announced clearly." : " EasyPips launch pricing: 1 coin = $1.50."}
+          change; check any provider before paying.{FREE_MODE ? " FXDADY is free for now; paid options may come later and will be announced clearly." : " FXDADY launch pricing: 1 coin = $1.50."}
         </p>
       </div>
     </section>
@@ -1688,14 +1688,14 @@ function BreakEvenCalculator() {
               </div>
               <p className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm leading-6 text-slate-300" aria-live="polite">
                 {monthly <= 59.99
-                  ? <>At this pace EasyPips costs <strong className="text-emerald-300">${monthly.toFixed(2)}/month</strong> — less than every typical VIP above, and unused coins are not wasted.</>
-                  : <>Honest answer: at this pace EasyPips costs <strong className="text-amber-300">${monthly.toFixed(2)}/month</strong>, which can be more than a flat VIP subscription. Heavy unlockers should compare carefully — or unlock only the setups that fit their plan.</>}
+                  ? <>At this pace FXDADY costs <strong className="text-emerald-300">${monthly.toFixed(2)}/month</strong> — less than every typical VIP above, and unused coins are not wasted.</>
+                  : <>Honest answer: at this pace FXDADY costs <strong className="text-amber-300">${monthly.toFixed(2)}/month</strong>, which can be more than a flat VIP subscription. Heavy unlockers should compare carefully — or unlock only the setups that fit their plan.</>}
               </p>
             </div>
             <div className="space-y-5 self-center">
-              {barRow("EasyPips coins (you)", monthly, "bg-gradient-to-r from-yellow-300 to-emerald-400")}
+              {barRow("FXDADY coins (you)", monthly, "bg-gradient-to-r from-yellow-300 to-emerald-400")}
               {VIP_BENCHMARKS.map((b) => barRow(b.label, b.price, "bg-slate-500"))}
-              <p className="text-xs text-slate-500">Benchmarks: typical competitor VIP prices observed Dec 2026. EasyPips at launch coin pricing.</p>
+              <p className="text-xs text-slate-500">Benchmarks: typical competitor VIP prices observed Dec 2026. FXDADY at launch coin pricing.</p>
             </div>
           </div>
         </div>
@@ -1781,10 +1781,10 @@ export function MethodologySection() {
     { title: "Scan 17 configured pairs", text: "The engine watches gold, major forex pairs and Bitcoin — 17 configured symbols in total — instead of chasing one chart." },
     { title: "Two strategies, checked separately", text: "Strategy A and Strategy C scan independently. Duplicate active signals for the same pair and strategy are blocked, so the desk is not flooded with repeats." },
     { title: "Plan before publish", text: "A setup is only published with an entry, stop loss and take profit planned together. If the reward does not justify the risk, it is skipped." },
-    { title: "You execute, you control risk", text: "EasyPips never trades your account. You review the plan, size it to your own risk, and place it with your broker — or skip it." },
+    { title: "You execute, you control risk", text: "FXDADY never trades your account. You review the plan, size it to your own risk, and place it with your broker — or skip it." },
   ];
   return (
-    <section className="px-5 pb-20 sm:px-8" aria-label="How EasyPips signals are generated">
+    <section className="px-5 pb-20 sm:px-8" aria-label="How FXDADY signals are generated">
       <div className="mx-auto max-w-7xl">
         <SectionHeading eyebrow="Methodology" title="How a signal earns its place">
           No black-box promises and no invented accuracy claims — this is what
@@ -1849,7 +1849,7 @@ export function ResultsLedger() {
     <section id="results-ledger" className="scroll-mt-24 px-5 pb-20 sm:px-8" aria-label="Public results ledger">
       <div className="mx-auto max-w-5xl">
         <SectionHeading eyebrow="Public results ledger" title="Every closed signal. Losses included.">
-          This ledger reads closed signals straight from the EasyPips API —
+          This ledger reads closed signals straight from the FXDADY API —
           wins and stopped-out losses alike. Signals that hit TP1 and are
           still running are shown separately as protected, never counted as
           closed wins. Judge us on the full record, not a highlight reel.
@@ -1906,7 +1906,7 @@ export function ResultsLedger() {
         ) : rows.length === 0 ? null : (
           <div data-reveal className="ep-reveal overflow-x-auto rounded-[1.75rem] border border-white/10 bg-white/[0.04]">
             <table className="w-full min-w-[620px] text-left text-sm">
-              <caption className="sr-only">Closed EasyPips signals from the live API</caption>
+              <caption className="sr-only">Closed FXDADY signals from the live API</caption>
               <thead>
                 <tr className="border-b border-white/10 text-slate-400">
                   <th scope="col" className="px-5 py-4 font-black">Pair</th>
@@ -1936,7 +1936,7 @@ export function ResultsLedger() {
           </div>
         )}
         <p className="mt-4 text-xs leading-5 text-slate-500">
-          Ledger data comes from the live EasyPips API. Past results — good or
+          Ledger data comes from the live FXDADY API. Past results — good or
           bad — do not guarantee future performance.
         </p>
       </div>
@@ -1946,9 +1946,9 @@ export function ResultsLedger() {
 
 export function TrustPanel() {
   const items = [
-    { title: "We never DM you first", text: "EasyPips will never message you first on Telegram or WhatsApp offering VIP deals, recovery services or guaranteed profits. Anyone who does is impersonating us." },
+    { title: "We never DM you first", text: "FXDADY will never message you first on Telegram or WhatsApp offering VIP deals, recovery services or guaranteed profits. Anyone who does is impersonating us." },
     { title: FREE_MODE ? "We never ask for your broker password" : "We never ask for your broker login", text: "No passwords, no account management, no trading on your behalf. You keep full control of your money and your account, always." },
-    { title: "Official channels only", text: FREE_MODE ? "EasyPips signals are free on this website — anyone asking you to pay for access or VIP upgrades right now is not us. Get support through the Help Center." : "Buy coins only through this website's pricing page and get support through the Help Center. Payments sent anywhere else are not payments to EasyPips." },
+    { title: "Official channels only", text: FREE_MODE ? "FXDADY signals are free on this website — anyone asking you to pay for access or VIP upgrades right now is not us. Get support through the Help Center." : "Buy coins only through this website's pricing page and get support through the Help Center. Payments sent anywhere else are not payments to FXDADY." },
     { title: "Losses stay on the record", text: "Closed signals — including stopped-out losses — belong in the public ledger. If a provider hides losses, ask why before you pay them." },
   ];
   return (
@@ -1957,7 +1957,7 @@ export function TrustPanel() {
         <div data-reveal className="ep-reveal rounded-[1.75rem] border border-emerald-400/30 bg-emerald-400/[0.05] p-6 sm:p-8">
           <h3 className="text-2xl font-black sm:text-3xl">Stay safe: our anti-scam commitments</h3>
           <p className="mt-2 max-w-2xl leading-7 text-slate-300">
-            Signal scams cost traders real money. Here is how EasyPips operates —
+            Signal scams cost traders real money. Here is how FXDADY operates —
             and the red flags to walk away from, whoever sends them.
           </p>
           <div className="mt-7 grid gap-5 sm:grid-cols-2">
@@ -2081,7 +2081,7 @@ export function DailyBrief() {
   const priceEntries = Object.entries(data?.prices ?? {}).filter(([, v]) => v !== null && v !== undefined);
 
   return (
-    <section id="daily-brief" className="scroll-mt-24 px-5 pt-20 pb-4 sm:px-8" aria-label="EasyPips daily brief">
+    <section id="daily-brief" className="scroll-mt-24 px-5 pt-20 pb-4 sm:px-8" aria-label="FXDADY daily brief">
       <div className="mx-auto max-w-7xl">
         <SectionHeading
           eyebrow="Daily brief · live from the API"
@@ -2089,7 +2089,7 @@ export function DailyBrief() {
         >
           The same morning brief the big VIP channels charge for — sessions,
           live prices, scanner status and signal counts, straight from the
-          EasyPips engine. Real data only; anything unavailable says so.
+          FXDADY engine. Real data only; anything unavailable says so.
         </SectionHeading>
 
         <div data-reveal className="ep-reveal relative overflow-hidden rounded-[1.75rem] border border-yellow-400/25 bg-gradient-to-br from-yellow-400/[0.08] via-white/[0.04] to-emerald-400/[0.07] p-6 sm:p-8">
@@ -2252,11 +2252,10 @@ function SiteNav() {
           scrolled ? "py-2" : "py-3.5"
         }`}
       >
-        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-xl font-black tracking-tight" aria-label="EasyPips AI home">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 text-xl font-black tracking-tight" aria-label="FXDADY home">
           <LogoMark />
           <span>
-            Easy<span className="text-yellow-300">Pips</span>{" "}
-            <span className="text-emerald-300">AI</span>
+            FX<span className="text-yellow-300">DADY</span>
           </span>
         </Link>
         <div className="hidden items-center gap-4 text-sm font-bold lg:flex">
@@ -2416,7 +2415,7 @@ export default function LandingPage() {
               className="ep-hero-in mt-6 max-w-xl text-lg leading-8 text-slate-300"
               style={{ animationDelay: "220ms" }}
             >
-              EasyPips scans trend, momentum, levels and risk, then gives you one
+              FXDADY scans trend, momentum, levels and risk, then gives you one
               decision card: entry, stop loss and take profit.{" "}
               {FREE_MODE ? (
                 <>
@@ -2485,9 +2484,9 @@ export default function LandingPage() {
                 className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(255,255,255,0.28)_55%,transparent_72%)] blur-2xl"
               />
               <Image
-                src="/easypips-bull-logo.svg"
+                src="/fxdady-logo.svg"
       unoptimized
-                alt="EasyPips gold bull — cracked gold with emerald light"
+                alt="FXDADY gold FX bull-and-bear logo"
                 width={512}
                 height={512}
                 priority
@@ -2526,7 +2525,7 @@ export default function LandingPage() {
               </>
             }
           >
-            Scroll through the same checks behind every EasyPips signal. If a
+            Scroll through the same checks behind every FXDADY signal. If a
             check fails, the honest answer is WAIT — not a forced trade.
           </SectionHeading>
           <ScanStory />
@@ -2563,7 +2562,7 @@ export default function LandingPage() {
       <section id="pricing" className="scroll-mt-24 px-5 pb-20 sm:px-8">
         <div className="mx-auto max-w-7xl">
           <SectionHeading
-            eyebrow="EasyPips coins"
+            eyebrow="FXDADY coins"
             title={
               <>
                 Buy coins.{" "}
@@ -2752,8 +2751,7 @@ export default function LandingPage() {
               <p className="flex items-center gap-2.5 text-xl font-black">
                 <LogoMark size={30} />
                 <span>
-                  Easy<span className="text-yellow-300">Pips</span>{" "}
-                  <span className="text-emerald-300">AI</span>
+                  FX<span className="text-yellow-300">DADY</span>
                 </span>
               </p>
               <p className="mt-2 max-w-sm text-sm leading-6 text-slate-400">
@@ -2776,7 +2774,7 @@ export default function LandingPage() {
           <p className="mt-10 border-t border-white/10 pt-6 text-xs leading-6 text-slate-500">
             Risk warning: Trading gold, forex and other leveraged instruments
             carries a high level of risk and may not be suitable for all
-            investors. You could lose some or all of your capital. EasyPips
+            investors. You could lose some or all of your capital. FXDADY
             provides educational analysis and signal ideas only — it is not
             financial advice, and no signal guarantees a profit. Demo content on
             this page is illustrative only and is not a live signal or a

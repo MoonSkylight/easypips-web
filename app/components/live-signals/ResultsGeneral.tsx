@@ -287,7 +287,7 @@ export default function ResultsGeneral({
           </span>
         </h3>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-          The full EasyPips record below the live signals — active, publishing soon,
+          The full FXDADY record below the live signals — active, publishing soon,
           TP-protected and closed, wins and losses alike. Nothing hidden, nothing invented.
         </p>
 
@@ -366,7 +366,7 @@ export default function ResultsGeneral({
         {/* All-signals table */}
         <div className="ep-luxury-panel ep-panel-scroll mt-3 overflow-x-auto rounded-2xl">
           <table className="w-full min-w-[860px] text-left text-sm">
-            <caption className="sr-only">All EasyPips signals and their results</caption>
+            <caption className="sr-only">All FXDADY signals and their results</caption>
             <thead>
               <tr className="border-b border-white/10 text-[11px] uppercase tracking-[0.14em] text-slate-400">
                 <th scope="col" className="px-4 py-3.5 font-black">Signal</th>
