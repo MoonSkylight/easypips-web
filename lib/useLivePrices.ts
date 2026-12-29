@@ -127,7 +127,7 @@ function start() {
 
   const pollOnce = async () => {
     try {
-      const r = await fetch(`${API}/live-prices-detail`, { cache: "no-store" });
+      const r = await fetch(`${API}/live-prices-detail`, { cache: "no-store", signal: AbortSignal.timeout(6000) });
       if (r.ok) {
         const j = await r.json();
         apply(Object.entries(j.prices || {}));
@@ -136,7 +136,7 @@ function start() {
       throw new Error("detail unavailable");
     } catch {
       try {
-        const r = await fetch(`${API}/live-prices`, { cache: "no-store" });
+        const r = await fetch(`${API}/live-prices`, { cache: "no-store", signal: AbortSignal.timeout(6000) });
         const j = (await r.json()) as Record<string, string>;
         apply(
           Object.entries(j).map(([s, v]) => [s, { price: Number(v) }] as [string, { price: number }])
