@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 
 /**
  * Option 5 ticket-stub glass signal box: compact quick-scan ticket,
@@ -233,7 +233,7 @@ function useMiniCandles(symbol: string): MiniCandle[] {
   return candles;
 }
 
-export default function RoundedSquareSignalCard({
+function RoundedSquareSignalCardInner({
   s,
   livePrice,
   variant = "active",
@@ -428,5 +428,9 @@ export default function RoundedSquareSignalCard({
   );
 }
 
+/* Memoized: live ticks re-render the parent every ~1s; a card only
+   re-renders when its own signal/price/props actually change. */
+const RoundedSquareSignalCard = memo(RoundedSquareSignalCardInner);
+export default RoundedSquareSignalCard;
 /** Legacy alias — older imports keep working. */
 export { RoundedSquareSignalCard as CircleSignalCard };

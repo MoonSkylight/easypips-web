@@ -138,7 +138,9 @@ export default function HomeDashboard({
       setLoaded(true);
     };
     load();
-    const t = setInterval(load, 30000);
+    const t = setInterval(() => {
+      if (!document.hidden) load();
+    }, 30000);
     return () => {
       cancelled = true;
       clearInterval(t);
