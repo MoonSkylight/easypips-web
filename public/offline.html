@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EasyPips AI — Offline</title>
+<style>
+  body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#050505;color:#fff;
+    font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif;text-align:center;padding:24px}
+  .card{max-width:420px;border:1px solid rgba(212,160,32,.45);border-radius:20px;
+    background:rgba(255,255,255,.04);padding:32px 24px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  img{width:96px;height:96px;object-fit:contain}
+  h1{margin:14px 0 6px;font-size:24px} h1 span{color:#facc15}
+  p{color:#d4d4d4;line-height:1.55;font-size:15px}
+  button{margin-top:14px;border:0;border-radius:999px;padding:12px 26px;font-weight:800;
+    background:linear-gradient(135deg,#facc15,#d4a020);color:#111;cursor:pointer;font-size:15px}
+</style>
+</head>
+<body>
+  <div class="card">
+    <img src="/icons/icon-192.webp" alt="EasyPips AI" />
+    <h1>Easy<span>Pips</span> AI is offline</h1>
+    <p>No internet connection right now. Live signals and prices need a
+       connection — EasyPips never shows stale signals as if they were live.
+       Reconnect and try again.</p>
+    <button onclick="location.reload()">Try again</button>
+  </div>
+  <script>addEventListener("online",function(){location.reload()})</script>
+</body>
+</html>
