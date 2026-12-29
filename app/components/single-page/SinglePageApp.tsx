@@ -243,14 +243,14 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       id={`ep-panel-${id}`}
       aria-labelledby={`ep-tab-${id}`}
       hidden={tab !== id}
-      className="ep-panel-scroll h-full min-h-0 overflow-y-auto overscroll-contain"
+      className={`ep-panel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${tab === id ? "flex flex-col" : "hidden"}`}
     >
       {children}
     </section>
   );
 
   return (
-    <div className="relative isolate flex h-dvh flex-col overflow-hidden bg-[#0a0a0a] text-white">
+    <div className="relative isolate flex h-screen flex-col overflow-hidden bg-[#0a0a0a] text-white supports-[height:100dvh]:h-dvh">
       <LandingBackground reduced={reduced} />
 
       {/* Fixed header */}
@@ -332,7 +332,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       </header>
 
       {/* Panels: only the open tab shows; each scrolls internally. */}
-      <main className="relative z-10 min-h-0 flex-1">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col">
         {panel(
           "home",
           <HomeDashboard onOpenTab={openTab} reduced={reduced} />
