@@ -228,63 +228,6 @@ export default function HomeDashboard({
         )}
       </div>
 
-      {/* Box signal cards on top, before hero/gold */}
-      <Panel
-        title="⚡ Live signals now"
-        action={
-          <button type="button" onClick={() => onOpenTab("signals")} className="text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
-            Open all →
-          </button>
-        }
-      >
-        {signals.length ? (
-          <ul className="grid content-start gap-3 min-[560px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {signals.slice(0, 8).map((s) => {
-              const sym = s.symbol || s.pair_name || "—";
-              const r = liveR(s, ticks[sym]?.price);
-              const buy = s.direction !== "SELL";
-              return (
-                <li key={s.id || `${sym}-${s.entry}`} className="min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onOpenTab("signals")}
-                    className="ep-luxury-panel ep-glass-card ep-luxury-lift block h-full w-full min-w-0 overflow-hidden rounded-[1.35rem] p-4 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
-                  >
-                    <span className="flex min-w-0 items-center justify-between gap-2">
-                      <span className="ep-gold-foil-text min-w-0 truncate text-base leading-[1.3] font-black tracking-wide">{sym}</span>
-                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] leading-[1.3] font-black whitespace-nowrap ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
-                        {s.direction}
-                      </span>
-                    </span>
-                    <span className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1.5 text-xs leading-[1.45] font-bold text-neutral-400 tabular-nums">
-                      <span className="whitespace-nowrap">Entry {fmt(s.entry, 5)}</span>
-                      <span className="whitespace-nowrap">SL {fmt(s.sl, 5)}</span>
-                      <span className="whitespace-nowrap">TP {fmt(s.tp1, 5)}</span>
-                    </span>
-                    <span className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs leading-[1.45] font-black">
-                      <span className="min-w-0 truncate text-neutral-400">
-                        {s.strategyName || s.strategy || "AI Engine"}
-                        {s.grade ? ` · Grade ${s.grade}` : ""}
-                      </span>
-                      {r !== null && (
-                        <span className={`shrink-0 whitespace-nowrap tabular-nums ${r >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                          {r >= 0 ? "+" : ""}
-                          {r.toFixed(2)}R live
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="flex items-center py-2 text-sm leading-[1.5] font-bold text-neutral-400">
-            {loaded ? "No active signals — honest empty state, nothing faked to fill the gap." : "Loading signals…"}
-          </p>
-        )}
-      </Panel>
-
       {/* Hero + big gold panel */}
       <div className="grid shrink-0 items-start gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <section className="ep-glass-panel ep-glass-strong relative overflow-hidden rounded-[1.75rem] p-5 sm:p-7">
