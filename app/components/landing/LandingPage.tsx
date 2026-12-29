@@ -552,13 +552,13 @@ async function fetchJson(path: string, timeoutMs = 20000): Promise<unknown> {
   }
 }
 
-type PriceItem = { symbol: string; price: number; dir: -1 | 0 | 1; tick: number };
+type PriceItem = { symbol: string; price: number; dir: -1 | 0 | 1 };
 
 function Ticker({ reduced }: { reduced: boolean }) {
   const { ticks, live } = useLivePrices();
   const items: PriceItem[] = ["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"]
     .filter((sym) => ticks[sym])
-    .map((sym) => ({ symbol: sym, price: ticks[sym].price, dir: ticks[sym].dir, tick: ticks[sym].seq ?? ticks[sym].ts }));
+    .map((sym) => ({ symbol: sym, price: ticks[sym].price, dir: ticks[sym].dir }));
   const state = items.length ? "live" : "loading";
   const goldTick = ticks["XAU/USD"];
   const updatedAt = goldTick ? new Date(goldTick.ts) : null;
@@ -572,23 +572,29 @@ function Ticker({ reduced }: { reduced: boolean }) {
           className="flex items-center gap-2 px-5 text-sm font-bold whitespace-nowrap"
         >
           <span className="text-slate-300">{item.symbol}</span>
+          {/* No key on the price: remounting it every tick restarted the
+              flash animation and flickered. Colour now transitions gently
+              only when direction changes, width is reserved so the moving
+              ticker track never jumps. */}
           <span
-            key={item.tick}
-            className={`rounded px-1 tabular-nums ${
+            className={`inline-block min-w-[8ch] rounded px-1 text-right tabular-nums transition-colors duration-500 ${
               item.dir > 0
-                ? "ep-flash-up text-emerald-300"
+                ? "text-emerald-300"
                 : item.dir < 0
-                  ? "ep-flash-down text-rose-300"
+                  ? "text-rose-300"
                   : "text-white"
             }`}
           >
             {item.price.toFixed(item.price >= 100 ? 2 : item.price >= 10 ? 3 : 5)}
           </span>
-          {item.dir !== 0 && (
-            <span aria-hidden="true" className={item.dir < 0 ? "text-rose-400" : "text-emerald-400"}>
-              {item.dir < 0 ? "▾" : "▴"}
-            </span>
-          )}
+          <span
+            aria-hidden="true"
+            className={`inline-block w-3 text-center transition-colors duration-500 ${
+              item.dir < 0 ? "text-rose-400" : item.dir > 0 ? "text-emerald-400" : "text-slate-600"
+            }`}
+          >
+            {item.dir < 0 ? "▾" : item.dir > 0 ? "▴" : "·"}
+          </span>
         </span>
       ))}
     </div>

@@ -271,7 +271,7 @@ export default function CircleSignalCard({
       {/* Live positive / negative amount ABOVE the card */}
       <div
         aria-live="off"
-        className={`mb-3 flex min-h-[44px] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border px-4 py-2 text-center backdrop-blur ${
+        className={`mb-3 flex min-h-[44px] min-w-[min(92vw,320px)] flex-wrap items-center justify-center gap-x-2 gap-y-0.5 rounded-full border px-4 py-2 text-center backdrop-blur transition-colors duration-500 ${
           variant === "upcoming"
             ? "border-yellow-300/40 bg-yellow-400/10 text-yellow-100"
             : prog.units === null && prog.rMultiple === null

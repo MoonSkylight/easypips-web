@@ -35,14 +35,34 @@ export function useLivePrices() {
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
 
-    const apply = (
-      entries: [string, { price: number; bid?: number; ask?: number; source?: string; ts?: number; seq?: number }][]
-    ) => {
-      if (cancelled || !entries.length) return;
+    // Visual updates are throttled to ~1/sec: SSE can fire several times a
+    // second and re-rendering/flashing on every event reads as flicker.
+    // The latest real tick per symbol is buffered and flushed on the
+    // throttle boundary, so the price shown is always a real tick.
+    const VISUAL_THROTTLE_MS = 900;
+    type RawTick = { price: number; bid?: number; ask?: number; source?: string; ts?: number; seq?: number };
+    const pending = new Map<string, RawTick>();
+    let lastFlushAt = 0;
+    let flushTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const flush = () => {
+      flushTimer = undefined;
+      if (cancelled || !pending.size) return;
+      const entries = [...pending.entries()];
+      pending.clear();
+      lastFlushAt = Date.now();
       setTicks((old) => {
+        let changed = false;
         const next = { ...old };
         for (const [symbol, t] of entries) {
           if (!Number.isFinite(t.price)) continue;
+          const prevTick = old[symbol];
+          // Dedupe: identical price/bid/ask is not a visual change. Keeping
+          // the old object (and its direction) stops colour toggling
+          // green -> white -> green on repeated identical ticks.
+          if (prevTick && prevTick.price === t.price && prevTick.bid === t.bid && prevTick.ask === t.ask) {
+            continue;
+          }
           const prev = prevRef.current[symbol];
           next[symbol] = {
             symbol,
@@ -52,11 +72,21 @@ export function useLivePrices() {
             source: t.source,
             ts: t.ts ? t.ts * (t.ts < 1e12 ? 1000 : 1) : Date.now(),
             seq: t.seq,
-            dir: prev === undefined || t.price === prev ? 0 : t.price > prev ? 1 : -1,
+            // Direction is sticky on an unchanged price: only a real move
+            // flips the colour, so it transitions gently instead of blinking.
+            dir:
+              prev === undefined
+                ? 0
+                : t.price > prev
+                  ? 1
+                  : t.price < prev
+                    ? -1
+                    : (prevTick?.dir ?? 0),
           };
           prevRef.current[symbol] = t.price;
+          changed = true;
         }
-        return next;
+        return changed ? next : old;
       });
       const gold = entries.find(([sym]) => sym === "XAU/USD")?.[1];
       if (gold && Number.isFinite(gold.price)) {
@@ -66,8 +96,23 @@ export function useLivePrices() {
             : [...prev, { t: gold.ts ? gold.ts * (gold.ts < 1e12 ? 1000 : 1) : Date.now(), v: gold.price }].slice(-80)
         );
       }
-      setLive(true);
+      setLive((was) => (was ? was : true));
       failures = 0;
+    };
+
+    const apply = (entries: [string, RawTick][]) => {
+      if (cancelled || !entries.length) return;
+      for (const [symbol, t] of entries) {
+        if (Number.isFinite(t.price)) pending.set(symbol, t);
+      }
+      if (!pending.size) return;
+      const wait = VISUAL_THROTTLE_MS - (Date.now() - lastFlushAt);
+      if (wait <= 0) {
+        if (flushTimer) clearTimeout(flushTimer);
+        flush();
+      } else if (!flushTimer) {
+        flushTimer = setTimeout(flush, wait);
+      }
     };
 
     const pollOnce = async () => {
@@ -133,6 +178,10 @@ export function useLivePrices() {
         es = null;
         stopPolling();
         if (reconnectTimer) clearTimeout(reconnectTimer);
+        if (flushTimer) clearTimeout(flushTimer);
+        flushTimer = undefined;
+        pending.clear();
+        lastFlushAt = 0; // first tick back is shown immediately
       } else {
         connect();
       }
@@ -146,6 +195,7 @@ export function useLivePrices() {
       es?.close();
       stopPolling();
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (flushTimer) clearTimeout(flushTimer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
@@ -153,27 +203,33 @@ export function useLivePrices() {
   return { ticks, live, goldHistory };
 }
 
-/** Smoothly counts between real ticks; snaps instantly if reduced motion. */
+/**
+ * Smoothly counts between real ticks; snaps instantly if reduced motion.
+ * Always starts from the value currently on screen, so a new tick arriving
+ * mid-animation never makes the number jump backwards (a flicker source).
+ */
 export function useAnimatedPrice(value: number | undefined, reduced: boolean) {
   const [display, setDisplay] = useState<number | undefined>(value);
-  const fromRef = useRef<number | undefined>(value);
+  const displayRef = useRef<number | undefined>(value);
   useEffect(() => {
-    if (value === undefined) return;
-    if (reduced || fromRef.current === undefined) {
-      fromRef.current = value;
+    if (value === undefined || value === displayRef.current) return;
+    if (reduced || displayRef.current === undefined) {
+      displayRef.current = value;
       setDisplay(value);
       return;
     }
-    const from = fromRef.current;
+    const from = displayRef.current;
     const start = performance.now();
-    const dur = 350;
+    const dur = 600;
     let raf = 0;
     const step = (now: number) => {
       const k = Math.min(1, (now - start) / dur);
-      const v = from + (value - from) * k;
+      const eased = 1 - (1 - k) ** 3;
+      const v = from + (value - from) * eased;
+      displayRef.current = v;
       setDisplay(v);
       if (k < 1) raf = requestAnimationFrame(step);
-      else fromRef.current = value;
+      else displayRef.current = value;
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
