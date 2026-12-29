@@ -78,10 +78,10 @@ function Panel({
 }) {
   return (
     <section
-      className={`flex min-h-0 flex-col rounded-2xl border border-[#262626] bg-[#111111] p-4 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)] ${className}`}
+      className={`ep-glass-panel flex min-h-0 flex-col rounded-[1.6rem] p-4 sm:p-5 ${className}`}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-[11px] font-black tracking-[0.18em] text-neutral-400 uppercase">{title}</h2>
+        <h2 className="flex items-center gap-2 text-[11px] font-black tracking-[0.18em] text-neutral-200 uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-yellow-300 shadow-[0_0_10px_rgba(250,204,21,0.9)]" />{title}</h2>
         {action}
       </div>
       {children}
@@ -177,15 +177,23 @@ export default function HomeDashboard({
   const rolling = signals.length ? [...signals, ...signals] : [];
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-3 px-3 py-3 sm:px-5 sm:py-4">
+    <div className="ep-home-glass relative isolate mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
+      {/* Ambient glass backdrop: gold / emerald / white orbs the frosted
+          panels blur over. Pure decoration, behind everything. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className={`ep-glass-orb ep-glass-orb-gold ${reduced ? "" : "ep-glass-drift"}`} />
+        <div className={`ep-glass-orb ep-glass-orb-emerald ${reduced ? "" : "ep-glass-drift ep-glass-drift-rev"}`} />
+        <div className="ep-glass-orb ep-glass-orb-white" />
+        <div className="ep-glass-grid" />
+      </div>
       {/* Hero + big gold panel */}
       <div className="grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="relative overflow-hidden rounded-2xl border border-[#262626] bg-[#111111] p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)] sm:p-6">
+        <section className="ep-glass-panel ep-glass-strong relative overflow-hidden rounded-[1.75rem] p-5 sm:p-7">
           <div
             aria-hidden
             className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.16),transparent_65%)]"
           />
-          <p className="relative mb-3 inline-flex items-center gap-2 rounded-full border border-yellow-400/25 bg-yellow-400/10 px-3.5 py-1 text-[11px] font-black tracking-widest text-yellow-300 uppercase">
+          <p className="ep-glass-chip relative mb-3 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-black tracking-widest text-yellow-200 uppercase">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
             AI gold &amp; forex signals
           </p>
@@ -213,14 +221,14 @@ export default function HomeDashboard({
             <button
               type="button"
               onClick={() => onOpenTab("chart")}
-              className="inline-flex h-12 items-center rounded-2xl border border-[#333333] bg-[#161616] px-6 font-black text-white transition hover:bg-[#1f1f1f] focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-glass-btn inline-flex h-12 items-center rounded-2xl px-6 font-black text-white transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               Premium chart
             </button>
             <button
               type="button"
               onClick={() => onOpenTab("stream")}
-              className="inline-flex h-12 items-center rounded-2xl border border-rose-400/40 bg-rose-500/10 px-6 font-black text-rose-200 transition hover:bg-rose-500/20 focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-glass-btn ep-glass-btn-rose inline-flex h-12 items-center rounded-2xl px-6 font-black text-rose-100 transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               Watch live
             </button>
@@ -232,7 +240,7 @@ export default function HomeDashboard({
               brief?.openSessions?.length ? `${brief.openSessions.join(" + ")} open` : "Sessions loading",
               "Honest public ledger",
             ].map((chip) => (
-              <span key={chip} className="ep-chip border border-[#262626] bg-[#161616] text-xs text-neutral-200">
+              <span key={chip} className="ep-chip ep-glass-chip text-xs text-neutral-100">
                 {chip}
               </span>
             ))}
@@ -240,7 +248,7 @@ export default function HomeDashboard({
         </section>
 
         {/* Big gold panel */}
-        <section className="relative overflow-hidden rounded-2xl border border-yellow-400/25 bg-gradient-to-br from-[#161616] via-[#111111] to-black p-5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.9)]">
+        <section className="ep-glass-panel ep-glass-strong ep-glass-gold relative overflow-hidden rounded-[1.75rem] p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.18em] text-neutral-400 uppercase">
@@ -274,7 +282,7 @@ export default function HomeDashboard({
               <polyline points={spark.pts} fill="none" stroke={spark.up ? "#34d399" : "#fb7185"} strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
             </svg>
           ) : (
-            <div className="ep-skeleton relative mt-3 h-16 rounded-xl" aria-hidden />
+            <div className="ep-skeleton ep-glass-inset relative mt-3 h-16 rounded-2xl" aria-hidden />
           )}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-neutral-400">
             <span>{spark ? `Range $${fmt(spark.min)} – $${fmt(spark.max)} · 15m` : "Loading real candles…"}</span>
@@ -289,15 +297,15 @@ export default function HomeDashboard({
                 Gold signal: {goldSignal.direction} @ {fmt(goldSignal.entry)} →
               </button>
             ) : (
-              <span className="rounded-full bg-[#161616] px-3 py-1 text-neutral-300">No gold signal right now — scanner waiting for quality</span>
+              <span className="ep-glass-chip rounded-full px-3 py-1 text-neutral-200">No gold signal right now — scanner waiting for quality</span>
             )}
           </div>
         </section>
       </div>
 
       {/* Active signals rolling bar */}
-      <div className="ep-ticker ep-rolling relative flex h-12 shrink-0 items-center overflow-hidden rounded-full">
-        <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-[#262626] bg-[#161616] px-3.5 text-[11px] font-black tracking-widest text-yellow-300 uppercase">
+      <div className="ep-ticker ep-rolling ep-glass-rolling relative flex h-12 shrink-0 items-center overflow-hidden rounded-full">
+        <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-white/15 bg-white/[0.07] px-3.5 text-[11px] font-black tracking-widest text-yellow-200 uppercase backdrop-blur-md">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
           Active
         </span>
@@ -312,7 +320,7 @@ export default function HomeDashboard({
                     key={`${s.id || sym}-${i}`}
                     type="button"
                     onClick={() => onOpenTab("signals")}
-                    className="ep-rolling-pill flex shrink-0 items-center gap-2 rounded-full border border-yellow-300/25 bg-gradient-to-b from-white/[0.06] to-black/70 px-3.5 py-1.5 text-xs font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-rolling-pill ep-glass-pill flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     {sym}
                     <span className={s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}>{s.direction}</span>
@@ -358,7 +366,7 @@ export default function HomeDashboard({
                     <button
                       type="button"
                       onClick={() => onOpenTab("signals")}
-                      className="ep-luxury-panel ep-luxury-lift w-full rounded-2xl p-3.5 text-left transition hover:border-yellow-300/60 focus-visible:outline-2 focus-visible:outline-yellow-300"
+                      className="ep-luxury-panel ep-glass-card ep-luxury-lift w-full rounded-[1.35rem] p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
                     >
                       <span className="flex items-center justify-between gap-2">
                         <span className="ep-gold-foil-text font-black tracking-wide">{sym}</span>
@@ -401,8 +409,8 @@ export default function HomeDashboard({
                   <p className="text-3xl font-black text-emerald-300 tabular-nums">{sentiment}%<span className="ml-1.5 text-xs text-neutral-400">buyers</span></p>
                   <p className="text-3xl font-black text-rose-300 tabular-nums">{100 - sentiment}%<span className="ml-1.5 text-xs text-neutral-400">sellers</span></p>
                 </div>
-                <div className="mt-3 flex h-3.5 overflow-hidden rounded-full bg-rose-500/70" role="img" aria-label={`${sentiment}% buyers, ${100 - sentiment}% sellers, estimated`}>
-                  <div className="h-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${sentiment}%` }} />
+                <div className="ep-glass-track mt-3 flex h-4 overflow-hidden rounded-full" role="img" aria-label={`${sentiment}% buyers, ${100 - sentiment}% sellers, estimated`}>
+                  <div className="h-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-300 shadow-[0_0_18px_rgba(52,211,153,0.65)] transition-[width] duration-700" style={{ width: `${sentiment}%` }} />
                 </div>
                 <p className="mt-3 text-xs leading-5 font-bold text-neutral-400">
                   {sentiment >= 55 ? "Buyers in control" : sentiment <= 45 ? "Sellers in control" : "Balanced — no side dominating"} on recent 15m gold candles.
@@ -427,7 +435,7 @@ export default function HomeDashboard({
                 { k: "TP protected", v: summary ? `${summary.protectedCount ?? 0} · +${fmt(summary.securedR)}R` : "—" },
                 { k: "Superseded", v: summary ? String(summary.supersededCount ?? 0) : "—" },
               ].map((s) => (
-                <div key={s.k} className="rounded-xl border border-[#262626] bg-[#161616] px-1 py-2.5">
+                <div key={s.k} className="ep-glass-inset rounded-2xl px-1 py-2.5">
                   <dd className="text-sm font-black text-yellow-300 tabular-nums">{s.v}</dd>
                   <dd className="mt-0.5 text-[10px] font-black tracking-wider text-neutral-400 uppercase">{s.k}</dd>
                 </div>
@@ -447,7 +455,7 @@ export default function HomeDashboard({
             {brief?.sessions?.length ? (
               <ul className="grid grid-cols-2 gap-2">
                 {brief.sessions.map((s) => (
-                  <li key={s.name} className={`rounded-xl border px-3 py-2.5 ${s.open ? "border-emerald-400/35 bg-emerald-500/[0.07]" : "border-[#262626] bg-[#161616]"}`}>
+                  <li key={s.name} className={`ep-glass-inset rounded-2xl px-3 py-2.5 ${s.open ? "ep-glass-inset-open" : ""}`}>
                     <p className="flex items-center gap-1.5 text-sm font-black">
                       <span aria-hidden className={`h-2 w-2 rounded-full ${s.open ? "animate-pulse bg-emerald-400" : "bg-neutral-600"}`} />
                       {s.name}
@@ -474,7 +482,7 @@ export default function HomeDashboard({
                 "One verdict: entry · SL · TP · grade",
               ].map((step, i) => (
                 <li key={step} className="flex items-center gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-yellow-400/15 text-[11px] font-black text-yellow-300">{i + 1}</span>
+                  <span className="ep-glass-chip flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-yellow-200">{i + 1}</span>
                   {step}
                 </li>
               ))}
@@ -495,7 +503,7 @@ export default function HomeDashboard({
               key={sym}
               type="button"
               onClick={() => onOpenTab("chart")}
-              className="flex h-12 items-center justify-between rounded-2xl border border-[#262626] bg-[#111111] px-4 text-sm font-black transition hover:border-yellow-400/40 focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-glass-price flex h-12 items-center justify-between rounded-2xl px-4 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               <span className="text-neutral-400">{sym}</span>
               <span className={`tabular-nums transition-colors duration-500 ${t?.dir === 1 ? "text-emerald-300" : t?.dir === -1 ? "text-rose-300" : "text-white"}`}>
@@ -506,7 +514,7 @@ export default function HomeDashboard({
         })}
       </div>
 
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-1 text-xs font-bold text-neutral-400">
+      <footer className="ep-glass-panel flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-full px-4 py-2.5 text-xs font-bold text-neutral-300 sm:px-5">
         <span className="flex items-center gap-2">
           <LogoMark size={22} /> EasyPips AI — educational analysis only, not financial advice.
         </span>

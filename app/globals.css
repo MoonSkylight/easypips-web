@@ -522,3 +522,56 @@ input[type="range"].ep-range::-moz-range-thumb{border-color:#0a0a0a}
   .ep-rolling-viewport{overflow-x:auto;mask-image:none;-webkit-mask-image:none;scrollbar-width:none}
   .ep-rolling-viewport::-webkit-scrollbar{display:none}
 }
+
+/* ---- HOME GLASS THEME: luxury glassmorphism on the black base ----
+   Frosted translucent panels over ambient gold/emerald orbs.
+   Scoped to the home tab (.ep-home-glass) so other tabs keep the
+   black Render style. Blur is reduced on small screens for
+   mobile performance; solid fallback where backdrop-filter
+   is unsupported. */
+.ep-home-glass{--ep-glass-bg:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 42%,rgba(10,10,10,.38));--ep-glass-border:rgba(255,255,255,.16);--ep-glass-blur:blur(20px) saturate(1.55)}
+.ep-glass-orb{position:absolute;border-radius:9999px;filter:blur(70px);will-change:transform}
+.ep-glass-orb-gold{top:-12rem;left:-8rem;width:34rem;height:34rem;background:radial-gradient(circle,rgba(250,204,21,.34),rgba(245,158,11,.12) 55%,transparent 72%)}
+.ep-glass-orb-emerald{top:16%;right:-12rem;width:30rem;height:30rem;background:radial-gradient(circle,rgba(52,211,153,.26),rgba(20,184,166,.10) 55%,transparent 72%)}
+.ep-glass-orb-white{bottom:-14rem;left:34%;width:28rem;height:28rem;background:radial-gradient(circle,rgba(255,255,255,.13),transparent 68%)}
+.ep-glass-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:52px 52px;mask-image:radial-gradient(ellipse at 50% 28%,black 25%,transparent 80%);-webkit-mask-image:radial-gradient(ellipse at 50% 28%,black 25%,transparent 80%)}
+@keyframes ep-glass-drift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(4rem,2.5rem,0) scale(1.12)}}
+.ep-glass-drift{animation:ep-glass-drift 22s ease-in-out infinite}
+.ep-glass-drift-rev{animation-direction:reverse;animation-duration:28s}
+.ep-glass-panel{position:relative;border:1px solid var(--ep-glass-border);background:var(--ep-glass-bg);box-shadow:0 24px 60px -28px rgba(0,0,0,.92),inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.05),inset 1px 0 0 rgba(255,255,255,.06);backdrop-filter:var(--ep-glass-blur);-webkit-backdrop-filter:var(--ep-glass-blur)}
+.ep-glass-panel::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(118deg,rgba(255,255,255,.14),transparent 34%,transparent 72%,rgba(250,204,21,.07));pointer-events:none}
+.ep-glass-strong{background:linear-gradient(150deg,rgba(255,255,255,.16),rgba(255,255,255,.06) 40%,rgba(10,10,10,.42));border-color:rgba(255,255,255,.22);box-shadow:0 34px 80px -32px rgba(0,0,0,.95),0 0 60px -30px rgba(250,204,21,.45),inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(255,255,255,.06)}
+.ep-glass-gold{border-color:rgba(250,204,21,.38);box-shadow:0 34px 80px -32px rgba(0,0,0,.95),0 0 70px -26px rgba(250,204,21,.55),inset 0 1px 0 rgba(253,230,138,.38),inset 0 -1px 0 rgba(250,204,21,.10)}
+.ep-glass-chip{border:1px solid rgba(255,255,255,.18);background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 10px 24px -16px rgba(0,0,0,.9);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4)}
+.ep-glass-btn{border:1px solid rgba(255,255,255,.20);background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.26),0 16px 36px -20px rgba(0,0,0,.95);backdrop-filter:blur(14px) saturate(1.45);-webkit-backdrop-filter:blur(14px) saturate(1.45)}
+.ep-glass-btn:hover{background:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,.09));border-color:rgba(250,204,21,.45);transform:translateY(-1px)}
+.ep-glass-btn-rose{border-color:rgba(251,113,133,.42);background:linear-gradient(160deg,rgba(244,63,94,.26),rgba(244,63,94,.08))}
+.ep-glass-btn-rose:hover{background:linear-gradient(160deg,rgba(244,63,94,.38),rgba(244,63,94,.14));border-color:rgba(251,113,133,.65)}
+.ep-glass-inset{border:1px solid rgba(255,255,255,.13);background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -12px 24px -18px rgba(0,0,0,.9);backdrop-filter:blur(10px) saturate(1.35);-webkit-backdrop-filter:blur(10px) saturate(1.35)}
+.ep-glass-inset-open{border-color:rgba(52,211,153,.42);background:linear-gradient(160deg,rgba(52,211,153,.20),rgba(52,211,153,.05));box-shadow:inset 0 1px 0 rgba(167,243,208,.30),0 0 30px -14px rgba(52,211,153,.65)}
+.ep-glass-card{background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.045) 45%,rgba(5,5,5,.42));border-color:rgba(255,255,255,.18);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5)}
+.ep-glass-card:hover{border-color:rgba(250,204,21,.62);box-shadow:0 30px 64px -30px rgba(0,0,0,.95),0 0 44px -18px rgba(250,204,21,.55),inset 0 1px 0 rgba(255,255,255,.28)}
+.ep-glass-rolling{border-color:rgba(255,255,255,.18);background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04) 45%,rgba(5,5,5,.45));box-shadow:0 24px 56px -28px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.24);backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5)}
+.ep-glass-rolling::before{background:linear-gradient(90deg,rgba(5,5,5,.72),transparent)}
+.ep-glass-rolling::after{background:linear-gradient(270deg,rgba(5,5,5,.72),transparent)}
+.ep-glass-pill{border:1px solid rgba(255,255,255,.20);background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.26);backdrop-filter:blur(10px) saturate(1.4);-webkit-backdrop-filter:blur(10px) saturate(1.4)}
+.ep-glass-track{border:1px solid rgba(255,255,255,.16);background:linear-gradient(90deg,rgba(52,211,153,.14),rgba(244,63,94,.55));box-shadow:inset 0 2px 6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.22)}
+.ep-glass-price{border:1px solid rgba(255,255,255,.16);background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 18px 40px -26px rgba(0,0,0,.95);backdrop-filter:blur(14px) saturate(1.45);-webkit-backdrop-filter:blur(14px) saturate(1.45)}
+.ep-glass-price:hover{border-color:rgba(250,204,21,.52);background:linear-gradient(160deg,rgba(255,255,255,.19),rgba(255,255,255,.07));transform:translateY(-1px)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .ep-glass-panel,.ep-glass-strong,.ep-glass-card,.ep-glass-rolling,.ep-glass-price{background:linear-gradient(160deg,#1c1c1c,#101010)}
+  .ep-glass-chip,.ep-glass-btn,.ep-glass-inset,.ep-glass-pill{background:#1a1a1a}
+}
+@media (max-width:640px){
+  .ep-home-glass{--ep-glass-blur:blur(11px) saturate(1.35)}
+  .ep-glass-orb{filter:blur(46px);opacity:.75}
+  .ep-glass-orb-gold{width:20rem;height:20rem}
+  .ep-glass-orb-emerald{width:18rem;height:18rem}
+  .ep-glass-orb-white{display:none}
+  .ep-glass-chip,.ep-glass-pill,.ep-glass-inset{backdrop-filter:blur(7px) saturate(1.25);-webkit-backdrop-filter:blur(7px) saturate(1.25)}
+}
+@media (prefers-reduced-motion:reduce){
+  .ep-glass-drift{animation:none!important}
+  .ep-glass-btn,.ep-glass-price{transition:none}
+  .ep-glass-btn:hover,.ep-glass-price:hover{transform:none}
+}
