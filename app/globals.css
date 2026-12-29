@@ -338,3 +338,55 @@ input[type="range"].ep-range {
 .ep-app ::-webkit-scrollbar-thumb{background:linear-gradient(#facc15,#34d399);border-radius:999px;border:2px solid var(--ep-bg)}
 .ep-app ::-webkit-scrollbar-track{background:rgba(255,255,255,.04)}
 @media (prefers-reduced-motion:reduce){.ep-btn-gold,.ep-btn-ghost,.ep-nav-link{transition:none}.ep-btn-gold:hover,.ep-btn-ghost:hover,.ep-nav-link:hover{transform:none}}
+
+/* ---- Landing animated background: aurora + grid ---- */
+@keyframes ep-aurora-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+  33% { transform: translate3d(6vw, 4vh, 0) scale(1.15) rotate(8deg); }
+  66% { transform: translate3d(-4vw, 7vh, 0) scale(0.94) rotate(-6deg); }
+}
+.ep-aurora {
+  position: absolute;
+  width: 62vw;
+  height: 62vw;
+  max-width: 900px;
+  max-height: 900px;
+  border-radius: 9999px;
+  filter: blur(90px);
+  will-change: transform;
+  animation: ep-aurora-drift 26s ease-in-out infinite;
+}
+.ep-aurora-gold {
+  top: -28vw;
+  left: -14vw;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.20), transparent 65%);
+}
+.ep-aurora-emerald {
+  top: 22%;
+  right: -24vw;
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.16), transparent 65%);
+  animation-duration: 32s;
+  animation-direction: reverse;
+}
+.ep-aurora-violet {
+  bottom: -30vw;
+  left: 26%;
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.10), transparent 65%);
+  animation-duration: 38s;
+}
+@keyframes ep-grid-pan {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 56px, 56px 0; }
+}
+.ep-bg-grid {
+  background-image:
+    linear-gradient(rgba(250, 204, 21, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(250, 204, 21, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 32%, black 30%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 32%, black 30%, transparent 78%);
+  animation: ep-grid-pan 14s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ep-aurora, .ep-bg-grid { animation: none !important; }
+}

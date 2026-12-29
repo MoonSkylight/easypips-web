@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLivePrices, useAnimatedPrice } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
-import CircleSignalCard from "../signals/CircleSignalCard";
+import RoundedSquareSignalCard from "../signals/CircleSignalCard";
 import ResultsGeneral from "./ResultsGeneral";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
@@ -580,7 +580,7 @@ export default function LiveSignalsExperience({
               )
               .map((s, i) => (
                 <div key={signalKey(s)}>
-                  <CircleSignalCard
+                  <RoundedSquareSignalCard
                     s={s}
                     variant="upcoming"
                     index={i}
@@ -656,7 +656,7 @@ export default function LiveSignalsExperience({
           )}
           <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {protectedSignals.map((s, i) => (
-              <CircleSignalCard
+              <RoundedSquareSignalCard
                 key={`protected-${signalKey(s)}`}
                 s={s}
                 index={i}
@@ -664,7 +664,7 @@ export default function LiveSignalsExperience({
               />
             ))}
             {closed.slice(0, 6).map((s, i) => (
-              <CircleSignalCard key={signalKey(s)} s={s} variant="closed" index={i} />
+              <RoundedSquareSignalCard key={signalKey(s)} s={s} variant="closed" index={i} />
             ))}
           </div>
         </section>
@@ -787,7 +787,7 @@ function SignalCard({
   }
 
   return (
-    <CircleSignalCard
+    <RoundedSquareSignalCard
       id={`signal-${signalKey(s)}`}
       s={s}
       index={index}
