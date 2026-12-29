@@ -227,23 +227,23 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       id={`ep-panel-${id}`}
       aria-labelledby={`ep-tab-${id}`}
       hidden={tab !== id}
-      className={`ep-panel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${tab === id ? "flex flex-col" : "hidden"}`}
+      className={`ep-panel ep-panel-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain ${tab === id ? "flex flex-col" : "hidden"}`}
     >
       {children}
     </section>
   );
 
   return (
-    <div className="relative isolate flex h-screen flex-col overflow-hidden bg-[#0a0a0a] text-white supports-[height:100dvh]:h-dvh">
+    <div className="ep-site ep-app relative isolate flex h-screen flex-col overflow-hidden bg-[#0a0a0a] text-white supports-[height:100dvh]:h-dvh">
       <LandingBackground reduced={reduced} />
 
       {/* Fixed header */}
-      <header className="relative z-20 shrink-0 border-b border-neutral-300/15 bg-[#0a0a0a]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
+      <header className="ep-site-header relative z-20 shrink-0 border-b border-neutral-300/15 bg-[#0a0a0a]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <button
             type="button"
             onClick={() => openTab("home")}
-            className="flex h-11 shrink-0 items-center gap-2.5 rounded-xl pr-1 text-lg font-black tracking-tight focus-visible:outline-2 focus-visible:outline-yellow-300"
+            className="ep-logo flex h-11 shrink-0 items-center gap-2.5 rounded-xl pr-1 text-lg font-black tracking-tight focus-visible:outline-2 focus-visible:outline-yellow-300"
             aria-label="EasyPips AI home"
           >
             <LogoMark size={38} />
@@ -282,7 +282,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       </header>
 
       {/* Panels: only the open tab shows; each scrolls internally. */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <main className="ep-site-main relative z-10 flex min-h-0 flex-1 flex-col">
         {panel(
           "home",
           <HomeDashboard onOpenTab={openTab} reduced={reduced} />
@@ -345,7 +345,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="EasyPips sections"
-        className="relative z-20 shrink-0 border-t border-neutral-300/15 bg-[#0a0a0a]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
+        className="ep-bottom-nav relative z-20 shrink-0 border-t border-neutral-300/15 bg-[#0a0a0a]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
       >
         <div role="tablist" aria-label="Open a section" className="ep-no-scrollbar ep-fade-x flex snap-x snap-mandatory overflow-x-auto px-2 py-2">
           {TABS.map((t, i) => (
