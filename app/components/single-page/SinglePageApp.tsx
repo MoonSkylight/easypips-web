@@ -28,8 +28,6 @@ const TABS = [
   { id: "results", label: "Results", icon: "🏆" },
   { id: "chart", label: "Chart", icon: "📊" },
   { id: "stream", label: "Live Stream", icon: "📺" },
-  { id: "dashboard", label: "Dashboard", icon: "▦" },
-  { id: "performance", label: "Performance", icon: "📈" },
   { id: "brokers", label: "Brokers", icon: "🤝" },
   { id: "help", label: "Help", icon: "?" },
 ] as const;
@@ -43,8 +41,8 @@ const ROUTE_TO_TAB: Record<string, TabId> = {
   "/live-signals": "signals",
   "/chart": "chart",
   "/live-stream": "stream",
-  "/dashboard": "dashboard",
-  "/performance": "performance",
+  "/dashboard": "home",
+  "/performance": "results",
   "/help-center": "help",
   "/client/brokers": "brokers",
   "/onboarding": "home",
@@ -58,17 +56,27 @@ const HASH_TO_TAB: Record<string, TabId> = {
   "results-ledger": "results",
   results: "results",
   stream: "stream",
-  dashboard: "dashboard",
-  performance: "performance",
+  dashboard: "home",
+  performance: "results",
   brokers: "brokers",
   faq: "help",
   help: "help",
 };
 
+/* Removed duplicate tabs: old ?tab= links land on their replacement. */
+const LEGACY_TAB_ALIAS: Record<string, TabId> = {
+  dashboard: "home",
+  performance: "results",
+};
+function normalizeTab(value?: string): TabId {
+  if (value && LEGACY_TAB_ALIAS[value]) return LEGACY_TAB_ALIAS[value];
+  return value && TAB_IDS.includes(value) ? (value as TabId) : "home";
+}
+
 function tabFromLocation(): TabId {
   if (typeof window === "undefined") return "home";
   const q = new URLSearchParams(window.location.search).get("tab");
-  if (q && TAB_IDS.includes(q)) return q as TabId;
+  if (q) return normalizeTab(q);
   const h = window.location.hash.replace("#", "");
   if (h && HASH_TO_TAB[h]) return HASH_TO_TAB[h];
   return "home";
@@ -154,8 +162,8 @@ function ResultsPanel() {
 
 export default function SinglePageApp({ initialTab = "home" }: { initialTab?: string } = {}) {
   const reduced = usePrefersReducedMotion();
-  const [tab, setTab] = useState<TabId>(TAB_IDS.includes(initialTab) ? (initialTab as TabId) : "home");
-  const [visited, setVisited] = useState<Set<TabId>>(() => new Set<TabId>(["home", "signals", ...(TAB_IDS.includes(initialTab) ? [initialTab as TabId] : [])]));
+  const [tab, setTab] = useState<TabId>(() => normalizeTab(initialTab));
+  const [visited, setVisited] = useState<Set<TabId>>(() => new Set<TabId>(["home", "signals", normalizeTab(initialTab)]));
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const openTab = useCallback((next: TabId, push = true) => {
@@ -217,8 +225,6 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
     tabRefs.current[next]?.focus();
   };
 
-  const shellPage =
-    tab === "performance" ? "performance" : tab === "help" ? "help-center" : "dashboard";
 
   const panel = (id: TabId, children: React.ReactNode) => (
     <section
@@ -313,12 +319,13 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
             </div>
           )}
 
-        {/* One shell instance serves Dashboard / Performance / Help. */}
-        {(tab === "dashboard" || tab === "performance" || tab === "help") &&
+        {/* Shell serves Help only; Dashboard/Performance were duplicates
+            of Home/Results and were removed. */}
+        {tab === "help" &&
           panel(
             tab,
             <div className="mx-auto max-w-7xl px-3 py-3 sm:px-6">
-              <EasyPipsShell page={shellPage} embedded />
+              <EasyPipsShell page="help-center" embedded />
               {tab === "help" && (
                 <div className="mx-auto mt-8 max-w-4xl pb-10">
                   <h2 className="mb-4 text-center text-3xl font-black">Questions, answered straight</h2>

@@ -14,7 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/?tab=results", changeFrequency: "daily", priority: 0.85 },
     { path: "/?tab=stream", changeFrequency: "daily", priority: 0.8 },
     { path: "/pricing", changeFrequency: "weekly", priority: 0.9 },
-    { path: "/?tab=performance", changeFrequency: "daily", priority: 0.8 },
     { path: "/?tab=help", changeFrequency: "monthly", priority: 0.6 },
     { path: "/legal/disclaimer", changeFrequency: "yearly", priority: 0.3 },
     { path: "/legal/terms", changeFrequency: "yearly", priority: 0.3 },

@@ -221,7 +221,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
           <nav aria-label="Live stream" className="flex flex-wrap gap-2 text-sm font-black">
             <Link href="/live-signals" className="ep-btn-ghost text-sm">Live Signals</Link>
             {FREE_MODE ? <Link href="/live-signals" className="ep-btn-ghost text-sm">Free Signals</Link> : <Link href="/pricing" className="ep-btn-ghost text-sm">Buy Coins</Link>}
-            <Link href="/dashboard" className="ep-btn-gold text-sm">Dashboard</Link>
+            <Link href="/?tab=results" className="ep-btn-gold text-sm">Results</Link>
           </nav>
         </div>
         )}

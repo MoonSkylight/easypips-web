@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/* Single-page app: this section lives in a tab on the home page. */
+/* Performance was a duplicate of Results and was removed. */
 export default function Page() {
-  redirect("/?tab=performance");
+  redirect("/?tab=results");
 }
