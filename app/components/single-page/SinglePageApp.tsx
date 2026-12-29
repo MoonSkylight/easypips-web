@@ -25,8 +25,8 @@ const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.co
 const TABS = [
   { id: "home", label: "Home", icon: "⌂" },
   { id: "signals", label: "Live Signals", icon: "⚡" },
-  { id: "chart", label: "Chart", icon: "📊" },
   { id: "results", label: "Results", icon: "🏆" },
+  { id: "chart", label: "Chart", icon: "📊" },
   { id: "stream", label: "Live Stream", icon: "📺" },
   { id: "dashboard", label: "Dashboard", icon: "▦" },
   { id: "performance", label: "Performance", icon: "📈" },
@@ -239,24 +239,22 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
 
       {/* Fixed header */}
       <header className="ep-site-header relative z-20 shrink-0 border-b border-neutral-300/15 bg-[#0a0a0a]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-[1600px] flex-nowrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 lg:px-6">
           <button
             type="button"
             onClick={() => openTab("home")}
-            className="ep-logo flex h-11 shrink-0 items-center gap-2.5 rounded-xl pr-1 text-lg font-black tracking-tight focus-visible:outline-2 focus-visible:outline-yellow-300"
+            className="ep-logo flex h-11 shrink-0 items-center gap-2 rounded-xl pr-1 text-base font-black tracking-tight xl:text-lg focus-visible:outline-2 focus-visible:outline-yellow-300"
             aria-label="EasyPips AI home"
           >
-            <LogoMark size={38} />
-            <span>
+            <LogoMark size={36} />
+            <span className="hidden whitespace-nowrap lg:inline">
               Easy<span className="text-yellow-300">Pips</span>{" "}
               <span className="text-neutral-300">AI</span>
             </span>
           </button>
-        </div>
-
-        {/* Desktop / tablet tab bar */}
-        <nav aria-label="EasyPips sections" className="mx-auto hidden max-w-7xl px-4 pb-2.5 sm:px-6 md:block">
-          <div role="tablist" aria-label="Open a section" className="ep-tabbar">
+          {/* Desktop / tablet tab bar: same single line as logo + Home */}
+          <nav aria-label="EasyPips sections" className="hidden min-w-0 flex-1 md:block">
+            <div role="tablist" aria-label="Open a section" className="ep-tabbar ep-no-scrollbar flex-nowrap overflow-x-auto">
             {TABS.map((t, i) => (
               <button
                 key={t.id}
@@ -271,14 +269,15 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => openTab(t.id)}
                 onKeyDown={(e) => onTabKeyDown(e, i)}
-                className="ep-tab focus-visible:outline-2 focus-visible:outline-yellow-300"
+                className="ep-tab h-10 shrink-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-yellow-300 xl:px-3.5 xl:text-[13px]"
               >
-                <span aria-hidden className="hidden text-[15px] leading-none lg:inline">{t.icon}</span>
+                <span aria-hidden className="hidden text-[14px] leading-none xl:inline">{t.icon}</span>
                 {t.label}
               </button>
             ))}
-          </div>
-        </nav>
+            </div>
+          </nav>
+        </div>
       </header>
 
       {/* Panels: only the open tab shows; each scrolls internally. */}
