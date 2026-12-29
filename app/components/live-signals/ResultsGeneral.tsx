@@ -347,14 +347,14 @@ export default function ResultsGeneral({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search pair…"
-              className="h-11 w-36 rounded-xl border border-violet-300/25 bg-[#120826]/80 px-3 text-sm font-bold text-white placeholder:text-slate-500 focus:border-yellow-300/60 focus:outline-none"
+              className="h-11 w-36 rounded-xl border border-neutral-300/25 bg-[#0a0a0a]/80 px-3 text-sm font-bold text-white placeholder:text-slate-500 focus:border-yellow-300/60 focus:outline-none"
             />
             <label className="sr-only" htmlFor="results-sort">Sort results</label>
             <select
               id="results-sort"
               value={sort}
               onChange={(e) => setSort(e.target.value as SortId)}
-              className="h-11 rounded-xl border border-violet-300/25 bg-[#120826]/80 px-3 text-sm font-bold text-white focus:border-yellow-300/60 focus:outline-none"
+              className="h-11 rounded-xl border border-neutral-300/25 bg-[#0a0a0a]/80 px-3 text-sm font-bold text-white focus:border-yellow-300/60 focus:outline-none"
             >
               {SORTS.map((s) => (
                 <option key={s.id} value={s.id}>{s.label}</option>
@@ -364,7 +364,7 @@ export default function ResultsGeneral({
         </div>
 
         {/* All-signals table */}
-        <div className="ep-panel-scroll mt-3 overflow-x-auto rounded-2xl border border-violet-300/20 bg-black/30 shadow-[0_18px_45px_-28px_rgba(0,0,0,0.9)] backdrop-blur">
+        <div className="ep-panel-scroll mt-3 overflow-x-auto rounded-2xl border border-neutral-300/20 bg-black/30 shadow-[0_18px_45px_-28px_rgba(0,0,0,0.9)] backdrop-blur">
           <table className="w-full min-w-[860px] text-left text-sm">
             <caption className="sr-only">All EasyPips signals and their results</caption>
             <thead>
@@ -573,7 +573,7 @@ function RCurve({ closedRows }: { closedRows: Row[] }) {
         <path d={area} fill="url(#ep-r-area)" />
         <path d={line} fill="none" stroke={stroke} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {values.map((v, i) => (
-          <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 5 : 3.5} fill="#1a0b38" stroke={stroke} strokeWidth="2.5" />
+          <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 5 : 3.5} fill="#111111" stroke={stroke} strokeWidth="2.5" />
         ))}
         <text x={PAD} y={14} fill="#94a3b8" fontSize="12" fontWeight="800">{fmtR(max)}</text>
         <text x={PAD} y={H - 4} fill="#94a3b8" fontSize="12" fontWeight="800">{fmtR(min)}</text>

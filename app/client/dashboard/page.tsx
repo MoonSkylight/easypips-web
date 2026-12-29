@@ -31,7 +31,7 @@ export default function ClientDashboardPage() {
 
   if (!ready) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#05070D] text-white">
+      <main className="flex min-h-screen items-center justify-center bg-[#000000] text-white">
         <p className="text-slate-400">Loading client dashboard...</p>
       </main>
     );

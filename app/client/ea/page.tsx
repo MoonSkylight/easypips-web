@@ -29,11 +29,11 @@ export default function ClientEAPage() {
   }, [router]);
 
   if (loading) {
-    return <main className="flex min-h-screen items-center justify-center bg-[#05070D] text-white">Loading EA access...</main>;
+    return <main className="flex min-h-screen items-center justify-center bg-[#000000] text-white">Loading EA access...</main>;
   }
 
   return (
-    <main className="min-h-screen bg-[#05070D] p-6 text-white">
+    <main className="min-h-screen bg-[#000000] p-6 text-white">
       <div className="mx-auto max-w-3xl rounded-3xl border border-white/10 bg-white/[0.04] p-8">
         <h1 className="text-4xl font-black text-yellow-300">EA Access</h1>
 

@@ -295,7 +295,7 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
         if (p.y < 0 || p.y > height) p.vy *= -1;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.gold ? "rgba(250,204,21,0.75)" : "rgba(167,139,250,0.7)";
+        ctx.fillStyle = p.gold ? "rgba(250,204,21,0.75)" : "rgba(255,255,255,0.7)";
         ctx.fill();
       }
       const linkDist = width < 640 ? 90 : 120;
@@ -310,7 +310,7 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = `rgba(167,139,250,${0.16 * (1 - distSq / (linkDist * linkDist))})`;
+            ctx.strokeStyle = `rgba(255,255,255,${0.16 * (1 - distSq / (linkDist * linkDist))})`;
             ctx.stroke();
           }
         }
@@ -346,13 +346,13 @@ export function LandingBackground({ reduced }: { reduced: boolean }) {
         style={{ transform: "translate3d(calc(var(--ep-px, 0) * -34px), calc(var(--ep-py, 0) * -22px), 0)" }}
       />
       <div
-        className="absolute bottom-[-10%] left-[32%] h-80 w-80 rounded-full bg-violet-500/[0.20] blur-3xl"
+        className="absolute bottom-[-10%] left-[32%] h-80 w-80 rounded-full bg-neutral-500/[0.20] blur-3xl"
         style={{ transform: "translate3d(calc(var(--ep-px, 0) * 18px), calc(var(--ep-py, 0) * -14px), 0)" }}
       />
       {/* canvas: particles + candles + chart line */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-70" />
       {/* vignette so content always wins */}
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(18,8,38,0.72)_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(10,10,10,0.72)_100%)]" />
     </div>
   );
 }
@@ -688,7 +688,7 @@ export function Ticker({ reduced }: { reduced: boolean }) {
   );
 
   return (
-    <section aria-label="Live prices from the EasyPips API" className="border-y border-violet-300/15 bg-[#0d0520]/80 backdrop-blur">
+    <section aria-label="Live prices from the EasyPips API" className="border-y border-neutral-300/15 bg-[#000000]/80 backdrop-blur">
       <div className="ep-ticker ep-fade-x relative flex h-12 items-center overflow-hidden">
         {state === "live" ? (
           <div className={`flex w-max ${reduced ? "" : "ep-ticker-track"}`}>
@@ -791,7 +791,7 @@ function ScanStory() {
             </g>
             {active === SCAN_STEPS.length - 1 && (
               <g>
-                <rect x="372" y="196" width="128" height="44" rx="14" fill="rgba(167,139,250,0.28)" stroke="rgba(52,211,153,0.6)" />
+                <rect x="372" y="196" width="128" height="44" rx="14" fill="rgba(255,255,255,0.28)" stroke="rgba(52,211,153,0.6)" />
                 <text x="436" y="224" textAnchor="middle" fill="#6ee7b7" fontSize="19" fontWeight="900">
                   VERDICT
                 </text>
@@ -965,7 +965,7 @@ function ScrollProgress() {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-gradient-to-r from-yellow-300 via-violet-400 to-cyan-300"
+      className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-gradient-to-r from-yellow-300 via-neutral-400 to-cyan-300"
       style={{ transform: `scaleX(${progress})` }}
     />
   );
@@ -2206,8 +2206,8 @@ function SiteNav() {
     <header
       className={`sticky top-0 z-50 border-b backdrop-blur-xl transition-all duration-300 ${
         scrolled
-          ? "border-yellow-400/20 bg-[#120826]/92 shadow-[0_18px_45px_-20px_rgba(0,0,0,0.9)]"
-          : "border-white/10 bg-[#120826]/85"
+          ? "border-yellow-400/20 bg-[#0a0a0a]/92 shadow-[0_18px_45px_-20px_rgba(0,0,0,0.9)]"
+          : "border-white/10 bg-[#0a0a0a]/85"
       }`}
     >
       <nav
@@ -2345,7 +2345,7 @@ export default function LandingPage() {
     <main
       ref={mainRef}
       onMouseMove={onPointerMove}
-      className="relative isolate min-h-screen overflow-x-clip bg-[#120826] text-white"
+      className="relative isolate min-h-screen overflow-x-clip bg-[#0a0a0a] text-white"
     >
       <LandingBackground reduced={reduced} />
       <ScrollProgress />
@@ -2371,7 +2371,7 @@ export default function LandingPage() {
               style={{ animationDelay: "110ms" }}
             >
               <WordReveal text="Trade gold with a" />{" "}
-              <span className="ep-animated-gradient bg-gradient-to-r from-yellow-300 via-violet-300 to-cyan-300 bg-clip-text text-transparent">
+              <span className="ep-animated-gradient bg-gradient-to-r from-yellow-300 via-neutral-300 to-cyan-300 bg-clip-text text-transparent">
                 clear plan,
               </span>{" "}
               <WordReveal text="not a guess." />
@@ -2446,7 +2446,7 @@ export default function LandingPage() {
             <div className="relative mx-auto -mb-10 w-52 sm:w-64">
               <div
                 aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(167,139,250,0.28)_55%,transparent_72%)] blur-2xl"
+                className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.45),rgba(255,255,255,0.28)_55%,transparent_72%)] blur-2xl"
               />
               <Image
                 src="/easypips-bull-logo.svg"

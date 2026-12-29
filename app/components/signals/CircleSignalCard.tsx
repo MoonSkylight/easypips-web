@@ -359,7 +359,7 @@ export default function RoundedSquareSignalCard({
                 cx={m.cx}
                 cy={m.cy}
                 r="2"
-                fill={m.hit ? "#34d399" : "#1a0b38"}
+                fill={m.hit ? "#34d399" : "#111111"}
                 stroke={m.hit ? "#a7f3d0" : "rgba(250,204,21,0.7)"}
                 strokeWidth="0.8"
                 vectorEffect="non-scaling-stroke"
@@ -378,7 +378,7 @@ export default function RoundedSquareSignalCard({
                 ? `Progress toward stop loss: ${Math.round(prog.fraction * 100)}%`
                 : `Progress toward take profit: ${Math.round(prog.fraction * 100)}%`
           }
-          className="absolute inset-[3.2%] flex flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-b from-[#24104d] via-[#1d0b3d] to-[#120826] px-[7%] py-[6%] text-center shadow-inner"
+          className="absolute inset-[3.2%] flex flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-b from-[#161616] via-[#111111] to-[#0a0a0a] px-[7%] py-[6%] text-center shadow-inner"
         >
           <div
             aria-hidden
