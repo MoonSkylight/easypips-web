@@ -88,23 +88,9 @@ html {
   }
 }
 
-@keyframes ep-flash-up {
-  0% {
-    background-color: rgba(52, 211, 153, 0.28);
-  }
-  100% {
-    background-color: transparent;
-  }
-}
-
-@keyframes ep-flash-down {
-  0% {
-    background-color: rgba(251, 113, 133, 0.28);
-  }
-  100% {
-    background-color: transparent;
-  }
-}
+/* Price direction is shown by a gentle colour transition only.
+   The old background-flash keyframes restarted on every tick and
+   read as flicker on the moving ticker, so they were removed. */
 
 .ep-hero-in {
   opacity: 0;
@@ -167,12 +153,9 @@ html {
   animation: ep-float 6s ease-in-out infinite;
 }
 
-.ep-flash-up {
-  animation: ep-flash-up 0.9s ease-out;
-}
-
+.ep-flash-up,
 .ep-flash-down {
-  animation: ep-flash-down 0.9s ease-out;
+  transition: color 0.5s ease;
 }
 
 .ep-card-lift {
@@ -315,9 +298,7 @@ input[type="range"].ep-range {
   .ep-cta-shine::after,
   .ep-live-dot,
   .ep-scan-bar,
-  .ep-float,
-  .ep-flash-up,
-  .ep-flash-down {
+  .ep-float {
     animation: none !important;
   }
 
