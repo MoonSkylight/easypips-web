@@ -471,7 +471,7 @@ export default function LiveSignalsExperience({
           <h3 className="text-sm font-black uppercase tracking-[0.2em] text-cyan-200">
             Publishing soon ({upcoming.length})
           </h3>
-          <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-5 xl:grid-cols-2">
             {[...upcoming]
               .sort(
                 (a, b) =>
@@ -498,7 +498,7 @@ export default function LiveSignalsExperience({
 
       {/* Signals */}
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading signals">
+        <div className="grid gap-5 xl:grid-cols-2" aria-label="Loading signals">
           {[0, 1, 2].map((i) => (
             <div key={i} className="mx-auto aspect-square w-[min(92vw,360px)] animate-pulse rounded-full border border-white/10 bg-white/[0.04]" />
           ))}
@@ -512,7 +512,7 @@ export default function LiveSignalsExperience({
           </p>
         </section>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 xl:grid-cols-2">
           {visible.map((s, i) => (
             <SignalCard
               key={signalKey(s)}
@@ -664,61 +664,50 @@ export default function LiveSignalsExperience({
         {loadError && <p className="mt-3 text-sm font-bold text-yellow-200">{loadError}</p>}
       </section>
 
-      {/* Automatic popups */}
-      <div className="pointer-events-none fixed bottom-24 right-3 z-[60] flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2 sm:right-5" aria-live="polite">
+      {/* Automatic popups — same Option 5 ticket box as the cards */}
+      <div className="pointer-events-none fixed bottom-24 right-3 z-[60] flex w-[calc(100vw-1.5rem)] max-w-[560px] flex-col gap-2 sm:right-5" aria-live="polite">
         {popups.map((p) => {
           const s = p.signal;
-          const buy = String(s.direction || "").toUpperCase().includes("BUY");
           const locked = isLocked(s, isPremium, unlockedSignals);
           return (
-            <article
-              key={p.key}
-              className="ep-popup-in pointer-events-auto overflow-hidden rounded-3xl border border-yellow-300/40 bg-[#111111]/95 shadow-2xl shadow-yellow-500/20 backdrop-blur-xl"
-            >
-              <div className="h-1 bg-gradient-to-r from-yellow-300 via-yellow-400 to-emerald-300" />
-              <div className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-300">
-                    {p.kind === "new" ? "⚡" : "🏁"} {p.title}
-                  </p>
-                  <button
-                    type="button"
-                    aria-label="Dismiss popup"
-                    onClick={() => setPopups((prev) => prev.filter((x) => x.key !== p.key))}
-                    className="rounded-lg bg-white/10 px-2 py-0.5 text-sm font-black text-white hover:bg-white/20"
-                  >
-                    ×
-                  </button>
-                </div>
-                <p className="mt-2 text-xl font-black text-white">
-                  {s.symbol || s.pair_name}{" "}
-                  <span className={buy ? "text-emerald-300" : "text-rose-300"}>{s.direction}</span>
-                  <span
-                    className="ml-2 rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-0.5 align-middle text-[11px] font-black text-yellow-200"
-                    title="Setup Score is setup quality out of 100 — not a win probability."
-                  >
-                    Grade {gradeOf(s)}{num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score) !== null ? ` · Setup Score ${num(s.setupScore ?? s.confidenceScore ?? s.confidence ?? s.score)}/100` : ""}
-                  </span>
+            <div key={p.key} className="ep-popup-in pointer-events-auto relative">
+              <div className="mb-1.5 flex items-center justify-between px-1">
+                <p className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-300">
+                  {p.kind === "new" ? "⚡" : "🏁"} {p.title}
                 </p>
-                {locked ? (
-                  <p className="mt-2 text-sm text-slate-300">Entry, SL and TP hidden — unlock with coins to reveal.</p>
-                ) : (
-                  <p className="mt-2 text-sm font-bold text-slate-300">
-                    Entry {fmt(s.entry)} · SL {fmt(s.sl)} · TP1 {fmt(s.tp1)} · TP2 {fmt(s.tp2)}
-                  </p>
-                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    setPopups((prev) => prev.filter((x) => x.key !== p.key));
-                    viewSignal(s);
-                  }}
-                  className="mt-3 w-full rounded-xl bg-gradient-to-r from-yellow-300 to-amber-500 px-4 py-2.5 text-sm font-black text-black shadow-lg shadow-yellow-500/25 transition hover:scale-[1.02]"
+                  aria-label="Dismiss popup"
+                  onClick={() => setPopups((prev) => prev.filter((x) => x.key !== p.key))}
+                  className="rounded-lg bg-white/10 px-2 py-0.5 text-sm font-black text-white hover:bg-white/20"
                 >
-                  View signal
+                  ×
                 </button>
               </div>
-            </article>
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label={`View signal ${s.symbol || s.pair_name || ""}`}
+                className="cursor-pointer"
+                onClick={() => {
+                  setPopups((prev) => prev.filter((x) => x.key !== p.key));
+                  viewSignal(s);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    setPopups((prev) => prev.filter((x) => x.key !== p.key));
+                    viewSignal(s);
+                  }
+                }}
+              >
+                <RoundedSquareSignalCard
+                  s={s}
+                  variant={p.kind === "outcome" ? "closed" : "active"}
+                  locked={locked}
+                  livePrice={num(prices[String(s.symbol || s.pair_name || "")])}
+                />
+              </div>
+            </div>
           );
         })}
       </div>
