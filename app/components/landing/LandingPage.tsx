@@ -13,7 +13,7 @@ import {
 } from "react";
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
-import CircleSignalCard, { type CircleSignal } from "../signals/CircleSignalCard";
+import RoundedSquareSignalCard, { type CircleSignal } from "../signals/CircleSignalCard";
 
 /* ------------------------------------------------------------------ */
 /* Data — pricing is the real EasyPips pricing. No performance stats. */
@@ -171,9 +171,16 @@ function useCountUp(target: number, reduced: boolean, duration = 650) {
   return reduced ? target : value;
 }
 
-/* --------------------------- ambient canvas --------------------------- */
-
-function AmbientCanvas({ reduced }: { reduced: boolean }) {
+/* --------------------- animated landing background --------------------- */
+/**
+ * Full-page hooked background: gold particle network + scrolling
+ * candlesticks + a glowing chart line on canvas, layered over CSS
+ * aurora gradients, an animated grid and parallax glow orbs.
+ * Performance: ~30fps cap, DPR capped, particle count scales with
+ * viewport (light on mobile), pauses when the tab is hidden, and
+ * renders nothing animated under prefers-reduced-motion.
+ */
+function LandingBackground({ reduced }: { reduced: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -187,86 +194,164 @@ function AmbientCanvas({ reduced }: { reduced: boolean }) {
     let height = 0;
     let raf = 0;
     let running = true;
-    let visible = true;
+    let lastFrame = 0;
+    const FRAME_MS = 1000 / 30; // cap at ~30fps
 
     type Particle = { x: number; y: number; vx: number; vy: number; r: number; gold: boolean };
+    type Candle = { open: number; close: number; high: number; low: number };
     let particles: Particle[] = [];
+    let candles: Candle[] = [];
+    let scroll = 0;
+
+    // Deterministic pseudo-random so candles look like a real chart
+    // walk instead of noise, and stay stable across resizes.
+    let seed = 42;
+    const rand = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const buildCandles = (count: number) => {
+      seed = 42;
+      let price = 0.55;
+      candles = Array.from({ length: count }, () => {
+        const open = price;
+        const drift = (rand() - 0.46) * 0.09;
+        const close = Math.min(0.92, Math.max(0.12, open + drift));
+        const high = Math.max(open, close) + rand() * 0.035;
+        const low = Math.min(open, close) - rand() * 0.035;
+        price = close;
+        return { open, close, high, low };
+      });
+    };
 
     const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.max(1, Math.floor(width));
-      canvas.height = Math.max(1, Math.floor(height));
-      const count = Math.min(70, Math.floor((width * height) / 22000));
+      width = window.innerWidth;
+      height = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, width < 640 ? 1 : 1.5);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = width < 640 ? 26 : Math.min(64, Math.floor((width * height) / 26000));
       particles = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
-        r: Math.random() * 1.8 + 0.6,
+        vx: (Math.random() - 0.5) * 0.22,
+        vy: (Math.random() - 0.5) * 0.22,
+        r: Math.random() * 1.7 + 0.6,
         gold: Math.random() > 0.35,
       }));
+      buildCandles(Math.ceil(width / 46) + 4);
     };
 
-    const draw = () => {
+    const draw = (now: number) => {
       if (!running) return;
-      if (visible && !document.hidden) {
-        ctx.clearRect(0, 0, width, height);
-        for (const p of particles) {
-          p.x += p.vx;
-          p.y += p.vy;
-          if (p.x < 0 || p.x > width) p.vx *= -1;
-          if (p.y < 0 || p.y > height) p.vy *= -1;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = p.gold
-            ? "rgba(250, 204, 21, 0.5)"
-            : "rgba(52, 211, 153, 0.45)";
-          ctx.fill();
-        }
-        for (let i = 0; i < particles.length; i++) {
-          for (let j = i + 1; j < particles.length; j++) {
-            const a = particles[i];
-            const b = particles[j];
-            const dx = a.x - b.x;
-            const dy = a.y - b.y;
-            const distSq = dx * dx + dy * dy;
-            if (distSq < 120 * 120) {
-              ctx.beginPath();
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.strokeStyle = `rgba(250, 204, 21, ${0.1 * (1 - distSq / (120 * 120))})`;
-              ctx.stroke();
-            }
+      raf = requestAnimationFrame(draw);
+      if (document.hidden || now - lastFrame < FRAME_MS) return;
+      lastFrame = now;
+      ctx.clearRect(0, 0, width, height);
+
+      /* scrolling candlesticks along the lower third */
+      scroll = (scroll + 0.35) % 46;
+      const chartTop = height * 0.58;
+      const chartH = height * 0.36;
+      const yFor = (v: number) => chartTop + (1 - v) * chartH;
+      candles.forEach((c, i) => {
+        const x = i * 46 - scroll + 10;
+        const up = c.close >= c.open;
+        const colour = up ? "52,211,153" : "251,113,133";
+        ctx.strokeStyle = `rgba(${colour},0.20)`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x + 9, yFor(c.high));
+        ctx.lineTo(x + 9, yFor(c.low));
+        ctx.stroke();
+        ctx.fillStyle = `rgba(${colour},0.13)`;
+        const top = yFor(Math.max(c.open, c.close));
+        const bottom = yFor(Math.min(c.open, c.close));
+        ctx.fillRect(x, top, 18, Math.max(3, bottom - top));
+      });
+
+      /* glowing gold chart line through candle closes */
+      ctx.beginPath();
+      candles.forEach((c, i) => {
+        const x = i * 46 - scroll + 19;
+        const y = yFor(c.close);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = "rgba(250,204,21,0.34)";
+      ctx.lineWidth = 2;
+      ctx.shadowColor = "rgba(250,204,21,0.55)";
+      ctx.shadowBlur = 12;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      /* gold / emerald particle network */
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = p.gold ? "rgba(250,204,21,0.5)" : "rgba(52,211,153,0.45)";
+        ctx.fill();
+      }
+      const linkDist = width < 640 ? 90 : 120;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const a = particles[i];
+          const b = particles[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < linkDist * linkDist) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = `rgba(250,204,21,${0.09 * (1 - distSq / (linkDist * linkDist))})`;
+            ctx.stroke();
           }
         }
       }
-      raf = requestAnimationFrame(draw);
     };
 
     resize();
-    draw();
+    raf = requestAnimationFrame(draw);
     window.addEventListener("resize", resize);
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => (visible = e.isIntersecting)),
-      { threshold: 0 }
-    );
-    io.observe(canvas);
     return () => {
       running = false;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
-      io.disconnect();
     };
   }, [reduced]);
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full opacity-60"
-    />
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+      {/* aurora gradients */}
+      <div className="ep-aurora ep-aurora-gold" />
+      <div className="ep-aurora ep-aurora-emerald" />
+      <div className="ep-aurora ep-aurora-violet" />
+      {/* animated grid */}
+      <div className="ep-bg-grid absolute inset-0" />
+      {/* parallax glow orbs (driven by --ep-px / --ep-py from pointer) */}
+      <div
+        className="absolute -left-32 top-[8%] h-96 w-96 rounded-full bg-yellow-400/[0.13] blur-3xl"
+        style={{ transform: "translate3d(calc(var(--ep-px, 0) * 26px), calc(var(--ep-py, 0) * 18px), 0)" }}
+      />
+      <div
+        className="absolute -right-32 top-[42%] h-[28rem] w-[28rem] rounded-full bg-emerald-400/[0.10] blur-3xl"
+        style={{ transform: "translate3d(calc(var(--ep-px, 0) * -34px), calc(var(--ep-py, 0) * -22px), 0)" }}
+      />
+      <div
+        className="absolute bottom-[-10%] left-[32%] h-80 w-80 rounded-full bg-yellow-500/[0.08] blur-3xl"
+        style={{ transform: "translate3d(calc(var(--ep-px, 0) * 18px), calc(var(--ep-py, 0) * -14px), 0)" }}
+      />
+      {/* canvas: particles + candles + chart line */}
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full opacity-70" />
+      {/* vignette so content always wins */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(3,8,17,0.72)_100%)]" />
+    </div>
   );
 }
 
@@ -1338,7 +1423,7 @@ function LiveSignalsSection() {
               const upcoming = String(s.status || "").toUpperCase() === "UPCOMING";
               const symbol = String(s.symbol || s.pair || s.pair_name || "");
               return (
-                <CircleSignalCard
+                <RoundedSquareSignalCard
                   key={String(s.id ?? `${symbol}-${i}`)}
                   s={s}
                   index={i}
@@ -2243,16 +2328,32 @@ const revealDelay = (ms: number): CSSProperties =>
 export default function LandingPage() {
   const reduced = usePrefersReducedMotion();
   const [signalType, setSignalType] = useState<"standard" | "premium">("premium");
+  const mainRef = useRef<HTMLElement>(null);
   useRevealOnScroll();
 
+  /* Pointer parallax for background orbs: writes CSS vars directly,
+     no re-render, fine-pointer only, off under reduced motion. */
+  const onPointerMove = (e: ReactMouseEvent) => {
+    if (reduced || !mainRef.current) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+    const x = e.clientX / window.innerWidth - 0.5;
+    const y = e.clientY / window.innerHeight - 0.5;
+    mainRef.current.style.setProperty("--ep-px", x.toFixed(3));
+    mainRef.current.style.setProperty("--ep-py", y.toFixed(3));
+  };
+
   return (
-    <main className="min-h-screen overflow-x-clip bg-[#030811] text-white">
+    <main
+      ref={mainRef}
+      onMouseMove={onPointerMove}
+      className="relative isolate min-h-screen overflow-x-clip bg-[#030811] text-white"
+    >
+      <LandingBackground reduced={reduced} />
       <ScrollProgress />
       <SiteNav />
 
       {/* Hero */}
       <section id="home" className="relative scroll-mt-24">
-        <AmbientCanvas reduced={reduced} />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(250,204,21,0.14),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(52,211,153,0.10),transparent_50%)]"
@@ -2306,12 +2407,13 @@ export default function LandingPage() {
               >
                 {FREE_MODE ? "See free live signals" : "Start for $7.50 — 5 coins"}
               </MagneticLink>
-              <Link
+              <MagneticLink
                 href={FREE_MODE ? "/live-stream" : "/live-signals"}
-                className="rounded-2xl border border-white/15 px-7 py-4 font-black transition hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
+                reduced={reduced}
+                className="inline-block rounded-2xl border border-white/15 bg-white/[0.03] px-7 py-4 font-black backdrop-blur transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-300"
               >
                 {FREE_MODE ? "Watch live stream" : "See live signals"}
-              </Link>
+              </MagneticLink>
             </div>
             <div className="ep-hero-in mt-7" style={{ animationDelay: "390ms" }}>
               <SystemStatusPill />

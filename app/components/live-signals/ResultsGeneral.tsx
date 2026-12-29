@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { signalProgress, type CircleSignal } from "../signals/CircleSignalCard";
 
 /**
- * Results & General — professional results area below the live circle
+ * Results & General — professional results area below the live rounded-square
  * signals. Every signal (active, upcoming, TP-protected, closed) is
  * reflected here so traders can see the full record at a glance:
  * summary stats, breakdowns, cumulative-R curve, win/loss donut and a
@@ -392,7 +392,6 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
   );
   const ringColor =
     progress.tone === "green" ? "#34d399" : progress.tone === "red" ? "#fb7185" : progress.tone === "gold" ? "#facc15" : "#64748b";
-  const circumference = 2 * Math.PI * 15;
   const resultLabel =
     category === "closed"
       ? row.outcomeKind === "win"
@@ -427,13 +426,14 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
       <td className="px-4 py-3.5">
         <div className="flex items-center gap-3">
           <span className="relative inline-flex h-10 w-10 shrink-0" aria-hidden>
-            <svg viewBox="0 0 36 36" className="h-10 w-10 -rotate-90">
-              <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3.5" />
-              <circle
-                cx="18" cy="18" r="15" fill="none"
+            <svg viewBox="0 0 36 36" className="h-10 w-10" aria-hidden>
+              <rect x="3" y="3" width="30" height="30" rx="9" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3.5" />
+              <rect
+                x="3" y="3" width="30" height="30" rx="9" fill="none"
                 stroke={ringColor} strokeWidth="3.5" strokeLinecap="round"
-                strokeDasharray={category === "upcoming" ? "3 4" : circumference}
-                strokeDashoffset={category === "upcoming" ? 0 : circumference * (1 - Math.min(1, Math.max(0, progress.fraction)))}
+                pathLength={100}
+                strokeDasharray={category === "upcoming" ? "4 5" : 100}
+                strokeDashoffset={category === "upcoming" ? 0 : 100 * (1 - Math.min(1, Math.max(0, progress.fraction)))}
                 className="transition-[stroke-dashoffset] duration-700 motion-reduce:transition-none"
               />
             </svg>

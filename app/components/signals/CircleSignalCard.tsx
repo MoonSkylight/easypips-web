@@ -3,21 +3,24 @@
 import type { ReactNode } from "react";
 
 /**
- * Circular signal card.
+ * Rounded-square signal card (choice B).
  *
- * - All signal details live inside the circle.
- * - Above the circle: live positive/negative amount (pips/points, R,
+ * - All signal details live inside the rounded square, with more
+ *   room to breathe than the old circle.
+ * - Above the card: live positive/negative amount (pips/points, R,
  *   % toward TP1 or SL) from the real live price.
- * - Ring around the circle fills GREEN from the top as price moves
- *   toward TP1 (full green ring on TP hit) and RED as price moves
- *   toward SL (full red ring on stop-out). Upcoming signals get a
- *   dashed gold ring. Closed signals get a full outcome-coloured ring.
+ * - The progress border fills GREEN clockwise from the top as price
+ *   moves toward TP1 (full green border on TP hit) and RED as price
+ *   moves toward SL (full red border on stop-out). Upcoming signals
+ *   get a dashed gold border. Closed signals get a full
+ *   outcome-coloured border.
  *
  * Progress is real: BUY (price-entry)/(tp1-entry) when positive,
  * (entry-price)/(entry-sl) when negative; SELL is the inverse.
  */
 
 export type CircleSignal = {
+  /* legacy name kept for existing imports */
   id?: string | number;
   symbol?: string;
   pair?: string;
@@ -95,6 +98,8 @@ function unitFor(symbol: string): { size: number; label: string } {
   if (symbol.includes("JPY")) return { size: 0.01, label: "pips" };
   return { size: 0.0001, label: "pips" };
 }
+
+export type SignalCardData = CircleSignal;
 
 export type SignalProgress = {
   /** 0..1 ring fill */
@@ -194,10 +199,12 @@ export function signalProgress(
   };
 }
 
-const RING_R = 47;
-const RING_C = 2 * Math.PI * RING_R;
+/* Rounded-rect progress border: pathLength normalises the perimeter
+   to 100 so dashoffset maps directly to progress fraction. The rect
+   path starts at the top edge and runs clockwise. */
+const BORDER_PATH_LENGTH = 100;
 
-export default function CircleSignalCard({
+export default function RoundedSquareSignalCard({
   s,
   livePrice,
   variant = "active",
@@ -259,12 +266,12 @@ export default function CircleSignalCard({
       className="ep-signal-in mx-auto flex w-full max-w-[380px] flex-col items-center"
     >
       <style jsx global>{`
-        @keyframes ep-circle-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
-        .ep-circle-ring { transition: stroke-dashoffset .8s cubic-bezier(.22,1,.36,1), stroke .4s ease; }
-        .ep-circle-card { animation: ep-circle-in .55s cubic-bezier(.22,1,.36,1) both; }
+        @keyframes ep-signal-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+        .ep-signal-border { transition: stroke-dashoffset .8s cubic-bezier(.22,1,.36,1), stroke .4s ease; }
+        .ep-signal-card { animation: ep-signal-in .55s cubic-bezier(.22,1,.36,1) both; }
         @media (prefers-reduced-motion: reduce) {
-          .ep-circle-ring { transition: none !important; }
-          .ep-circle-card { animation: none !important; }
+          .ep-signal-border { transition: none !important; }
+          .ep-signal-card { animation: none !important; }
         }
       `}</style>
 
@@ -303,9 +310,9 @@ export default function CircleSignalCard({
         )}
       </div>
 
-      {/* The circle */}
+      {/* The rounded square */}
       <div
-        className={`ep-circle-card relative aspect-square w-[min(92vw,360px)] rounded-full ${
+        className={`ep-signal-card relative aspect-[1/1.04] w-[min(94vw,384px)] rounded-[2.4rem] ${
           highlighted ? "drop-shadow-[0_0_28px_rgba(250,204,21,0.45)]" : ""
         }`}
         style={{
@@ -318,42 +325,42 @@ export default function CircleSignalCard({
                 : "drop-shadow(0 14px 30px rgba(0,0,0,0.45))",
         }}
       >
-        <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
-          <circle cx="50" cy="50" r={RING_R} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="3.2" />
+        <svg viewBox="0 0 100 104" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
+          <rect x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="2.6" vectorEffect="non-scaling-stroke" />
           {variant === "upcoming" ? (
-            <circle
-              cx="50" cy="50" r={RING_R} fill="none" stroke="#facc15" strokeWidth="3.2"
-              strokeDasharray="3.5 3.5" strokeLinecap="round" opacity="0.85"
+            <rect
+              x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke="#facc15" strokeWidth="2.6"
+              strokeDasharray="3.5 3.5" strokeLinecap="round" opacity="0.85" vectorEffect="non-scaling-stroke"
             />
           ) : (
-            <circle
-              className="ep-circle-ring"
-              cx="50" cy="50" r={RING_R} fill="none" stroke={ringColor} strokeWidth="3.2"
+            <rect
+              className="ep-signal-border"
+              x="2.2" y="2.2" width="95.6" height="99.6" rx="13" fill="none" stroke={ringColor} strokeWidth="2.6"
               strokeLinecap="round"
-              strokeDasharray={RING_C}
-              strokeDashoffset={RING_C * (1 - Math.max(0, Math.min(1, prog.fraction)))}
+              pathLength={BORDER_PATH_LENGTH}
+              strokeDasharray={BORDER_PATH_LENGTH}
+              strokeDashoffset={BORDER_PATH_LENGTH * (1 - Math.max(0, Math.min(1, prog.fraction)))}
+              vectorEffect="non-scaling-stroke"
             />
           )}
-          {/* TP milestone markers on the ring: TP1 right, TP2 bottom, TP3 left */}
+          {/* TP milestone markers on the border: TP1 right, TP2 bottom, TP3 left */}
           {variant !== "upcoming" &&
             [
-              { hit: s.hit_tp1, angle: 90 },
-              { hit: s.hit_tp2, angle: 180 },
-              { hit: s.hit_tp3, angle: 270 },
-            ].map((m, i) => {
-              const rad = (m.angle * Math.PI) / 180;
-              return (
-                <circle
-                  key={i}
-                  cx={50 + RING_R * Math.cos(rad)}
-                  cy={50 + RING_R * Math.sin(rad)}
-                  r="2.1"
-                  fill={m.hit ? "#34d399" : "#0b1220"}
-                  stroke={m.hit ? "#a7f3d0" : "rgba(250,204,21,0.7)"}
-                  strokeWidth="0.8"
-                />
-              );
-            })}
+              { hit: s.hit_tp1, cx: 97.8, cy: 52 },
+              { hit: s.hit_tp2, cx: 50, cy: 101.8 },
+              { hit: s.hit_tp3, cx: 2.2, cy: 52 },
+            ].map((m, i) => (
+              <circle
+                key={i}
+                cx={m.cx}
+                cy={m.cy}
+                r="2"
+                fill={m.hit ? "#34d399" : "#0b1220"}
+                stroke={m.hit ? "#a7f3d0" : "rgba(250,204,21,0.7)"}
+                strokeWidth="0.8"
+                vectorEffect="non-scaling-stroke"
+              />
+            ))}
         </svg>
         <div
           role="progressbar"
@@ -367,7 +374,7 @@ export default function CircleSignalCard({
                 ? `Progress toward stop loss: ${Math.round(prog.fraction * 100)}%`
                 : `Progress toward take profit: ${Math.round(prog.fraction * 100)}%`
           }
-          className="absolute inset-[4.5%] flex flex-col items-center justify-center overflow-hidden rounded-full border border-white/10 bg-gradient-to-b from-[#0d1626] via-[#081120] to-[#050b16] px-[13%] py-[9%] text-center shadow-inner"
+          className="absolute inset-[3.2%] flex flex-col items-center justify-center overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-b from-[#0d1626] via-[#081120] to-[#050b16] px-[7%] py-[6%] text-center shadow-inner"
         >
           <div
             aria-hidden
@@ -375,7 +382,7 @@ export default function CircleSignalCard({
               buy ? "bg-emerald-400/15" : "bg-rose-500/15"
             }`}
           />
-          <h3 className="relative text-[clamp(1.05rem,5.5vw,1.45rem)] font-black leading-none tracking-tight text-white">
+          <h3 className="relative text-[clamp(1.2rem,6vw,1.65rem)] font-black leading-none tracking-tight text-white">
             {symbol}
           </h3>
           <div className="relative mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
@@ -397,11 +404,11 @@ export default function CircleSignalCard({
               <p className="mt-1 text-xs font-black text-white">Entry, SL and TP hidden</p>
             </div>
           ) : (
-            <ol className="relative mt-2.5 w-full space-y-1">
+            <ol className="relative mt-3 w-full space-y-1.5">
               {ladder.map((row) => (
                 <li
                   key={row.label}
-                  className={`flex items-center justify-between rounded-full border px-3 py-[3px] text-[clamp(0.68rem,3.4vw,0.82rem)] ${
+                  className={`flex items-center justify-between rounded-xl border px-3.5 py-[5px] text-[clamp(0.74rem,3.6vw,0.9rem)] ${
                     row.hit
                       ? row.danger
                         ? "border-rose-300/40 bg-rose-500/15"
@@ -422,7 +429,7 @@ export default function CircleSignalCard({
           )}
 
           {(s.reason || s.note || s.pattern) && !locked && (
-            <p className="relative mt-2 line-clamp-2 max-w-[92%] text-[11px] leading-snug text-slate-300">
+            <p className="relative mt-2.5 line-clamp-2 max-w-[96%] text-xs leading-snug text-slate-300">
               {s.reason || s.note || s.pattern}
             </p>
           )}
@@ -439,10 +446,13 @@ export default function CircleSignalCard({
           >
             {statusLabel}
           </span>
-          {footer && <div className="relative mt-2 w-[86%]">{footer}</div>}
+          {footer && <div className="relative mt-2.5 w-full">{footer}</div>}
         </div>
       </div>
       <span className="sr-only">{ariaSummary}</span>
     </article>
   );
 }
+
+/** Legacy alias — older imports keep working. */
+export { RoundedSquareSignalCard as CircleSignalCard };
