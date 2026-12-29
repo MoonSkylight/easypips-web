@@ -274,7 +274,9 @@ export default function LiveSignalsExperience({
         const fresh = rows.filter((s) => !seenClosed.current!.has(signalKey(s)));
         fresh.forEach((s) => seenClosed.current!.add(signalKey(s)));
         enqueuePopups(
-          fresh.map((s) => ({
+          fresh
+            .filter((s) => String(s.outcome || s.result || "").toUpperCase() !== "SUPERSEDED")
+            .map((s) => ({
             key: `closed-${signalKey(s)}`,
             kind: "outcome" as const,
             signal: s,

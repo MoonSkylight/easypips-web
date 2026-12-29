@@ -22,7 +22,7 @@ export type OutcomeSummary = {
   securedR?: number | null;
 };
 
-type OutcomeKind = "tp" | "sl" | "protected" | "closed";
+type OutcomeKind = "tp" | "sl" | "protected" | "superseded" | "closed";
 
 type Outcome = {
   key: string;
@@ -74,7 +74,11 @@ function toOutcome(s: CircleSignal, protectedRow: boolean): Outcome {
   let kind: OutcomeKind;
   let label: string;
   let filter: string;
-  if (protectedRow || s.isProtected) {
+  if (outcome === "SUPERSEDED") {
+    kind = "superseded";
+    label = "Superseded";
+    filter = "Superseded";
+  } else if (protectedRow || s.isProtected) {
     kind = "protected";
     label = s.protectedTarget ? `${s.protectedTarget} protected` : "TP protected";
     filter = "Protected";
@@ -97,8 +101,8 @@ function toOutcome(s: CircleSignal, protectedRow: boolean): Outcome {
     direction,
     kind,
     label,
-    r: kind === "protected" ? num(s.securedR) ?? progress.rMultiple : progress.rMultiple,
-    units: progress.units,
+    r: kind === "superseded" ? null : kind === "protected" ? num(s.securedR) ?? progress.rMultiple : progress.rMultiple,
+    units: kind === "superseded" ? null : progress.units,
     unitLabel: progress.unitLabel,
     timeLabel: timeLabel(s.closed_at || s.created_at),
     filter,
@@ -120,6 +124,11 @@ const KIND_STYLE: Record<OutcomeKind, { pill: string; dot: string; text: string 
     pill: "border-rose-300/40 bg-rose-500/10 hover:bg-rose-500/20",
     dot: "bg-rose-400",
     text: "text-rose-300",
+  },
+  superseded: {
+    pill: "border-slate-400/40 bg-slate-400/10 hover:bg-slate-400/20",
+    dot: "bg-slate-400",
+    text: "text-slate-300",
   },
   closed: {
     pill: "border-white/20 bg-white/[0.06] hover:bg-white/10",
@@ -158,7 +167,7 @@ export default function RecentOutcomesBar({
   const totalR =
     summary?.totalR ??
     (outcomes.some((o) => o.kind !== "protected" && o.r !== null)
-      ? outcomes.filter((o) => o.kind !== "protected").reduce((acc, o) => acc + (o.r ?? 0), 0)
+      ? outcomes.filter((o) => o.kind !== "protected" && o.kind !== "superseded").reduce((acc, o) => acc + (o.r ?? 0), 0)
       : null);
   const protectedCount = summary?.protectedCount ?? outcomes.filter((o) => o.kind === "protected").length;
   const securedR = summary?.securedR ?? null;
@@ -219,7 +228,7 @@ export default function RecentOutcomesBar({
         {o.symbol}
         <span className={o.direction === "BUY" ? "text-emerald-300" : "text-rose-300"}>{o.direction}</span>
         <span className={style.text}>{o.label}</span>
-        <span className="tabular-nums">{fmtR(o.r)}</span>
+        {o.kind !== "superseded" && <span className="tabular-nums">{fmtR(o.r)}</span>}
         {units && <span className="tabular-nums text-slate-300">· {units}</span>}
         {o.timeLabel && <span className="font-bold text-slate-400">· {o.timeLabel}</span>}
       </Link>
