@@ -1434,7 +1434,7 @@ export function LiveSignalsSection() {
               window.setTimeout(() => setHighlight(""), 4000);
             }}
           />
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 xl:grid-cols-2">
             {signals.map((s, i) => {
               const upcoming = String(s.status || "").toUpperCase() === "UPCOMING";
               const symbol = String(s.symbol || s.pair || s.pair_name || "");
