@@ -14,6 +14,7 @@ import {
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
 import RoundedSquareSignalCard, { type CircleSignal } from "../signals/CircleSignalCard";
+import ActiveSignalsRollingBar, { rollingSignalKey } from "../signals/ActiveSignalsRollingBar";
 import RecentOutcomesBar from "../live-signals/RecentOutcomesBar";
 
 /* ------------------------------------------------------------------ */
@@ -1321,6 +1322,7 @@ type LiveSignal = CircleSignal;
 export function LiveSignalsSection() {
   const [signals, setSignals] = useState<LiveSignal[] | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const [highlight, setHighlight] = useState<string>("");
   const { ticks } = useLivePrices();
 
   useEffect(() => {
@@ -1420,6 +1422,18 @@ export function LiveSignalsSection() {
             </div>
           </div>
         ) : (
+          <>
+          <ActiveSignalsRollingBar
+            className="mb-8"
+            signals={signals}
+            prices={Object.fromEntries(Object.values(ticks).map((tick) => [tick.symbol, tick.price]))}
+            onSelect={(s) => {
+              const key = rollingSignalKey(s);
+              setHighlight(key);
+              document.getElementById(`home-signal-${CSS.escape(key)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+              window.setTimeout(() => setHighlight(""), 4000);
+            }}
+          />
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {signals.map((s, i) => {
               const upcoming = String(s.status || "").toUpperCase() === "UPCOMING";
@@ -1427,6 +1441,8 @@ export function LiveSignalsSection() {
               return (
                 <RoundedSquareSignalCard
                   key={String(s.id ?? `${symbol}-${i}`)}
+                  id={`home-signal-${rollingSignalKey(s)}`}
+                  highlighted={highlight === rollingSignalKey(s)}
                   s={s}
                   index={i}
                   variant={upcoming ? "upcoming" : "active"}
@@ -1448,6 +1464,7 @@ export function LiveSignalsSection() {
               );
             })}
           </div>
+          </>
         )}
       </div>
     </section>

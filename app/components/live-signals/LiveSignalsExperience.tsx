@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLivePrices, useAnimatedPrice } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
 import RoundedSquareSignalCard from "../signals/CircleSignalCard";
+import ActiveSignalsRollingBar from "../signals/ActiveSignalsRollingBar";
 import ResultsGeneral from "./ResultsGeneral";
 import RecentOutcomesBar from "./RecentOutcomesBar";
 
@@ -380,8 +381,11 @@ export default function LiveSignalsExperience({
 
   const viewSignal = (s: LiveSignal) => {
     const key = signalKey(s);
+    setFilter("All"); // card must be visible even if a filter hid it
     setHighlight(key);
-    document.getElementById(`signal-${CSS.escape(key)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => {
+      document.getElementById(`signal-${CSS.escape(key)}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
     window.setTimeout(() => setHighlight(""), 4000);
   };
 
@@ -455,6 +459,14 @@ export default function LiveSignalsExperience({
         </div>
       </section>
 
+
+      {/* Active signals rolling bar: click a pill to jump to its card */}
+      <ActiveSignalsRollingBar
+        signals={signals}
+        prices={prices}
+        loading={loading}
+        onSelect={(s) => viewSignal(s as LiveSignal)}
+      />
 
       {/* Decision terminal */}
       <section className="grid gap-3 lg:grid-cols-5" aria-label="Signal decision terminal">
