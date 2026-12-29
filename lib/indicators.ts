@@ -540,3 +540,77 @@ export function scanCandles(symbol: string, c: Candle[]): ScanRow | null {
   if (breakout.includes("↑")) score += 2; if (breakout.includes("↓")) score -= 2;
   return { symbol, trend: trendUp ? "▲ Up" : "▼ Down", rsi: r[i], changePct, breakout, score };
 }
+
+/* Buyers vs sellers sitting: estimated positioning pressure from real
+   candles. Each candle's volume is split by close location in its range
+   (close near high = buyers absorbed the candle, near low = sellers).
+   This is an order-flow approximation, NOT broker account positioning. */
+export type SentimentSlice = {
+  label: string; candles: number; buyPct: number; sellPct: number;
+  buyVolume: number; sellVolume: number; delta: number;
+  buyerCandles: number; sellerCandles: number;
+};
+export function buyerSellerSentiment(
+  c: Candle[],
+  quote?: { bid?: number; ask?: number; price?: number },
+) {
+  if (c.length < 5) return null;
+  const slice = (label: string, rows: Candle[]): SentimentSlice => {
+    let buyVolume = 0, sellVolume = 0, buyerCandles = 0, sellerCandles = 0;
+    rows.forEach((x) => {
+      const range = x.high - x.low;
+      const buyShare = range === 0 ? 0.5 : Math.min(1, Math.max(0, (x.close - x.low) / range));
+      const weight = x.volume > 0 ? x.volume : 1;
+      buyVolume += weight * buyShare;
+      sellVolume += weight * (1 - buyShare);
+      if (x.close > x.open) buyerCandles++;
+      else if (x.close < x.open) sellerCandles++;
+    });
+    const total = buyVolume + sellVolume || 1;
+    const buyPct = (buyVolume / total) * 100;
+    return {
+      label, candles: rows.length, buyPct, sellPct: 100 - buyPct,
+      buyVolume, sellVolume, delta: buyVolume - sellVolume,
+      buyerCandles, sellerCandles,
+    };
+  };
+  const byHour = (from: number, to: number) =>
+    c.filter((x) => { const h = new Date(x.time * 1000).getUTCHours(); return h >= from && h < to; });
+  const windows = [
+    slice("Last 10 candles", c.slice(-10)),
+    slice("Last 25 candles", c.slice(-25)),
+    slice("Last 50 candles", c.slice(-50)),
+    slice("All loaded candles", c),
+  ].filter((s) => s.candles > 0);
+  const sessions = [
+    slice("Asia 00–08 UTC", byHour(0, 8)),
+    slice("London 08–13 UTC", byHour(8, 13)),
+    slice("New York 13–21 UTC", byHour(13, 21)),
+  ].filter((s) => s.candles > 0);
+  const overall = windows[windows.length - 1];
+  const recent = windows[0];
+  const flow = orderFlow(c);
+  const liq = liquidity(c).levels;
+  const lastClose = c[c.length - 1].close;
+  const above = liq.filter((l) => l.price > lastClose).sort((a, b) => a.price - b.price)[0] || null;
+  const below = liq.filter((l) => l.price < lastClose).sort((a, b) => b.price - a.price)[0] || null;
+  const bid = quote?.bid, ask = quote?.ask;
+  const hasQuote = typeof bid === "number" && typeof ask === "number" && ask > bid;
+  /* Where the live price sits inside the spread: near ask = buyers lifting
+     offers, near bid = sellers hitting bids. Imbalance -100..+100. */
+  const quoteImbalance = hasQuote && typeof quote?.price === "number"
+    ? Math.min(100, Math.max(-100, (((quote.price - (bid as number)) / ((ask as number) - (bid as number))) - 0.5) * 200))
+    : null;
+  return {
+    overall, recent, windows, sessions,
+    pressure: (recent.buyPct - 50) * 2,
+    cumulativeDelta: lastValue(flow.cumulative),
+    hasVolume: c.some((x) => x.volume > 0),
+    liquidityAbove: above, liquidityBelow: below,
+    bid: hasQuote ? bid : null, ask: hasQuote ? ask : null,
+    spread: hasQuote ? (ask as number) - (bid as number) : null,
+    quoteImbalance,
+    verdict: recent.buyPct >= 58 ? "Buyers in control"
+      : recent.buyPct <= 42 ? "Sellers in control" : "Balanced — no side in control",
+  };
+}

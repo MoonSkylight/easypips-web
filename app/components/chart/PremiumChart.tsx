@@ -8,8 +8,9 @@ import {
   CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers,
   type IChartApi, type UTCTimestamp,
 } from "lightweight-charts";
+import { useLivePrices } from "../../../lib/useLivePrices";
 import {
-  adx, atr, bollinger, breakoutFakeout, ema, fibonacci, ichimoku, lastValue,
+  adx, atr, bollinger, breakoutFakeout, buyerSellerSentiment, ema, fibonacci, ichimoku, lastValue,
   lazyTrader, liquidity, macd, moneyFlowIndex, orderFlow, parabolicSar, pivots,
   rsi, scanCandles, signalArrows, sma, smartMoney, sniperZones, stochastic,
   supertrend, volumeProfile, vwap, vwapBands, type ScanRow,
@@ -24,7 +25,7 @@ type ToggleKey =
   | "ema" | "sma" | "bollinger" | "vwap" | "ichimoku" | "supertrend" | "sar"
   | "fibonacci" | "pivots" | "volume" | "rsi" | "macd" | "stochastic" | "atr" | "adx" | "signals"
   | "volProfile" | "vwapBands" | "mfi" | "orderFlow" | "liquidity" | "smc" | "scanner"
-  | "sniper" | "signalV1" | "signalV2" | "volumeSignal" | "lazy" | "breakout";
+  | "sniper" | "signalV1" | "signalV2" | "volumeSignal" | "lazy" | "breakout" | "sentiment";
 
 const GROUPS: { title: string; items: { key: ToggleKey; label: string }[] }[] = [
   { title: "Trend overlays", items: [
@@ -42,6 +43,7 @@ const GROUPS: { title: string; items: { key: ToggleKey; label: string }[] }[] = 
     { key: "vwapBands", label: "VWAP Bands" },
     { key: "mfi", label: "Money Flow Index" },
     { key: "orderFlow", label: "Order Flow Delta*" },
+    { key: "sentiment", label: "👥 Buyers vs Sellers Sitting" },
     { key: "volumeSignal", label: "Volume Signal" },
   ]},
   { title: "Smart Money & Liquidity", items: [
@@ -71,15 +73,16 @@ const ALL_OFF: Record<ToggleKey, boolean> = {
   volProfile: false, vwapBands: false, mfi: false, orderFlow: false,
   liquidity: false, smc: false, scanner: false, sniper: false,
   signalV1: false, signalV2: false, volumeSignal: false, lazy: false, breakout: false,
+  sentiment: true,
 };
 const PRESETS: Record<string, Partial<Record<ToggleKey, boolean>>> = {
   Clean: {},
   Trend: { ema: true, bollinger: true, supertrend: true, adx: true, volume: true },
   Momentum: { ema: true, rsi: true, macd: true, stochastic: true, volume: true },
   "Smart Money": { vwap: true, vwapBands: true, liquidity: true, smc: true, sniper: true, volProfile: true, fibonacci: true, atr: true },
-  "Order Flow": { volProfile: true, vwap: true, vwapBands: true, mfi: true, orderFlow: true, volume: true, volumeSignal: true },
+  "Order Flow": { volProfile: true, vwap: true, vwapBands: true, mfi: true, orderFlow: true, sentiment: true, volume: true, volumeSignal: true },
   "Lazy Simple": { lazy: true, signalV2: true, scanner: true },
-  "All Premium": { ema: true, sma: true, bollinger: true, vwap: true, vwapBands: true, ichimoku: true, supertrend: true, sar: true, fibonacci: true, pivots: true, volume: true, rsi: true, macd: true, stochastic: true, atr: true, adx: true, volProfile: true, mfi: true, orderFlow: true, liquidity: true, smc: true, scanner: true, sniper: true, signalV1: true, signalV2: true, volumeSignal: true, lazy: true, breakout: true },
+  "All Premium": { ema: true, sma: true, bollinger: true, vwap: true, vwapBands: true, ichimoku: true, supertrend: true, sar: true, fibonacci: true, pivots: true, volume: true, rsi: true, macd: true, stochastic: true, atr: true, adx: true, volProfile: true, mfi: true, orderFlow: true, liquidity: true, smc: true, scanner: true, sniper: true, signalV1: true, signalV2: true, volumeSignal: true, lazy: true, breakout: true, sentiment: true },
 };
 
 type SignalRow = { symbol?: string; direction?: string; entry?: number; sl?: number; tp1?: number; tp2?: number; tp3?: number };
@@ -94,7 +97,7 @@ export default function PremiumChart() {
   const [timeframe, setTimeframe] = useState<(typeof TIMEFRAMES)[number]>("15m");
   const [preset, setPreset] = useState("Trend");
   const [toggles, setToggles] = useState<Record<ToggleKey, boolean>>({ ...ALL_OFF, ...PRESETS.Trend });
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(true);
   const [candles, setCandles] = useState<Candle[]>([]);
   const [source, setSource] = useState("");
   const [loadedKey, setLoadedKey] = useState("");
@@ -106,6 +109,10 @@ export default function PremiumChart() {
   const [scanKey, setScanKey] = useState("");
   const scanning = toggles.scanner && scanKey !== timeframe;
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const arrowBarRef = useRef<HTMLDivElement | null>(null);
+  const [barEdges, setBarEdges] = useState({ left: false, right: true });
+  const { ticks } = useLivePrices();
+  const liveTick = ticks[symbol];
 
   useEffect(() => {
     let cancelled = false;
@@ -172,6 +179,11 @@ export default function PremiumChart() {
       arrows: signalArrows(candles), lazy: lazyTrader(candles),
     };
   }, [candles]);
+
+  const sentiment = useMemo(
+    () => buyerSellerSentiment(candles, liveTick ? { bid: liveTick.bid, ask: liveTick.ask, price: liveTick.price } : undefined),
+    [candles, liveTick],
+  );
 
   useEffect(() => {
     const el = containerRef.current;
@@ -376,6 +388,16 @@ export default function PremiumChart() {
     setPreset(name);
     setToggles({ ...ALL_OFF, signals: toggles.signals, ...PRESETS[name] });
   };
+  const activeCount = Object.values(toggles).filter(Boolean).length;
+  const updateBarEdges = () => {
+    const el = arrowBarRef.current;
+    if (!el) return;
+    setBarEdges({ left: el.scrollLeft > 8, right: el.scrollLeft < el.scrollWidth - el.clientWidth - 8 });
+  };
+  const scrollBar = (dir: 1 | -1) => {
+    arrowBarRef.current?.scrollBy({ left: dir * 340, behavior: "smooth" });
+  };
+  const compact = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6">
@@ -394,19 +416,45 @@ export default function PremiumChart() {
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Indicator presets">
-            {Object.keys(PRESETS).map((name) => (
-              <button key={name} type="button" onClick={() => applyPreset(name)} aria-pressed={preset === name}
-                className={`h-10 rounded-xl border px-3 text-xs font-black transition ${preset === name ? "border-yellow-300/60 bg-yellow-400/20 text-yellow-200" : "border-violet-300/25 bg-violet-400/10 text-violet-200 hover:bg-violet-400/20"}`}>
-                {name}
-              </button>
-            ))}
-          </div>
           <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen}
-            className="ml-auto h-10 rounded-xl border border-violet-300/30 bg-violet-400/10 px-3 text-xs font-black text-violet-100 lg:hidden">
-            Indicators {panelOpen ? "▲" : "▼"}
+            className="ml-auto h-10 rounded-xl border border-violet-300/30 bg-violet-400/10 px-3 text-xs font-black text-violet-100">
+            Indicators ({activeCount} on) {panelOpen ? "▲" : "▼"}
           </button>
         </div>
+
+
+        {panelOpen && (
+          <div className="ep-bar-shell relative mt-3 flex items-center gap-1 p-1.5" aria-label="Indicators arrow bar">
+            <button type="button" onClick={() => scrollBar(-1)} disabled={!barEdges.left} aria-label="Scroll indicators left"
+              className="z-10 grid h-11 w-9 shrink-0 place-items-center rounded-full border border-violet-300/30 bg-[#1d0b3d] text-lg font-black text-yellow-200 transition enabled:hover:bg-violet-400/25 disabled:opacity-30">‹</button>
+            <div ref={arrowBarRef} onScroll={updateBarEdges}
+              className="ep-no-scrollbar ep-fade-x flex min-w-0 flex-1 snap-x items-center gap-1.5 overflow-x-auto scroll-smooth px-1 py-0.5"
+              role="group" aria-label="Indicator presets and toggles — swipe or use arrows">
+              <span className="shrink-0 snap-start px-1 text-[10px] font-black uppercase tracking-widest text-violet-300">Presets</span>
+              {Object.keys(PRESETS).map((name) => (
+                <button key={name} type="button" onClick={() => applyPreset(name)} aria-pressed={preset === name}
+                  className={`ep-chip shrink-0 snap-start border transition ${preset === name ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black shadow-[0_8px_22px_-8px_rgba(250,204,21,0.9)]" : "border-violet-300/25 bg-violet-400/10 text-violet-100 hover:bg-violet-400/20"}`}>
+                  {name}
+                </button>
+              ))}
+              {GROUPS.map((group) => (
+                <span key={group.title} className="contents">
+                  <span className="mx-1 h-8 w-px shrink-0 bg-violet-300/25" aria-hidden="true" />
+                  <span className="shrink-0 snap-start px-1 text-[10px] font-black uppercase tracking-widest text-violet-300">{group.title}</span>
+                  {group.items.map((item) => (
+                    <button key={item.key} type="button" aria-pressed={toggles[item.key]}
+                      onClick={() => { setPreset("Custom"); setToggles((t) => ({ ...t, [item.key]: !t[item.key] })); }}
+                      className={`ep-chip shrink-0 snap-start border transition ${toggles[item.key] ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black shadow-[0_8px_22px_-8px_rgba(250,204,21,0.9)]" : "border-violet-300/25 bg-violet-400/10 text-violet-100 hover:bg-violet-400/20"}`}>
+                      {toggles[item.key] ? "✓ " : ""}{item.label}
+                    </button>
+                  ))}
+                </span>
+              ))}
+            </div>
+            <button type="button" onClick={() => scrollBar(1)} disabled={!barEdges.right} aria-label="Scroll indicators right"
+              className="z-10 grid h-11 w-9 shrink-0 place-items-center rounded-full border border-violet-300/30 bg-[#1d0b3d] text-lg font-black text-yellow-200 transition enabled:hover:bg-violet-400/25 disabled:opacity-30">›</button>
+          </div>
+        )}
 
         {shown && (
           <p className="mt-2 text-xs font-bold tabular-nums text-slate-300" aria-live="off">
@@ -421,7 +469,7 @@ export default function PremiumChart() {
           </div>
         )}
 
-        <div className="mt-3 grid gap-3 lg:grid-cols-[1fr_220px]">
+        <div className="mt-3">
           <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-violet-300/20 bg-[#120826]/70 sm:min-h-[520px]">
             {loading && <div className="absolute inset-0 grid place-items-center text-sm font-black text-violet-200">Loading real candles…</div>}
             {!loading && error && (
@@ -433,31 +481,93 @@ export default function PremiumChart() {
             <div ref={containerRef} className="h-[420px] w-full sm:h-[520px]" aria-label={`${symbol} ${timeframe} premium indicator chart`} />
           </div>
 
-          <aside className={`${panelOpen ? "block" : "hidden"} space-y-3 lg:block`} aria-label="Indicator toggles">
-            {GROUPS.map((group) => (
-              <div key={group.title} className="rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-3">
-                <h3 className="mb-2 text-[11px] font-black uppercase tracking-widest text-violet-300">{group.title}</h3>
-                <div className="space-y-1">
-                  {group.items.map((item) => (
-                    <label key={item.key} className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-[13px] font-bold text-slate-200 transition hover:bg-violet-400/10">
-                      {item.label}
-                      <input type="checkbox" checked={toggles[item.key]}
-                        onChange={(e) => { setPreset("Custom"); setToggles((t) => ({ ...t, [item.key]: e.target.checked })); }}
-                        className="h-4 w-4 shrink-0 accent-yellow-400" />
-                    </label>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <p className="px-1 text-[11px] leading-5 text-slate-500">
-              Indicators are computed from real candles. Gold uses COMEX GC=F futures.
-              {computed && !computed.vw.volumeWeighted && toggles.vwap ? " VWAP* uses typical-price average (feed has no FX volume)." : ""}
-              {computed?.piv && toggles.pivots ? ` Pivots: ${computed.piv.basis}.` : ""}
-              {toggles.orderFlow ? " Order Flow* delta is approximated from candle close-location x volume — no tick/footprint feed." : ""}
-              {toggles.volProfile && computed?.vp && !computed.vp.hasVolume ? " Volume Profile uses candle-count weighting (feed has no FX volume)." : ""}
-            </p>
-          </aside>
+          <p className="mt-2 px-1 text-[11px] leading-5 text-slate-500">
+            Indicators are computed from real candles. Gold uses COMEX GC=F futures.
+            {computed && !computed.vw.volumeWeighted && toggles.vwap ? " VWAP* uses typical-price average (feed has no FX volume)." : ""}
+            {computed?.piv && toggles.pivots ? ` Pivots: ${computed.piv.basis}.` : ""}
+            {toggles.orderFlow ? " Order Flow* delta is approximated from candle close-location x volume — no tick/footprint feed." : ""}
+            {toggles.volProfile && computed?.vp && !computed.vp.hasVolume ? " Volume Profile uses candle-count weighting (feed has no FX volume)." : ""}
+          </p>
         </div>
+
+
+        {toggles.sentiment && sentiment && (
+          <section className="mt-3 rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-3 sm:p-4" aria-label="Buyers versus sellers sitting">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-black">👥 Buyers vs Sellers Sitting</h3>
+              <span className="text-xs font-bold text-slate-400">{symbol} · {timeframe.toUpperCase()} · last 10 candles</span>
+              <span className={`ml-auto rounded-full border px-3 py-1 text-xs font-black ${sentiment.recent.buyPct >= 58 ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : sentiment.recent.buyPct <= 42 ? "border-rose-300/50 bg-rose-400/15 text-rose-200" : "border-yellow-300/50 bg-yellow-400/15 text-yellow-200"}`}>
+                {sentiment.verdict}
+              </span>
+            </div>
+
+            <div className="mt-3 flex h-12 overflow-hidden rounded-full border border-white/10 shadow-[inset_0_2px_8px_rgba(0,0,0,0.55)]" role="img"
+              aria-label={`Buyers ${sentiment.recent.buyPct.toFixed(1)} percent, sellers ${sentiment.recent.sellPct.toFixed(1)} percent`}>
+              <div className="grid min-w-[92px] place-items-center bg-gradient-to-r from-emerald-600 to-emerald-400 px-2 text-sm font-black text-black transition-[width] duration-700 ease-out"
+                style={{ width: `${sentiment.recent.buyPct}%` }}>
+                🟢 Buyers {sentiment.recent.buyPct.toFixed(1)}%
+              </div>
+              <div className="grid min-w-[92px] flex-1 place-items-center bg-gradient-to-r from-rose-500 to-rose-700 px-2 text-sm font-black text-white transition-[width] duration-700 ease-out">
+                Sellers {sentiment.recent.sellPct.toFixed(1)}% 🔴
+              </div>
+            </div>
+
+            <div className="relative mt-3 h-3 rounded-full bg-gradient-to-r from-rose-500 via-violet-400/40 to-emerald-400" aria-label={`Long short pressure ${sentiment.pressure.toFixed(0)}`}>
+              <span className="absolute top-1/2 h-6 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.9)] transition-[left] duration-700"
+                style={{ left: `${(sentiment.pressure + 100) / 2}%` }} />
+            </div>
+            <div className="mt-1 flex justify-between text-[11px] font-black text-slate-400">
+              <span>◀ Short pressure</span><span className="tabular-nums text-yellow-200">{sentiment.pressure >= 0 ? "+" : ""}{sentiment.pressure.toFixed(0)}</span><span>Long pressure ▶</span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4 lg:grid-cols-8">
+              {[
+                ["Buy volume*", compact(sentiment.recent.buyVolume), "text-emerald-300"],
+                ["Sell volume*", compact(sentiment.recent.sellVolume), "text-rose-300"],
+                ["Delta (10)", `${sentiment.recent.delta >= 0 ? "+" : ""}${compact(sentiment.recent.delta)}`, sentiment.recent.delta >= 0 ? "text-emerald-300" : "text-rose-300"],
+                ["Cum. delta*", sentiment.cumulativeDelta === null ? "—" : `${sentiment.cumulativeDelta >= 0 ? "+" : ""}${compact(sentiment.cumulativeDelta)}`, "text-yellow-200"],
+                ["Buyer candles", `${sentiment.recent.buyerCandles}/${sentiment.recent.candles}`, "text-emerald-300"],
+                ["Seller candles", `${sentiment.recent.sellerCandles}/${sentiment.recent.candles}`, "text-rose-300"],
+                ["Bid / Ask", sentiment.bid !== null && sentiment.ask !== null ? `${fmt(sentiment.bid, symbol)} / ${fmt(sentiment.ask, symbol)}` : "Feed n/a", "text-cyan-200"],
+                ["Spread / Imbalance", sentiment.spread !== null ? `${fmt(sentiment.spread, symbol)} · ${sentiment.quoteImbalance === null ? "—" : `${sentiment.quoteImbalance >= 0 ? "+" : ""}${sentiment.quoteImbalance.toFixed(0)}`}` : "Feed n/a", "text-cyan-200"],
+              ].map(([label, value, color]) => (
+                <div key={label} className="rounded-xl border border-violet-300/15 bg-[#120826]/60 px-2 py-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-violet-300">{label}</p>
+                  <p className={`mt-0.5 truncate text-[13px] font-black tabular-nums ${color}`}>{value}</p>
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-2 text-xs font-bold tabular-nums text-slate-300">
+              Liquidity sitting above: <span className="text-cyan-200">{sentiment.liquidityAbove ? `${sentiment.liquidityAbove.label} @ ${fmt(sentiment.liquidityAbove.price, symbol)}` : "none mapped"}</span>
+              {" · "}below: <span className="text-yellow-200">{sentiment.liquidityBelow ? `${sentiment.liquidityBelow.label} @ ${fmt(sentiment.liquidityBelow.price, symbol)}` : "none mapped"}</span>
+            </p>
+
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full min-w-[620px] text-left text-[13px] font-bold tabular-nums">
+                <thead><tr className="text-violet-300"><th className="py-1 pr-3">Scope</th><th className="pr-3">Buyers</th><th className="pr-3">Sellers</th><th className="pr-3">Split</th><th className="pr-3">Delta*</th><th>Candles</th></tr></thead>
+                <tbody>
+                  {[...sentiment.windows, ...sentiment.sessions].map((row) => (
+                    <tr key={row.label} className="border-t border-violet-300/10">
+                      <td className="py-1.5 pr-3 font-black text-slate-100">{row.label}</td>
+                      <td className="pr-3 text-emerald-300">{row.buyPct.toFixed(1)}%</td>
+                      <td className="pr-3 text-rose-300">{row.sellPct.toFixed(1)}%</td>
+                      <td className="pr-3"><span className="flex h-2.5 w-32 overflow-hidden rounded-full bg-rose-500/70"><span className="h-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${row.buyPct}%` }} /></span></td>
+                      <td className={`pr-3 ${row.delta >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{row.delta >= 0 ? "+" : ""}{compact(row.delta)}</td>
+                      <td>{row.candles}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-slate-500">
+              *Estimated sitting pressure from real candle volume split by close location + order-flow delta approximation
+              {sentiment.hasVolume ? "" : " (feed has no FX volume, so candles are equally weighted)"}.
+              This is not broker account positioning — no retail long/short account feed is connected.
+              Bid/ask imbalance uses the live tick when that symbol is streaming.
+            </p>
+          </section>
+        )}
 
         {toggles.volProfile && computed?.vp && (
           <div className="mt-3 rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-3" aria-label="Volume profile histogram">
