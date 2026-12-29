@@ -1874,14 +1874,12 @@ def generate_strategy_c_signals():
                 note(symbol, "rejected", "invalid_risk_distance")
                 continue
 
-            # Strategy C v2 returns liquidity-based targets (TP2 >= 2R,
-            # TP3 <= 5R). v1 api override forced TP3 = 10R, unreachable.
-            if setup.get("tp1") and setup.get("tp2") and setup.get("tp3"):
-                tp1, tp2, tp3 = float(setup["tp1"]), float(setup["tp2"]), float(setup["tp3"])
-            elif direction == "BUY":
-                tp1, tp2, tp3 = entry + risk, entry + risk * 2, entry + risk * 3
+            # ORIGINAL Strategy C ladder as first submitted:
+            # TP1 = 1R, TP2 = 2R, TP3 = 10R (high-RR runner).
+            if direction == "BUY":
+                tp1, tp2, tp3 = entry + risk, entry + risk * 2, entry + risk * 10
             else:
-                tp1, tp2, tp3 = entry - risk, entry - risk * 2, entry - risk * 3
+                tp1, tp2, tp3 = entry - risk, entry - risk * 2, entry - risk * 10
 
             new_signal = {
                 "source": "AI Engine",
