@@ -779,3 +779,22 @@ body{
 @media (max-width:640px){
   .ep-home-glass .ep-luxury-panel{padding:.85rem}
 }
+
+/* Home overlap fix 2: content must never be squeezed or painted over.
+   Panels size to their content and the tab panel scrolls instead of
+   flex-shrinking panels until text spills onto the next section. */
+.ep-home-glass{line-height:1.5}
+.ep-home-glass h1{line-height:1.18}
+.ep-home-glass p{line-height:1.6}
+.ep-home-glass .ep-glass-panel{overflow:hidden}
+.ep-home-glass .ep-glass-panel::before{z-index:0}
+.ep-home-glass .ep-chip{height:auto;min-height:2.5rem;max-width:100%;white-space:normal;text-align:center;line-height:1.4;padding-block:.45rem}
+.ep-home-glass .ep-rolling-pill{line-height:1.3}
+.ep-home-glass button{overflow-wrap:break-word}
+@media (max-width:640px){
+  .ep-home-glass .ep-glass-panel{padding:1rem}
+}
+/* Every home section is its own normal-flow row: no flex shrink,
+   no grid overlap, no negative margins. The tab panel scrolls. */
+.ep-home-glass>*{flex-shrink:0}
+.ep-home-glass>.pointer-events-none{flex-shrink:1}

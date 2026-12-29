@@ -78,10 +78,10 @@ function Panel({
 }) {
   return (
     <section
-      className={`ep-glass-panel flex min-h-0 flex-col rounded-[1.6rem] p-4 sm:p-5 ${className}`}
+      className={`ep-glass-panel flex shrink-0 flex-col rounded-[1.6rem] p-4 sm:p-5 ${className}`}
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex min-w-0 items-center gap-2 text-[11px] leading-snug font-black tracking-[0.18em] text-neutral-200 uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-yellow-300 shadow-[0_0_10px_rgba(250,204,21,0.9)]" />{title}</h2>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="flex min-w-0 items-center gap-2 text-[11px] leading-[1.35] font-black tracking-[0.14em] text-neutral-200 uppercase"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-yellow-300 shadow-[0_0_10px_rgba(250,204,21,0.9)]" />{title}</h2>
         {action}
       </div>
       {children}
@@ -177,7 +177,7 @@ export default function HomeDashboard({
   const rolling = signals.length ? [...signals, ...signals] : [];
 
   return (
-    <div className="ep-home-glass relative isolate mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-5 sm:py-4">
+    <div className="ep-home-glass relative isolate mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-5 sm:py-5">
       {/* Ambient glass backdrop: gold / emerald / white orbs the frosted
           panels blur over. Pure decoration, behind everything. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -187,8 +187,8 @@ export default function HomeDashboard({
         <div className="ep-glass-grid" />
       </div>
       {/* Active signals rolling bar */}
-      <div className="ep-ticker ep-rolling ep-glass-rolling relative flex h-12 shrink-0 items-center overflow-hidden rounded-full">
-        <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-white/15 bg-white/[0.07] px-3.5 text-[11px] font-black tracking-widest text-yellow-200 uppercase backdrop-blur-md">
+      <div className="ep-ticker ep-rolling ep-glass-rolling relative flex min-h-14 shrink-0 items-center overflow-hidden rounded-[1.75rem] py-1.5">
+        <span className="z-10 flex h-full shrink-0 items-center gap-2 border-r border-white/15 bg-white/[0.07] px-3.5 text-[11px] leading-[1.4] font-black tracking-[0.12em] text-yellow-200 uppercase backdrop-blur-md">
           <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
           Active
         </span>
@@ -203,10 +203,10 @@ export default function HomeDashboard({
                     key={`${s.id || sym}-${i}`}
                     type="button"
                     onClick={() => onOpenTab("signals")}
-                    className="ep-rolling-pill ep-glass-pill flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-xs leading-none font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-rolling-pill ep-glass-pill flex shrink-0 items-center gap-2 rounded-full px-3.5 py-2 text-xs leading-[1.3] font-black whitespace-nowrap focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
-                    <span className="shrink-0 leading-none whitespace-nowrap">{sym}</span>
-                    <span className={`shrink-0 leading-none whitespace-nowrap ${s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}`}>{s.direction}</span>
+                    <span className="shrink-0 leading-[1.3] whitespace-nowrap">{sym}</span>
+                    <span className={`shrink-0 leading-[1.3] whitespace-nowrap ${s.direction === "SELL" ? "text-rose-300" : "text-emerald-300"}`}>{s.direction}</span>
                     <span className="text-neutral-400 tabular-nums">@ {fmt(s.entry, sym.includes("JPY") || sym === "BTC/USD" ? 2 : 5)}</span>
                     {r !== null && (
                       <span className={`tabular-nums ${r >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
@@ -214,8 +214,8 @@ export default function HomeDashboard({
                         {r.toFixed(2)}R
                       </span>
                     )}
-                    {s.grade && <span className="ep-gold-badge shrink-0 px-2 py-0.5 text-[10px] leading-none whitespace-nowrap uppercase tracking-widest">Grade {s.grade}</span>}
-                    {s.isProtected && <span className="shrink-0 leading-none whitespace-nowrap text-yellow-300">TP1 protected</span>}
+                    {s.grade && <span className="ep-gold-badge shrink-0 px-2 py-0.5 text-[10px] leading-[1.3] whitespace-nowrap uppercase tracking-widest">Grade {s.grade}</span>}
+                    {s.isProtected && <span className="shrink-0 leading-[1.3] whitespace-nowrap text-yellow-300">TP1 protected</span>}
                   </button>
                 );
               })}
@@ -238,7 +238,7 @@ export default function HomeDashboard({
         }
       >
         {signals.length ? (
-          <ul className="grid flex-1 content-start gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid content-start gap-3 min-[560px]:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {signals.slice(0, 8).map((s) => {
               const sym = s.symbol || s.pair_name || "—";
               const r = liveR(s, ticks[sym]?.price);
@@ -248,20 +248,20 @@ export default function HomeDashboard({
                   <button
                     type="button"
                     onClick={() => onOpenTab("signals")}
-                    className="ep-luxury-panel ep-glass-card ep-luxury-lift block h-full min-h-[6.5rem] w-full min-w-0 overflow-hidden rounded-[1.35rem] p-3.5 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+                    className="ep-luxury-panel ep-glass-card ep-luxury-lift block h-full w-full min-w-0 overflow-hidden rounded-[1.35rem] p-4 text-left transition focus-visible:outline-2 focus-visible:outline-yellow-300"
                   >
                     <span className="flex min-w-0 items-center justify-between gap-2">
-                      <span className="ep-gold-foil-text min-w-0 truncate text-[clamp(0.95rem,2.6vw,1.1rem)] leading-tight font-black tracking-wide">{sym}</span>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-none font-black whitespace-nowrap ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
+                      <span className="ep-gold-foil-text min-w-0 truncate text-base leading-[1.3] font-black tracking-wide">{sym}</span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] leading-[1.3] font-black whitespace-nowrap ${buy ? "bg-emerald-500/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"}`}>
                         {s.direction}
                       </span>
                     </span>
-                    <span className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] leading-snug font-bold text-neutral-400 tabular-nums">
+                    <span className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1.5 text-xs leading-[1.45] font-bold text-neutral-400 tabular-nums">
                       <span className="whitespace-nowrap">Entry {fmt(s.entry, 5)}</span>
                       <span className="whitespace-nowrap">SL {fmt(s.sl, 5)}</span>
                       <span className="whitespace-nowrap">TP {fmt(s.tp1, 5)}</span>
                     </span>
-                    <span className="mt-2 flex min-w-0 items-center justify-between gap-2 text-[11px] leading-snug font-black">
+                    <span className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs leading-[1.45] font-black">
                       <span className="min-w-0 truncate text-neutral-400">
                         {s.strategyName || s.strategy || "AI Engine"}
                         {s.grade ? ` · Grade ${s.grade}` : ""}
@@ -279,31 +279,31 @@ export default function HomeDashboard({
             })}
           </ul>
         ) : (
-          <p className="flex flex-1 items-center text-sm font-bold text-neutral-400">
+          <p className="flex items-center py-2 text-sm leading-[1.5] font-bold text-neutral-400">
             {loaded ? "No active signals — honest empty state, nothing faked to fill the gap." : "Loading signals…"}
           </p>
         )}
       </Panel>
 
       {/* Hero + big gold panel */}
-      <div className="grid gap-3 lg:grid-cols-[1.15fr_0.85fr]">
+      <div className="grid shrink-0 items-start gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <section className="ep-glass-panel ep-glass-strong relative overflow-hidden rounded-[1.75rem] p-5 sm:p-7">
           <div
             aria-hidden
             className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.16),transparent_65%)]"
           />
-          <p className="ep-glass-chip relative mb-3 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-black tracking-widest text-yellow-200 uppercase">
+          <p className="ep-glass-chip relative mb-3 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] leading-[1.4] font-black tracking-[0.12em] text-yellow-200 uppercase">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
             AI gold &amp; forex signals
           </p>
-          <h1 className="relative text-3xl leading-[1.05] font-black tracking-tight sm:text-5xl">
+          <h1 className="relative max-w-[16ch] text-[clamp(1.9rem,5vw,3.1rem)] leading-[1.18] font-black tracking-tight">
             Trade gold with a{" "}
             <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
               clear plan,
             </span>{" "}
             not a guess.
           </h1>
-          <p className="relative mt-3 max-w-xl text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
+          <p className="relative mt-4 max-w-xl text-sm leading-[1.65] text-neutral-300 sm:text-base">
             One decision card per setup: entry, stop loss, take profit, grade and reasoning.{" "}
             <strong className="text-yellow-300">
               {FREE_MODE ? "Free. No sign-up, no login, no card." : "$1.50 a signal. No subscription."}
@@ -313,21 +313,21 @@ export default function HomeDashboard({
             <button
               type="button"
               onClick={() => onOpenTab("signals")}
-              className="ep-cta-shine inline-flex h-12 items-center rounded-2xl bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-500 px-6 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-cta-shine inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-500 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               {FREE_MODE ? "See free live signals" : "See live signals"}
             </button>
             <button
               type="button"
               onClick={() => onOpenTab("chart")}
-              className="ep-glass-btn inline-flex h-12 items-center rounded-2xl px-6 font-black text-white transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-glass-btn inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] font-black text-white transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               Premium chart
             </button>
             <button
               type="button"
               onClick={() => onOpenTab("stream")}
-              className="ep-glass-btn ep-glass-btn-rose inline-flex h-12 items-center rounded-2xl px-6 font-black text-rose-100 transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-glass-btn ep-glass-btn-rose inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] font-black text-rose-100 transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               Watch live
             </button>
@@ -339,7 +339,7 @@ export default function HomeDashboard({
               brief?.openSessions?.length ? `${brief.openSessions.join(" + ")} open` : "Sessions loading",
               "Honest public ledger",
             ].map((chip) => (
-              <span key={chip} className="ep-chip ep-glass-chip text-xs text-neutral-100">
+              <span key={chip} className="ep-chip ep-glass-chip max-w-full text-xs leading-[1.4] text-neutral-100">
                 {chip}
               </span>
             ))}
@@ -348,20 +348,20 @@ export default function HomeDashboard({
 
         {/* Big gold panel */}
         <section className="ep-glass-panel ep-glass-strong ep-glass-gold relative overflow-hidden rounded-[1.75rem] p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="flex items-center gap-2 text-[11px] font-black tracking-[0.18em] text-neutral-400 uppercase">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-2 text-[11px] leading-[1.4] font-black tracking-[0.14em] text-neutral-400 uppercase">
                 <span aria-hidden className={`h-2 w-2 rounded-full ${live ? "animate-pulse bg-emerald-400" : "bg-neutral-500"}`} />
                 Gold · XAU/USD {live ? "· live" : ""}
               </p>
               <p
-                className={`mt-1 text-4xl font-black tabular-nums transition-colors duration-500 sm:text-5xl ${
+                className={`mt-2 text-[clamp(2rem,6vw,3rem)] leading-[1.15] font-black tabular-nums transition-colors duration-500 ${
                   gold?.dir === 1 ? "text-emerald-300" : gold?.dir === -1 ? "text-rose-300" : "text-yellow-300"
                 }`}
               >
                 {gold ? `$${fmt(gold.price)}` : "—"}
               </p>
-              <p className="mt-1 text-xs font-bold text-neutral-400 tabular-nums">
+              <p className="mt-2 text-xs leading-[1.5] font-bold text-neutral-400 tabular-nums">
                 Bid {fmt(gold?.bid)} · Ask {fmt(gold?.ask)}
                 {gold?.bid && gold?.ask ? ` · Spread ${fmt(gold.ask - gold.bid)}` : ""}
               </p>
@@ -373,7 +373,7 @@ export default function HomeDashboard({
               width={512}
               height={512}
               sizes="96px"
-              className={`${reduced ? "" : "ep-float"} w-20 shrink-0 object-contain drop-shadow-[0_18px_35px_rgba(250,204,21,0.45)] sm:w-24`}
+              className={`${reduced ? "" : "ep-float"} w-16 shrink-0 object-contain sm:w-20 drop-shadow-[0_18px_35px_rgba(250,204,21,0.45)]`}
             />
           </div>
           {spark ? (
@@ -383,44 +383,44 @@ export default function HomeDashboard({
           ) : (
             <div className="ep-skeleton ep-glass-inset relative mt-3 h-16 rounded-2xl" aria-hidden />
           )}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-neutral-400">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs leading-[1.5] font-bold text-neutral-400">
             <span>{spark ? `Range $${fmt(spark.min)} – $${fmt(spark.max)} · 15m` : "Loading real candles…"}</span>
             {goldSignal ? (
               <button
                 type="button"
                 onClick={() => onOpenTab("signals")}
-                className={`rounded-full px-3 py-1 font-black focus-visible:outline-2 focus-visible:outline-yellow-300 ${
+                className={`rounded-full px-3 py-1.5 leading-[1.4] font-black focus-visible:outline-2 focus-visible:outline-yellow-300 ${
                   goldSignal.direction === "SELL" ? "bg-rose-500/15 text-rose-300" : "bg-emerald-500/15 text-emerald-300"
                 }`}
               >
                 Gold signal: {goldSignal.direction} @ {fmt(goldSignal.entry)} →
               </button>
             ) : (
-              <span className="ep-glass-chip rounded-full px-3 py-1 text-neutral-200">No gold signal right now — scanner waiting for quality</span>
+              <span className="ep-glass-chip rounded-full px-3 py-1.5 leading-[1.4] text-neutral-200">No gold signal right now — scanner waiting for quality</span>
             )}
           </div>
         </section>
       </div>
 
       {/* Remaining panels fill the rest of the viewport */}
-      <div className="grid flex-1 gap-3 lg:grid-cols-2">
+      <div className="grid shrink-0 items-start gap-4 xl:grid-cols-2">
 
-        <div className="flex min-h-0 flex-col gap-3">
-          <Panel title="👥 Buyers vs sellers · gold" className="flex-1">
+        <div className="flex flex-col gap-4">
+          <Panel title="👥 Buyers vs sellers · gold" >
             {sentiment !== null ? (
               <>
-                <div className="flex items-end justify-between">
-                  <p className="text-3xl font-black text-emerald-300 tabular-nums">{sentiment}%<span className="ml-1.5 text-xs text-neutral-400">buyers</span></p>
-                  <p className="text-3xl font-black text-rose-300 tabular-nums">{100 - sentiment}%<span className="ml-1.5 text-xs text-neutral-400">sellers</span></p>
+                <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+                  <p className="text-2xl leading-[1.2] font-black text-emerald-300 tabular-nums sm:text-3xl">{sentiment}%<span className="ml-1.5 text-xs text-neutral-400">buyers</span></p>
+                  <p className="text-2xl leading-[1.2] font-black text-rose-300 tabular-nums sm:text-3xl">{100 - sentiment}%<span className="ml-1.5 text-xs text-neutral-400">sellers</span></p>
                 </div>
                 <div className="ep-glass-track mt-3 flex h-4 overflow-hidden rounded-full" role="img" aria-label={`${sentiment}% buyers, ${100 - sentiment}% sellers, estimated`}>
                   <div className="h-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-300 shadow-[0_0_18px_rgba(52,211,153,0.65)] transition-[width] duration-700" style={{ width: `${sentiment}%` }} />
                 </div>
-                <p className="mt-3 text-xs leading-5 font-bold text-neutral-400">
+                <p className="mt-3 text-xs leading-[1.6] font-bold text-neutral-400">
                   {sentiment >= 55 ? "Buyers in control" : sentiment <= 45 ? "Sellers in control" : "Balanced — no side dominating"} on recent 15m gold candles.
                   Estimated from real candle volume split — not broker positioning.
                 </p>
-                <button type="button" onClick={() => onOpenTab("chart")} className="mt-auto pt-3 text-left text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
+                <button type="button" onClick={() => onOpenTab("chart")} className="mt-4 text-left text-xs leading-[1.5] font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
                   Full order-flow data on Chart →
                 </button>
               </>
@@ -429,8 +429,8 @@ export default function HomeDashboard({
             )}
           </Panel>
 
-          <Panel title="🏆 Results ledger" className="flex-1">
-            <dl className="grid grid-cols-3 gap-2 text-center">
+          <Panel title="🏆 Results ledger" >
+            <dl className="grid grid-cols-2 gap-2.5 text-center min-[560px]:grid-cols-3">
               {[
                 { k: "Closed", v: summary ? String(summary.closedCount ?? 0) : "—" },
                 { k: "Win / Loss", v: summary ? `${summary.wins ?? 0} / ${summary.losses ?? 0}` : "—" },
@@ -439,59 +439,59 @@ export default function HomeDashboard({
                 { k: "TP protected", v: summary ? `${summary.protectedCount ?? 0} · +${fmt(summary.securedR)}R` : "—" },
                 { k: "Superseded", v: summary ? String(summary.supersededCount ?? 0) : "—" },
               ].map((s) => (
-                <div key={s.k} className="ep-glass-inset rounded-2xl px-1 py-2.5">
-                  <dd className="text-sm font-black text-yellow-300 tabular-nums">{s.v}</dd>
-                  <dd className="mt-0.5 text-[10px] font-black tracking-wider text-neutral-400 uppercase">{s.k}</dd>
+                <div key={s.k} className="ep-glass-inset min-w-0 overflow-hidden rounded-2xl px-2 py-3">
+                  <dd className="truncate text-sm leading-[1.35] font-black text-yellow-300 tabular-nums">{s.v}</dd>
+                  <dd className="mt-1 text-[10px] leading-[1.4] font-black tracking-wide text-neutral-400 uppercase">{s.k}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-3 text-xs leading-5 font-bold text-neutral-400">
+            <p className="mt-3 text-xs leading-[1.6] font-bold text-neutral-400">
               Every signal counted — wins, losses and superseded, nothing hidden.
             </p>
-            <button type="button" onClick={() => onOpenTab("results")} className="mt-auto pt-3 text-left text-xs font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
+            <button type="button" onClick={() => onOpenTab("results")} className="mt-4 text-left text-xs leading-[1.5] font-black text-yellow-300 hover:underline focus-visible:outline-2 focus-visible:outline-yellow-300">
               See full results →
             </button>
           </Panel>
         </div>
 
-        <div className="flex min-h-0 flex-col gap-3">
-          <Panel title="🗓️ Daily brief · sessions" className="flex-1">
+        <div className="flex flex-col gap-4">
+          <Panel title="🗓️ Daily brief · sessions" >
             {brief?.sessions?.length ? (
-              <ul className="grid grid-cols-2 gap-2">
+              <ul className="grid gap-2.5 min-[560px]:grid-cols-2">
                 {brief.sessions.map((s) => (
-                  <li key={s.name} className={`ep-glass-inset rounded-2xl px-3 py-2.5 ${s.open ? "ep-glass-inset-open" : ""}`}>
-                    <p className="flex items-center gap-1.5 text-sm font-black">
+                  <li key={s.name} className={`ep-glass-inset min-w-0 overflow-hidden rounded-2xl px-3.5 py-3 ${s.open ? "ep-glass-inset-open" : ""}`}>
+                    <p className="flex min-w-0 items-center gap-1.5 text-sm leading-[1.4] font-black">
                       <span aria-hidden className={`h-2 w-2 rounded-full ${s.open ? "animate-pulse bg-emerald-400" : "bg-neutral-600"}`} />
                       {s.name}
                     </p>
-                    <p className="mt-0.5 text-[11px] font-bold text-neutral-400 tabular-nums">{s.windowUTC} UTC · {s.open ? "open now" : "closed"}</p>
+                    <p className="mt-1 text-[11px] leading-[1.5] font-bold text-neutral-400 tabular-nums">{s.windowUTC} UTC · {s.open ? "open now" : "closed"}</p>
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="text-sm font-bold text-neutral-400">{loaded ? "Brief unavailable right now." : "Loading brief…"}</p>
             )}
-            <p className="mt-3 text-xs leading-5 font-bold text-neutral-400">
+            <p className="mt-3 text-xs leading-[1.6] font-bold text-neutral-400">
               Engine {brief?.engine?.status || "—"} · {brief?.engine?.pairsConfigured ?? "—"} pairs ·{" "}
               {(brief?.engine?.strategiesScanned || []).join(" + ") || "Strategy A + C"} scanning every 5 minutes.
             </p>
           </Panel>
 
-          <Panel title="🧠 How it decides" className="flex-1">
-            <ol className="space-y-2 text-sm font-bold text-neutral-200">
+          <Panel title="🧠 How it decides" >
+            <ol className="space-y-3 text-sm leading-[1.5] font-bold text-neutral-200">
               {[
                 "Trend, momentum & levels scanned",
                 "Smart-money sweep + structure check",
                 "Quality gate — weak setups rejected",
                 "One verdict: entry · SL · TP · grade",
               ].map((step, i) => (
-                <li key={step} className="flex items-center gap-2.5">
+                <li key={step} className="flex items-start gap-2.5">
                   <span className="ep-glass-chip flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-yellow-200">{i + 1}</span>
                   {step}
                 </li>
               ))}
             </ol>
-            <p className="mt-auto pt-3 text-xs leading-5 font-bold text-neutral-400">
+            <p className="mt-4 text-xs leading-[1.6] font-bold text-neutral-400">
               🛡️ Anti-scam: EasyPips is free right now — anyone charging you for it is not us.
             </p>
           </Panel>
@@ -499,7 +499,7 @@ export default function HomeDashboard({
       </div>
 
       {/* Live price strip + footer: no dead space underneath */}
-      <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid shrink-0 gap-2.5 min-[480px]:grid-cols-2 xl:grid-cols-4">
         {["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"].map((sym) => {
           const t = ticks[sym];
           return (
@@ -507,10 +507,10 @@ export default function HomeDashboard({
               key={sym}
               type="button"
               onClick={() => onOpenTab("chart")}
-              className="ep-glass-price flex h-12 min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl px-3.5 text-sm font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300 sm:px-4"
+              className="ep-glass-price flex min-h-14 min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl px-4 py-3 text-sm leading-[1.35] font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300 sm:px-4"
             >
-              <span className="min-w-0 truncate text-[clamp(0.78rem,3.4vw,0.9rem)] leading-tight whitespace-nowrap text-neutral-400">{sym}</span>
-              <span className={`shrink-0 leading-none whitespace-nowrap tabular-nums transition-colors duration-500 ${t?.dir === 1 ? "text-emerald-300" : t?.dir === -1 ? "text-rose-300" : "text-white"}`}>
+              <span className="min-w-0 truncate text-sm leading-[1.35] whitespace-nowrap text-neutral-400">{sym}</span>
+              <span className={`shrink-0 leading-[1.35] whitespace-nowrap tabular-nums transition-colors duration-500 ${t?.dir === 1 ? "text-emerald-300" : t?.dir === -1 ? "text-rose-300" : "text-white"}`}>
                 {t ? fmt(t.price, sym === "XAU/USD" ? 2 : 5) : "—"}
               </span>
             </button>
@@ -518,11 +518,11 @@ export default function HomeDashboard({
         })}
       </div>
 
-      <footer className="ep-glass-panel flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-full px-4 py-2.5 text-xs font-bold text-neutral-300 sm:px-5">
-        <span className="flex items-center gap-2">
+      <footer className="ep-glass-panel flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[1.75rem] px-4 py-3.5 text-xs leading-[1.55] sm:rounded-full font-bold text-neutral-300 sm:px-5">
+        <span className="flex min-w-0 items-center gap-2">
           <LogoMark size={22} /> EasyPips AI — educational analysis only, not financial advice.
         </span>
-        <nav aria-label="Legal" className="flex flex-wrap gap-4">
+        <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
           <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
           <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>
           <Link href="/legal/privacy" className="transition hover:text-yellow-300">Privacy</Link>
