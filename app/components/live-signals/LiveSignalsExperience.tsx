@@ -185,7 +185,9 @@ export default function LiveSignalsExperience({
   const reducedMotion = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const prices = { ...polledPrices, ...Object.fromEntries(Object.values(liveTicks).map((t) => [t.symbol, t.price])) };
   useEffect(() => {
-    const t = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const t = window.setInterval(() => {
+      if (!document.hidden) setNowMs(Date.now());
+    }, 1000);
     return () => window.clearInterval(t);
   }, []);
   const seenActive = useRef<Set<string> | null>(null);
@@ -299,10 +301,19 @@ export default function LiveSignalsExperience({
 
   useEffect(() => {
     const first = window.setTimeout(load, 0);
-    const t = window.setInterval(load, POLL_MS);
+    // Skip polls while the browser tab is hidden; catch up on return so
+    // new-signal popups still fire promptly when the customer is back.
+    const t = window.setInterval(() => {
+      if (!document.hidden) load();
+    }, POLL_MS);
+    const onVisible = () => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearTimeout(first);
       window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
 

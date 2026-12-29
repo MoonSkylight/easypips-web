@@ -1,24 +1,45 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
 import {
-  Faq,
   LandingBackground,
   LogoMark,
-  ResultsLedger,
   usePrefersReducedMotion,
 } from "../landing/LandingPage";
 import HomeDashboard from "./HomeDashboard";
 import LiveSignalsExperience from "../live-signals/LiveSignalsExperience";
-import ResultsGeneral, { type ResultSignal } from "../live-signals/ResultsGeneral";
+import type { ResultSignal } from "../live-signals/ResultsGeneral";
 import ActiveSignalsRollingBar from "../signals/ActiveSignalsRollingBar";
-import LiveStreamHub from "../live-stream/LiveStreamHub";
-import EasyPipsShell from "../EasyPipsShell";
-import ClientBrokersPage from "../brokers/BrokersPanel";
-import PremiumChart from "../chart/PremiumChart";
+
+/* Heavy tabs load on first open via React.lazy (prefetched on tab
+   hover/focus), not in
+   the initial bundle: Chart pulls lightweight-charts + all indicators,
+   Help pulls the 3k-line shell, Results/Stream/Brokers are sizable too.
+   Home + Live Signals stay eager: landing view + signal popups. */
+const PanelLoading = () => (
+  <div className="mx-auto max-w-7xl px-3 py-10 sm:px-6" aria-busy="true">
+    <div className="ep-card animate-pulse p-6 text-sm font-bold text-neutral-400">Loading…</div>
+  </div>
+);
+const PremiumChart = lazy(() => import("../chart/PremiumChart"));
+const LiveStreamHub = lazy(() => import("../live-stream/LiveStreamHub"));
+const EasyPipsShell = lazy(() => import("../EasyPipsShell"));
+const ClientBrokersPage = lazy(() => import("../brokers/BrokersPanel"));
+const ResultsGeneral = lazy(() => import("../live-signals/ResultsGeneral"));
+const ResultsLedger = lazy(() =>
+  import("../landing/LandingPage").then((m) => ({ default: m.ResultsLedger }))
+);
+const Faq = lazy(() => import("../landing/LandingPage").then((m) => ({ default: m.Faq })));
+const TAB_PREFETCH: Partial<Record<string, () => void>> = {
+  chart: () => void import("../chart/PremiumChart"),
+  stream: () => void import("../live-stream/LiveStreamHub"),
+  help: () => void import("../EasyPipsShell"),
+  brokers: () => void import("../brokers/BrokersPanel"),
+  results: () => void import("../live-signals/ResultsGeneral"),
+};
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 
@@ -129,7 +150,9 @@ function ResultsPanel() {
       }
     };
     load();
-    const t = setInterval(load, 30000);
+    const t = setInterval(() => {
+      if (!document.hidden) load();
+    }, 30000);
     return () => {
       cancelled = true;
       clearInterval(t);
@@ -147,6 +170,7 @@ function ResultsPanel() {
           document.getElementById("results-general")?.scrollIntoView({ behavior: "smooth", block: "start" })
         }
       />
+      <Suspense fallback={<PanelLoading />}>
       <ResultsGeneral
         active={active}
         upcoming={upcoming}
@@ -155,7 +179,8 @@ function ResultsPanel() {
         prices={prices}
         loading={loading}
       />
-      <ResultsLedger />
+      </Suspense>
+      <Suspense fallback={<PanelLoading />}><ResultsLedger /></Suspense>
     </div>
   );
 }
@@ -274,6 +299,8 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 aria-controls={`ep-panel-${t.id}`}
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => openTab(t.id)}
+                onMouseEnter={() => TAB_PREFETCH[t.id]?.()}
+                onFocus={() => TAB_PREFETCH[t.id]?.()}
                 onKeyDown={(e) => onTabKeyDown(e, i)}
                 className="ep-tab h-10 shrink-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-yellow-300 xl:px-3.5 xl:text-[13px]"
               >
@@ -306,7 +333,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
           </div>
         )}
 
-        {visited.has("chart") && panel("chart", <PremiumChart />)}
+        {visited.has("chart") && panel("chart", <Suspense fallback={<PanelLoading />}><PremiumChart /></Suspense>)}
 
         {visited.has("results") &&
           panel("results", <ResultsPanel />)}
@@ -315,7 +342,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
           panel(
             "stream",
             <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6">
-              <LiveStreamHub embedded />
+              <Suspense fallback={<PanelLoading />}><LiveStreamHub embedded /></Suspense>
             </div>
           )}
 
@@ -325,11 +352,11 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
           panel(
             tab,
             <div className="mx-auto max-w-7xl px-3 py-3 sm:px-6">
-              <EasyPipsShell page="help-center" embedded />
+              <Suspense fallback={<PanelLoading />}><EasyPipsShell page="help-center" embedded /></Suspense>
               {tab === "help" && (
                 <div className="mx-auto mt-8 max-w-4xl pb-10">
                   <h2 className="mb-4 text-center text-3xl font-black">Questions, answered straight</h2>
-                  <Faq />
+                  <Suspense fallback={<PanelLoading />}><Faq /></Suspense>
                   <nav aria-label="Legal" className="mt-8 flex flex-wrap justify-center gap-4 text-sm font-bold text-slate-300">
                     <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
                     <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>
@@ -343,7 +370,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
           panel(
             "brokers",
             <div className="mx-auto max-w-7xl px-3 py-3 sm:px-6">
-              <ClientBrokersPage embedded />
+              <Suspense fallback={<PanelLoading />}><ClientBrokersPage embedded /></Suspense>
             </div>
           )}
       </main>
@@ -364,6 +391,8 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
               aria-controls={`ep-panel-${t.id}`}
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => openTab(t.id)}
+              onTouchStart={() => TAB_PREFETCH[t.id]?.()}
+              onFocus={() => TAB_PREFETCH[t.id]?.()}
               onKeyDown={(e) => onTabKeyDown(e, i)}
               className="ep-bottom-tab focus-visible:outline-2 focus-visible:outline-yellow-300"
             >

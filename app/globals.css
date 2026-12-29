@@ -798,3 +798,12 @@ body{
    no grid overlap, no negative margins. The tab panel scrolls. */
 .ep-home-glass>*{flex-shrink:0}
 .ep-home-glass>.pointer-events-none{flex-shrink:1}
+
+/* Performance: backdrop blur is the priciest paint on low-end phones.
+   Same glass look, cheaper radius on small screens + coarse pointers. */
+@media (max-width:768px){
+  .ep-glass-panel,.ep-glass-card,.ep-glass-rolling,.ep-luxury-panel,.ep-luxury-inner,.ep-card{backdrop-filter:blur(8px) saturate(1.25);-webkit-backdrop-filter:blur(8px) saturate(1.25)}
+  .ep-glass-chip,.ep-glass-btn,.ep-glass-inset,.ep-glass-pill,.ep-glass-price,.ep-bar-shell,.ep-tabbar{backdrop-filter:blur(6px) saturate(1.2);-webkit-backdrop-filter:blur(6px) saturate(1.2)}
+  .ep-aurora{filter:blur(60px)}
+  .ep-glass-orb{filter:blur(40px)}
+}
