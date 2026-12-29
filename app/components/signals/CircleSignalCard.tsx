@@ -250,7 +250,7 @@ function RoundedSquareSignalCardInner({
     : "text-transparent bg-clip-text bg-[linear-gradient(180deg,#ffe1d6,#ff5a1f_55%,#c2410c)] drop-shadow-[0_0_10px_rgba(255,90,31,0.65)]";
 
   return (
-    <article id={id} aria-label={ariaSummary} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }} className="ep-signal-card group relative mx-auto w-full max-w-[340px]">
+    <article id={id} aria-label={ariaSummary} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }} className="ep-signal-card group relative mx-auto w-full max-w-[340px] h-full">
       <style jsx global>{`
         @keyframes ep-signal-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
         .ep-signal-card { animation: ep-signal-in .4s cubic-bezier(.22,1,.36,1) backwards; }
@@ -260,7 +260,7 @@ function RoundedSquareSignalCardInner({
       <div
         role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={barPct}
         aria-label={prog.tone === "red" ? `Progress toward stop loss: ${barPct}%` : `Progress toward take profit: ${barPct}%`}
-        className={`relative overflow-hidden rounded-[16px] border bg-[linear-gradient(160deg,rgba(38,32,16,0.88),rgba(8,8,10,0.96)_45%,rgba(3,3,4,0.99))] p-3 shadow-[inset_0_1px_0_rgba(255,235,180,0.22),inset_0_0_40px_rgba(212,175,55,0.06),0_0_18px_rgba(212,175,55,0.18),0_14px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl transition-transform duration-300 group-hover:-translate-y-0.5 ${highlighted ? "border-[#f5d67b]" : "border-[#d4af37]/60"}`}
+        className={`relative overflow-hidden ep-card-inner flex h-full flex-col rounded-[16px] border bg-[linear-gradient(160deg,rgba(38,32,16,0.88),rgba(8,8,10,0.96)_45%,rgba(3,3,4,0.99))] p-2.5 shadow-[inset_0_1px_0_rgba(255,235,180,0.22),inset_0_0_40px_rgba(212,175,55,0.06),0_0_18px_rgba(212,175,55,0.18),0_14px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl transition-transform duration-300 group-hover:-translate-y-0.5 ${highlighted ? "border-[#f5d67b]" : "border-[#d4af37]/60"}`}
       >
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgba(255,255,255,0.07)_45%,transparent_60%)]" />
         <div aria-hidden className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full blur-3xl ${buy ? "bg-amber-400/20" : "bg-orange-600/20"}`} />
@@ -286,7 +286,7 @@ function RoundedSquareSignalCardInner({
         <div className="relative mt-1 flex items-end justify-between border-t border-[#d4af37]/25 pt-1.5">
           <div>
             <p className="text-[8px] uppercase tracking-[0.28em] text-neutral-400">Trading Signal</p>
-            <p className={`text-[38px] font-black italic leading-[0.95] tracking-tight ${neon}`}>{buy ? "BUY" : "SELL"}<span className="not-italic text-[20px]"> »</span></p>
+            <p className={`ep-card-dir text-[32px] font-black italic leading-[0.95] tracking-tight ${neon}`}>{buy ? "BUY" : "SELL"}<span className="not-italic text-[17px]"> »</span></p>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-200">{buy ? "Long Position" : "Short Position"}</p>
           </div>
           <span className="mb-1 flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
@@ -296,11 +296,11 @@ function RoundedSquareSignalCardInner({
         </div>
 
         {!locked ? (
-          <div className="relative mt-2 space-y-1.5">
-            <div className="flex items-center gap-2 rounded-[10px] border border-[#d4af37]/40 bg-white/[0.04] px-2.5 py-1.5">
+          <div className="ep-card-levels relative mt-1.5 space-y-1">
+            <div className="flex items-center gap-2 rounded-[10px] border border-[#d4af37]/40 bg-white/[0.04] px-2.5 py-1">
               <span aria-hidden className="text-[#e8c766]">◎</span>
               <span className="text-[8px] uppercase tracking-[0.2em] text-neutral-400">Entry</span>
-              <span className="text-[16px] font-extrabold tabular-nums leading-none text-white">{fmt(entry)}</span>
+              <span className="text-[15px] font-extrabold tabular-nums leading-none text-white">{fmt(entry)}</span>
               <span className="ml-auto rounded border border-[#d4af37]/50 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-[#e8c766]">{variant === "active" ? "Live" : variant}</span>
             </div>
             {[{ l: "TP1", v: tp1, hit: s.hit_tp1 }, { l: "TP2", v: s.tp2, hit: s.hit_tp2 }].map((t) => (
@@ -322,32 +322,32 @@ function RoundedSquareSignalCardInner({
         )}
 
         {/* bottom strip */}
-        <div className="relative mt-2 grid grid-cols-3 gap-1.5 text-center">
-          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1.5">
+        <div className="ep-card-stats relative mt-1.5 grid grid-cols-3 gap-1.5 text-center">
+          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1">
             <p className="text-[7px] uppercase tracking-[0.18em] text-neutral-500">Timeframe</p>
             <p className="text-[13px] font-extrabold uppercase leading-tight text-white">{s.timeframe || "15m"}</p>
           </div>
-          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1.5">
+          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1">
             <p className="text-[7px] uppercase tracking-[0.18em] text-neutral-500">Status</p>
             <p className={`text-[13px] font-extrabold tabular-nums leading-tight ${positive ? "text-emerald-300" : "text-rose-300"}`}>{variant === "upcoming" ? "Soon" : rLabel}</p>
             <div className="mx-auto mt-1 h-[3px] w-4/5 overflow-hidden rounded-full bg-white/10">
               <div className={`ep-signal-bar h-full rounded-full ${prog.tone === "red" ? "bg-rose-400" : "bg-[linear-gradient(90deg,#b8860b,#f5d67b)]"}`} style={{ width: `${barPct}%` }} />
             </div>
           </div>
-          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1.5" title="Setup quality score — not a win probability">
+          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1" title="Setup quality score — not a win probability">
             <p className="text-[7px] uppercase tracking-[0.18em] text-neutral-500">Setup Score</p>
             <p className="text-[13px] font-extrabold tabular-nums leading-tight text-[#f5d67b]">{conf !== null ? `${Math.round(conf)}/100` : "—"}</p>
           </div>
         </div>
 
         {(s.reason || s.note || s.pattern) && !locked && (
-          <details className="relative mt-1.5 text-[11px] text-neutral-300">
+          <details className="ep-card-why relative mt-1 text-[11px] text-neutral-300">
             <summary className="cursor-pointer list-none font-bold text-[#e8c766]/90 [&::-webkit-details-marker]:hidden">Why this trade? ▾</summary>
             <p className="mt-0.5 leading-snug">{s.reason || s.note || s.pattern} TP3 {fmt(s.tp3)}.</p>
           </details>
         )}
         {footer && <div className="relative mt-1.5">{footer}</div>}
-        <p className="relative mt-1.5 flex justify-between text-[7px] uppercase tracking-[0.18em] text-neutral-600">
+        <p className="ep-card-foot relative mt-auto flex justify-between pt-1 text-[7px] uppercase tracking-[0.18em] text-neutral-600">
           <span>⚡ FXDADY Signals</span><span>Not financial advice</span>
         </p>
       </div>

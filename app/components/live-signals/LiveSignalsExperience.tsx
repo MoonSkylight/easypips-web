@@ -402,7 +402,7 @@ export default function LiveSignalsExperience({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <style jsx global>{`
         @keyframes ep-signal-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
         @keyframes ep-popup-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -416,33 +416,22 @@ export default function LiveSignalsExperience({
         .ep-check-in { animation: ep-check-in .5s cubic-bezier(.22,1,.36,1) both; }
         .ep-verdict-glow { animation: ep-verdict-glow 3.2s ease-in-out infinite; }
         .ep-scan-sweep { animation: ep-scan-sweep 2.6s ease-in-out infinite; }
+
+        @media (min-width: 1280px) {
+          .ep-signals-grid { grid-auto-rows: minmax(0, min(338px, calc((100dvh - 214px) / 2))); }
+          .ep-signals-grid > * { min-height: 0; }
+          .ep-signals-grid .ep-signal-card { height: 100%; }
+          .ep-signals-grid .ep-signal-card > div { height: 100%; }
+        }
+        @media (min-width: 1280px) and (max-height: 860px) {
+          .ep-signals-grid .ep-card-why, .ep-signals-grid .ep-card-foot { display: none; }
+          .ep-signals-grid .ep-card-dir { font-size: 26px !important; }
+          .ep-signals-grid .ep-card-stats { margin-top: 6px !important; }
+        }
         @media (prefers-reduced-motion: reduce) {
           .ep-signal-in, .ep-popup-in, .ep-bar-grow, .ep-check-in, .ep-verdict-glow, .ep-scan-sweep { animation: none !important; }
         }
       `}</style>
-
-      {/* Decision terminal: verdict terminal on top, first thing on Live Signals */}
-      <section className="grid gap-3 lg:grid-cols-5" aria-label="Signal decision terminal">
-        <VerdictCard
-          top={topSignal}
-          locked={topSignal ? isLocked(topSignal, isPremium, unlockedSignals) : false}
-          lastScan={engine?.last_scan_finished_at}
-          countdown={countdown}
-          onView={topSignal ? () => viewSignal(topSignal) : undefined}
-        />
-        <div className="space-y-3 lg:col-span-2">
-          <GoldPanel price={prices["XAU/USD"]} ticks={goldTicks} detail={goldDetail} tick={liveTicks["XAU/USD"]} live={ticksLive} reduced={!!reducedMotion} nowMs={nowMs} />
-          <SessionClocks nowMs={nowMs} />
-          <BreadthPanel breadth={breadth} />
-        </div>
-        <AiChecklist
-          detail={goldDetail}
-          wouldCount={wouldCreate.length}
-          hasSignal={!!topSignal}
-          engineStatus={engine?.status}
-          lastScan={engine?.last_scan_finished_at}
-        />
-      </section>
 
       {/* Active signals rolling bar: click a pill to jump to its card */}
       <ActiveSignalsRollingBar
@@ -452,7 +441,7 @@ export default function LiveSignalsExperience({
         onSelect={(s) => viewSignal(s as LiveSignal)}
       />
 
-      {/* Box signal cards below the verdict terminal: filters, upcoming and live cards */}
+      {/* Box signal cards first: 8 visible on one desktop page (4x2), 9th below */}
       {/* Filters */}
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Signal filters">
         {FILTERS.map((f) => (
@@ -462,7 +451,7 @@ export default function LiveSignalsExperience({
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className={`rounded-xl px-4 py-2 text-sm font-black transition ${
+            className={`rounded-xl px-3.5 py-1.5 text-sm font-black transition ${
               filter === f
                 ? "bg-yellow-400 text-black shadow-lg shadow-yellow-400/20"
                 : "bg-white/10 text-white hover:bg-white/15"
@@ -476,13 +465,44 @@ export default function LiveSignalsExperience({
         </span>
       </div>
 
+      {/* Signals */}
+      {loading ? (
+        <div className="ep-signals-grid grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Loading signals">
+          {[0,1,2,3,4,5,6,7].map((i) => (
+            <div key={i} className="h-64 animate-pulse rounded-[16px] border border-white/10 bg-white/[0.04] xl:h-full" />
+          ))}
+        </div>
+      ) : visible.length === 0 ? (
+        <section className="rounded-3xl border border-dashed border-white/15 bg-black/25 p-10 text-center">
+          <p className="text-4xl" aria-hidden>📡</p>
+          <h3 className="mt-3 text-xl font-black text-white">No live signals right now</h3>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">
+            {`The scanner checked ${engine?.pairs_configured ?? 17} pairs ${timeAgo(engine?.last_scan_finished_at)} and no setup passed every quality check. Next scan ${timeAgo(engine?.next_scan_due_at)} — new signals will pop up here automatically.`}
+          </p>
+        </section>
+      ) : (
+        <div className="ep-signals-grid grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Live signal cards, 8 per desktop page">
+          {visible.map((s, i) => (
+            <SignalCard
+              key={signalKey(s)}
+              s={s}
+              index={i}
+              locked={isLocked(s, isPremium, unlockedSignals)}
+              highlighted={highlight === signalKey(s)}
+              livePrice={num(prices[String(s.symbol || s.pair_name || "")])}
+              onUnlocked={onUnlocked}
+            />
+          ))}
+        </div>
+      )}
+
       {/* Upcoming */}
       {upcoming.length > 0 && (
         <section className="rounded-3xl border border-cyan-300/25 bg-cyan-400/[0.06] p-5">
           <h3 className="text-sm font-black uppercase tracking-[0.2em] text-cyan-200">
             Publishing soon ({upcoming.length})
           </h3>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {[...upcoming]
               .sort(
                 (a, b) =>
@@ -507,36 +527,28 @@ export default function LiveSignalsExperience({
         </section>
       )}
 
-      {/* Signals */}
-      {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Loading signals">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="mx-auto aspect-square w-[min(92vw,360px)] animate-pulse rounded-full border border-white/10 bg-white/[0.04]" />
-          ))}
+      {/* Decision terminal below the 8-card grid so 8 cards fit one desktop page */}
+      <section className="grid gap-3 lg:grid-cols-5" aria-label="Signal decision terminal">
+        <VerdictCard
+          top={topSignal}
+          locked={topSignal ? isLocked(topSignal, isPremium, unlockedSignals) : false}
+          lastScan={engine?.last_scan_finished_at}
+          countdown={countdown}
+          onView={topSignal ? () => viewSignal(topSignal) : undefined}
+        />
+        <div className="space-y-3 lg:col-span-2">
+          <GoldPanel price={prices["XAU/USD"]} ticks={goldTicks} detail={goldDetail} tick={liveTicks["XAU/USD"]} live={ticksLive} reduced={!!reducedMotion} nowMs={nowMs} />
+          <SessionClocks nowMs={nowMs} />
+          <BreadthPanel breadth={breadth} />
         </div>
-      ) : visible.length === 0 ? (
-        <section className="rounded-3xl border border-dashed border-white/15 bg-black/25 p-10 text-center">
-          <p className="text-4xl" aria-hidden>📡</p>
-          <h3 className="mt-3 text-xl font-black text-white">No live signals right now</h3>
-          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">
-            {`The scanner checked ${engine?.pairs_configured ?? 17} pairs ${timeAgo(engine?.last_scan_finished_at)} and no setup passed every quality check. Next scan ${timeAgo(engine?.next_scan_due_at)} — new signals will pop up here automatically.`}
-          </p>
-        </section>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {visible.map((s, i) => (
-            <SignalCard
-              key={signalKey(s)}
-              s={s}
-              index={i}
-              locked={isLocked(s, isPremium, unlockedSignals)}
-              highlighted={highlight === signalKey(s)}
-              livePrice={num(prices[String(s.symbol || s.pair_name || "")])}
-              onUnlocked={onUnlocked}
-            />
-          ))}
-        </div>
-      )}
+        <AiChecklist
+          detail={goldDetail}
+          wouldCount={wouldCreate.length}
+          hasSignal={!!topSignal}
+          engineStatus={engine?.status}
+          lastScan={engine?.last_scan_finished_at}
+        />
+      </section>
 
       {/* Results & General: every signal reflected below the live area */}
       {showResults && <ResultsGeneral
@@ -947,7 +959,7 @@ function AiChecklist({ detail, wouldCount, hasSignal, engineStatus, lastScan }: 
     // passed" must never sit beside "Signal live below".
     { label: "Structure & quality gate", detail: wouldCount ? `${wouldCount} setup${wouldCount === 1 ? "" : "s"} passed every check` : hasSignal ? "Live signal already passed the gate — no new setup this scan" : "No setup passed the gate on the last scan", state: wouldCount || hasSignal ? "ok" : "warn" },
     { label: "Risk plan", detail: "Entry, stop and targets set before any publish", state: "ok" },
-    { label: "Publish verdict", detail: hasSignal ? "Signal live below — published after passing every check" : "WAIT — quality over quantity", state: hasSignal ? "ok" : "warn" },
+    { label: "Publish verdict", detail: hasSignal ? "Signal live above — published after passing every check" : "WAIT — quality over quantity", state: hasSignal ? "ok" : "warn" },
   ];
   return (
     <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 backdrop-blur-xl lg:col-span-5" aria-label="AI checks">
@@ -1021,7 +1033,7 @@ function VerdictCard({ top, locked, lastScan, countdown, onView }: {
       )}
       {top && locked && (
         <p className="relative mt-5 rounded-2xl border border-yellow-300/30 bg-black/40 px-4 py-3 text-sm font-bold text-slate-300">
-          🔒 Entry, stop and targets are coin-locked on this signal — unlock it in the card below.
+          🔒 Entry, stop and targets are coin-locked on this signal — unlock it in the card above.
         </p>
       )}
       {top && (top.reason || top.note) && !locked && (
@@ -1030,7 +1042,7 @@ function VerdictCard({ top, locked, lastScan, countdown, onView }: {
       <div className="relative mt-5 flex flex-wrap gap-2">
         {top && onView && (
           <button type="button" onClick={onView} className="rounded-xl bg-gradient-to-r from-yellow-300 to-amber-500 px-5 py-2.5 text-sm font-black text-black shadow-lg shadow-yellow-500/25 transition hover:scale-[1.03]">
-            View full signal ↓
+            View full signal ↑
           </button>
         )}
         <Link href={FREE_MODE ? "/live-stream" : "/pricing"} className="rounded-xl border border-yellow-300/40 bg-yellow-400/10 px-5 py-2.5 text-sm font-black text-yellow-200 transition hover:bg-yellow-400/20">
