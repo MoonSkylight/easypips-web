@@ -179,7 +179,7 @@ export default function ClientAuthPage() {
                   "Performance and trade history tracking",
                 ].map((item) => (
                   <div key={item} className="rounded-2xl border border-yellow-300/15 bg-black/30 px-4 py-3 text-sm font-bold text-slate-200">
-                    <span className="mr-2 text-yellow-300">✓</span>
+                    
                     {item}
                   </div>
                 ))}

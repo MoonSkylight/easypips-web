@@ -424,14 +424,14 @@ function ResultRow({ row, livePrice }: { row: Row; livePrice: number | null }) {
       ? "↪ Superseded"
       : category === "closed"
       ? row.outcomeKind === "win"
-        ? `🏆 ${String(s.outcome || s.result || "TP hit")}`
+        ? `${String(s.outcome || s.result || "TP hit")}`
         : row.outcomeKind === "loss"
-          ? "🛑 Stopped out (SL)"
-          : "➖ Breakeven"
+          ? "Stopped out (SL)"
+          : "Breakeven"
       : category === "protected"
-        ? `🛡️ ${s.protectedLabel || "TP hit — protected, still running"}`
+        ? `${s.protectedLabel || "TP hit — protected, still running"}`
         : category === "upcoming"
-          ? "⏳ Publishing soon"
+          ? "Publishing soon"
           : "● Running live";
   const resultTone =
     row.outcomeKind === "superseded"

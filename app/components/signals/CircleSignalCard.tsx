@@ -305,20 +305,20 @@ function RoundedSquareSignalCardInner({
             </div>
             {[{ l: "TP1", v: tp1, hit: s.hit_tp1 }, { l: "TP2", v: s.tp2, hit: s.hit_tp2 }].map((t) => (
               <div key={t.l} className="flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.03] px-2.5 py-1">
-                <span className="rounded border border-[#d4af37]/60 px-1.5 py-0.5 text-[9px] font-extrabold text-[#e8c766]">{t.l}{t.hit ? " ✓" : ""}</span>
+                <span className="rounded border border-[#d4af37]/60 px-1.5 py-0.5 text-[9px] font-extrabold text-[#e8c766]">{t.l}{t.hit ? " " : ""}</span>
                 <span className="text-[14px] font-bold tabular-nums leading-none text-white">{fmt(t.v)}</span>
                 <span className="ml-auto text-[11px] font-bold tabular-nums text-emerald-300">{pct(t.v)}</span>
               </div>
             ))}
             <div className="flex items-center gap-2 rounded-[10px] border border-rose-500/40 bg-rose-500/[0.07] px-2.5 py-1">
-              <span aria-hidden className="text-rose-400">⛨</span>
-              <span className="text-[8px] uppercase tracking-[0.2em] text-rose-300">Stop Loss{s.hit_sl ? " ✓" : ""}</span>
+              <span aria-hidden className="text-rose-400"></span>
+              <span className="text-[8px] uppercase tracking-[0.2em] text-rose-300">Stop Loss{s.hit_sl ? " " : ""}</span>
               <span className="text-[14px] font-extrabold tabular-nums leading-none text-rose-300">{fmt(sl)}</span>
               <span className="ml-auto rounded border border-rose-500/40 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-rose-300">{pct(sl)}</span>
             </div>
           </div>
         ) : (
-          <p className="relative mt-2 rounded-[10px] border border-white/10 px-3 py-2 text-center text-xs font-bold text-white">🔒 Entry, SL and TP hidden</p>
+          <p className="relative mt-2 rounded-[10px] border border-white/10 px-3 py-2 text-center text-xs font-bold text-white">Entry, SL and TP hidden</p>
         )}
 
         {/* bottom strip */}
@@ -348,7 +348,7 @@ function RoundedSquareSignalCardInner({
         )}
         {footer && <div className="relative mt-1.5">{footer}</div>}
         <p className="ep-card-foot relative mt-auto flex justify-between pt-1 text-[7px] uppercase tracking-[0.18em] text-neutral-600">
-          <span>⚡ FXDADY Signals</span><span>Not financial advice</span>
+          <span>FXDADY Signals</span><span>Not financial advice</span>
         </p>
       </div>
       <span className="sr-only">{ariaSummary}</span>

@@ -43,7 +43,7 @@ const GROUPS: { title: string; items: { key: ToggleKey; label: string }[] }[] = 
     { key: "vwapBands", label: "VWAP Bands" },
     { key: "mfi", label: "Money Flow Index" },
     { key: "orderFlow", label: "Order Flow Delta*" },
-    { key: "sentiment", label: "👥 Buyers vs Sellers Sitting" },
+    { key: "sentiment", label: "Buyers vs Sellers Sitting" },
     { key: "volumeSignal", label: "Volume Signal" },
   ]},
   { title: "Smart Money & Liquidity", items: [
@@ -414,7 +414,7 @@ export default function PremiumChart() {
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6">
       <div className="ep-card p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-1 text-lg font-black">📊 Premium Chart</h2>
+          <h2 className="mr-1 text-lg font-black">Premium Chart</h2>
           <select value={symbol} onChange={(e) => setSymbol(e.target.value)} aria-label="Symbol"
             className="h-10 rounded-xl border border-neutral-300/30 bg-[#111111] px-2 text-sm font-black text-yellow-200">
             {SYMBOLS.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -457,7 +457,7 @@ export default function PremiumChart() {
             {/* Indicators hidden in one tab on the chart — click to open, tick your own */}
             <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} aria-haspopup="dialog"
               className="absolute left-3 top-3 z-20 flex h-11 items-center gap-2 rounded-xl border border-yellow-200/60 bg-black/85 px-3.5 text-sm font-black text-yellow-100 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)] backdrop-blur transition hover:bg-neutral-900">
-              📈 Indicators
+              Indicators
               <span className="grid min-w-6 place-items-center rounded-full bg-gradient-to-b from-yellow-200 to-amber-500 px-1.5 py-0.5 text-[11px] font-black text-black" aria-label={`${activeCount} indicators on`}>{activeCount}</span>
               <span aria-hidden="true">{panelOpen ? "▲" : "▼"}</span>
             </button>
@@ -469,7 +469,7 @@ export default function PremiumChart() {
               <button type="button" onClick={() => zoomChart(1.55)} aria-label="Zoom out" title="Zoom out"
                 className="grid h-11 w-11 place-items-center border-x border-neutral-300/20 text-xl font-black text-yellow-100 transition hover:bg-neutral-800">−</button>
               <button type="button" onClick={resetZoom} aria-label="Reset zoom, fit chart" title="Fit / reset zoom"
-                className="grid h-11 w-11 place-items-center text-base font-black text-yellow-100 transition hover:bg-neutral-800">⛶</button>
+                className="grid h-11 w-11 place-items-center text-base font-black text-yellow-100 transition hover:bg-neutral-800">Fit</button>
             </div>
 
             {panelOpen && (
@@ -479,11 +479,11 @@ export default function PremiumChart() {
                   <h3 className="text-sm font-black text-white">Indicators</h3>
                   <span className="rounded-full bg-yellow-400/15 px-2 py-0.5 text-[11px] font-black text-yellow-200">{activeCount} on</span>
                   <button type="button" onClick={() => setPanelOpen(false)} aria-label="Close indicators panel"
-                    className="ml-auto grid h-9 w-9 place-items-center rounded-full border border-neutral-700 bg-neutral-900 text-base font-black text-neutral-100 transition hover:border-yellow-200/60 hover:text-yellow-100">✕</button>
+                    className="ml-auto grid h-9 w-9 place-items-center rounded-full border border-neutral-700 bg-neutral-900 text-base font-black text-neutral-100 transition hover:border-yellow-200/60 hover:text-yellow-100">×</button>
                 </div>
                 <div className="border-b border-neutral-800 px-4 py-3">
                   <input value={indicatorSearch} onChange={(e) => setIndicatorSearch(e.target.value)} type="search"
-                    placeholder="🔎 Search indicators…" aria-label="Search indicators"
+                    placeholder="Search indicators…" aria-label="Search indicators"
                     className="h-11 w-full rounded-xl border border-neutral-700 bg-black px-3 text-sm font-bold text-white outline-none placeholder:text-neutral-500 focus:border-yellow-200/70" />
                   <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Indicator presets">
                     {Object.keys(PRESETS).map((name) => (
@@ -506,7 +506,7 @@ export default function PremiumChart() {
                           <button key={item.key} type="button" aria-pressed={toggles[item.key]}
                             onClick={() => { setPreset("Custom"); setToggles((t) => ({ ...t, [item.key]: !t[item.key] })); }}
                             className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-neutral-900">
-                            <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[13px] font-black ${toggles[item.key] ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-neutral-600 bg-black text-transparent"}`}>✓</span>
+                            <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[13px] font-black ${toggles[item.key] ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-neutral-600 bg-black text-transparent"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5"><path d="m4 12.5 5 5L20 6.5" /></svg></span>
                             <span className={`text-sm font-bold ${toggles[item.key] ? "text-yellow-100" : "text-neutral-200"}`}>{item.label}</span>
                           </button>
                         ))}
@@ -517,7 +517,7 @@ export default function PremiumChart() {
                     <p className="px-3 py-6 text-center text-sm font-bold text-neutral-400">No indicator matches “{indicatorSearch}”.</p>
                   )}
                 </div>
-                <p className="border-t border-neutral-800 px-4 py-2.5 text-[11px] font-bold text-neutral-500">Tick to add, untick to remove. Zoom: + / − / ⛶, mouse wheel or pinch.</p>
+                <p className="border-t border-neutral-800 px-4 py-2.5 text-[11px] font-bold text-neutral-500">Tick to add, untick to remove. Zoom: + / − / Fit, mouse wheel or pinch.</p>
               </div>
             )}
           </div>
@@ -535,7 +535,7 @@ export default function PremiumChart() {
         {toggles.sentiment && sentiment && (
           <section className="mt-3 rounded-2xl border border-neutral-300/20 bg-neutral-400/[0.06] p-3 sm:p-4" aria-label="Buyers versus sellers sitting">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-black">👥 Buyers vs Sellers Sitting</h3>
+              <h3 className="text-sm font-black">Buyers vs Sellers Sitting</h3>
               <span className="text-xs font-bold text-slate-400">{symbol} · {timeframe.toUpperCase()} · last 10 candles</span>
               <span className={`ml-auto rounded-full border px-3 py-1 text-xs font-black ${sentiment.recent.buyPct >= 58 ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : sentiment.recent.buyPct <= 42 ? "border-rose-300/50 bg-rose-400/15 text-rose-200" : "border-yellow-300/50 bg-yellow-400/15 text-yellow-200"}`}>
                 {sentiment.verdict}
@@ -546,10 +546,10 @@ export default function PremiumChart() {
               aria-label={`Buyers ${sentiment.recent.buyPct.toFixed(1)} percent, sellers ${sentiment.recent.sellPct.toFixed(1)} percent`}>
               <div className="grid min-w-[92px] place-items-center bg-gradient-to-r from-emerald-600 to-emerald-400 px-2 text-sm font-black text-black transition-[width] duration-700 ease-out"
                 style={{ width: `${sentiment.recent.buyPct}%` }}>
-                🟢 Buyers {sentiment.recent.buyPct.toFixed(1)}%
+                Buyers {sentiment.recent.buyPct.toFixed(1)}%
               </div>
               <div className="grid min-w-[92px] flex-1 place-items-center bg-gradient-to-r from-rose-500 to-rose-700 px-2 text-sm font-black text-white transition-[width] duration-700 ease-out">
-                Sellers {sentiment.recent.sellPct.toFixed(1)}% 🔴
+                Sellers {sentiment.recent.sellPct.toFixed(1)}% 
               </div>
             </div>
 
@@ -628,7 +628,7 @@ export default function PremiumChart() {
         {toggles.scanner && (
           <div className="mt-3 overflow-x-auto rounded-2xl border border-neutral-300/20 bg-neutral-400/[0.06] p-3" aria-label="Built-in scanner">
             <h3 className="mb-2 text-[11px] font-black uppercase tracking-widest text-neutral-300">
-              🔎 Built-in Scanner · {timeframe.toUpperCase()} {scanning ? "· scanning…" : ""}
+              Built-in Scanner · {timeframe.toUpperCase()} {scanning ? "· scanning…" : ""}
             </h3>
             {scanRows.length === 0 && !scanning ? (
               <p className="text-sm font-bold text-slate-400">Scanner returned no rows — candle feed unavailable for these symbols right now.</p>

@@ -117,20 +117,20 @@ const NAV = FREE_MODE
   : ALL_NAV;
 
 const PAIRS = [
-  { pair: "XAU/USD", label: "Gold", cat: "Metals", icon: "🟡" },
-  { pair: "EUR/USD", label: "Euro Dollar", cat: "Major", icon: "🇪🇺" },
-  { pair: "GBP/USD", label: "Pound Dollar", cat: "Major", icon: "🇬🇧" },
-  { pair: "USD/JPY", label: "Dollar Yen", cat: "Major", icon: "🇯🇵" },
-  { pair: "USD/CAD", label: "Dollar CAD", cat: "Major", icon: "🇨🇦" },
-  { pair: "USD/CHF", label: "Dollar Swiss", cat: "Major", icon: "🇨🇭" },
-  { pair: "AUD/USD", label: "Aussie Dollar", cat: "Major", icon: "🇦🇺" },
-  { pair: "NZD/USD", label: "Kiwi Dollar", cat: "Major", icon: "🇳🇿" },
-  { pair: "BTC/USD", label: "Bitcoin", cat: "Crypto", icon: "₿" },
-  { pair: "ETH/USD", label: "Ethereum", cat: "Crypto", icon: "Ξ" },
-  { pair: "EUR/GBP", label: "Euro Pound", cat: "Cross", icon: "🇪🇺" },
-  { pair: "EUR/JPY", label: "Euro Yen", cat: "Cross", icon: "🇯🇵" },
-  { pair: "GBP/JPY", label: "Pound Yen", cat: "Cross", icon: "🇬🇧" },
-  { pair: "AUD/JPY", label: "Aussie Yen", cat: "Cross", icon: "🇦🇺" },
+  { pair: "XAU/USD", label: "Gold", cat: "Metals", icon: "XAU" },
+  { pair: "EUR/USD", label: "Euro Dollar", cat: "Major", icon: "EUR" },
+  { pair: "GBP/USD", label: "Pound Dollar", cat: "Major", icon: "GBP" },
+  { pair: "USD/JPY", label: "Dollar Yen", cat: "Major", icon: "USD" },
+  { pair: "USD/CAD", label: "Dollar CAD", cat: "Major", icon: "USD" },
+  { pair: "USD/CHF", label: "Dollar Swiss", cat: "Major", icon: "USD" },
+  { pair: "AUD/USD", label: "Aussie Dollar", cat: "Major", icon: "AUD" },
+  { pair: "NZD/USD", label: "Kiwi Dollar", cat: "Major", icon: "NZD" },
+  { pair: "BTC/USD", label: "Bitcoin", cat: "Crypto", icon: "BTC" },
+  { pair: "ETH/USD", label: "Ethereum", cat: "Crypto", icon: "ETH" },
+  { pair: "EUR/GBP", label: "Euro Pound", cat: "Cross", icon: "EUR" },
+  { pair: "EUR/JPY", label: "Euro Yen", cat: "Cross", icon: "EUR" },
+  { pair: "GBP/JPY", label: "Pound Yen", cat: "Cross", icon: "GBP" },
+  { pair: "AUD/JPY", label: "Aussie Yen", cat: "Cross", icon: "AUD" },
 ];
 
 function n(v: any, fallback = 0) {
@@ -460,7 +460,7 @@ function LockedSignalCard({
       
        <div className="my-0.5 flex justify-center">
   <div className="flex h-8 w-8 items-center justify-center rounded-full border border-yellow-400/50 bg-yellow-400/10 shadow-lg shadow-yellow-400/15">
-    <span className="text-[24px]">🔒</span>
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-5 w-5 text-yellow-300"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
   </div>
 </div>
 
@@ -501,7 +501,7 @@ function SignalCard({ s }: { s: Signal }) {
     <div className="group rounded-xl border border-white/8 bg-gradient-to-b from-white/[0.065] to-white/[0.025] p-2 shadow-lg shadow-black/30 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-yellow-300/40 ">
       <div className="flex items-start justify-between gap-1.5">
         <div>
-          <h3 className="mt-1 text-[11px] sm:text-xs font-black uppercase tracking-[0.18em] text-white">{s.symbol}</h3>{(s.hit_tp2 || s.hit_tp3) && <p className="mt-1 inline-block rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-yellow-300">{FREE_MODE ? "HIGH CONVICTION · FREE" : "🔓 PREMIUM ACCESS"}</p>}
+          <h3 className="mt-1 text-[11px] sm:text-xs font-black uppercase tracking-[0.18em] text-white">{s.symbol}</h3>{(s.hit_tp2 || s.hit_tp3) && <p className="mt-1 inline-block rounded-full border border-yellow-300/40 bg-yellow-400/10 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-yellow-300">{FREE_MODE ? "HIGH CONVICTION · FREE" : "PREMIUM ACCESS"}</p>}
           <p className="text-[10px] text-slate-400">
   {formatDate(s.created_at)}
 </p>
@@ -1539,7 +1539,7 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
 <footer className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-[#0a0a0a]/95 px-3 py-1 text-[9px] text-slate-400 backdrop-blur-xl sm:text-[10px]">
   <div className="flex flex-col items-center justify-center gap-2 text-center rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
     <p>
-      ⚠️ Risk Disclaimer: Trading forex carries significant risk. Signals are educational only and not financial advice.
+      Risk Disclaimer: Trading forex carries significant risk. Signals are educational only and not financial advice.
     </p>
 
     <div className="flex flex-wrap items-center justify-center gap-4 font-bold">
@@ -2859,7 +2859,7 @@ function SettingsPage({
             <div className="grid gap-1.5 md:grid-cols-2">
               {["Locked Signals", "Locked Signals", "Breakout Signals", "Reversal Signals"].map((x) => (
                 <div key={x} className="rounded-xl border border-white/8 bg-black/35 p-1.5">
-                  <p className="font-black text-white">🔒 {x}</p>
+                  <p className="font-black text-white">{x}</p>
                   <p className="text-[9px] text-slate-500">Receive {x.toLowerCase()}</p>
 
                 </div>

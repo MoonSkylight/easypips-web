@@ -45,14 +45,31 @@ const TAB_PREFETCH: Partial<Record<string, () => void>> = {
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 
 const TABS = [
-  { id: "home", label: "Home", icon: "⌂" },
-  { id: "signals", label: "Live Signals", icon: "⚡" },
-  { id: "results", label: "Results", icon: "🏆" },
-  { id: "chart", label: "Chart", icon: "📊" },
-  { id: "stream", label: "Live Stream", icon: "📺" },
-  { id: "brokers", label: "Brokers", icon: "🤝" },
-  { id: "help", label: "Help", icon: "?" },
+  { id: "home", label: "Home" },
+  { id: "signals", label: "Live Signals" },
+  { id: "results", label: "Results" },
+  { id: "chart", label: "Chart" },
+  { id: "stream", label: "Live Stream" },
+  { id: "brokers", label: "Brokers" },
+  { id: "help", label: "Help" },
 ] as const;
+
+const TAB_ICON_PATHS: Record<string, string> = {
+  home: "M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5",
+  signals: "M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z",
+  results: "M5 21V10M12 21V4M19 21v-8",
+  chart: "M4 20V6M4 20h16M7 15l4-5 3 3 5-7",
+  stream: "M4 5h16v12H4zM10 9l5 3-5 3V9Z",
+  brokers: "M4 20V9l8-5 8 5v11M9 20v-6h6v6",
+  help: "M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7M12 17.5h.01M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z",
+};
+function TabIcon({ id, className = "h-4 w-4" }: { id: string; className?: string }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d={TAB_ICON_PATHS[id] || TAB_ICON_PATHS.home} />
+    </svg>
+  );
+}
 type TabId = (typeof TABS)[number]["id"];
 const TAB_IDS = TABS.map((t) => t.id) as readonly string[];
 
@@ -304,7 +321,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 onKeyDown={(e) => onTabKeyDown(e, i)}
                 className="ep-tab h-10 shrink-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-yellow-300 xl:px-3.5 xl:text-[13px]"
               >
-                <span aria-hidden className="hidden text-[14px] leading-none xl:inline">{t.icon}</span>
+                <TabIcon id={t.id} className="hidden h-4 w-4 shrink-0 xl:block" />
                 {t.label}
               </button>
             ))}
@@ -397,7 +414,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
               onKeyDown={(e) => onTabKeyDown(e, i)}
               className="ep-bottom-tab focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
-              <span aria-hidden className="text-base leading-none">{t.icon}</span>
+              <TabIcon id={t.id} className="h-5 w-5" />
               {t.label.replace("Live ", "")}
             </button>
           ))}

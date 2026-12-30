@@ -335,9 +335,9 @@ export default function LiveSignalsExperience({
   const localStoreOk =
     dbLabel.includes("local-sqlite") || status?.databaseHealth?.signalStore?.ok === true;
   const databaseDisplay = localStoreOk
-    ? "EasyPips own setup ✓"
+    ? "EasyPips own setup "
     : dbLabel === "connected"
-      ? "Connected ✓"
+      ? "Connected "
       : dbLabel || "—";
   const wouldCreate = useMemo(() => {
     const merged = [
@@ -475,7 +475,7 @@ export default function LiveSignalsExperience({
         </div>
       ) : visible.length === 0 ? (
         <section className="rounded-3xl border border-dashed border-white/15 bg-black/25 p-10 text-center">
-          <p className="text-4xl" aria-hidden>📡</p>
+          
           <h3 className="mt-3 text-xl font-black text-white">No live signals right now</h3>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">
             {`The scanner checked ${engine?.pairs_configured ?? 17} pairs ${timeAgo(engine?.last_scan_finished_at)} and no setup passed every quality check. Next scan ${timeAgo(engine?.next_scan_due_at)} — new signals will pop up here automatically.`}
@@ -601,7 +601,7 @@ export default function LiveSignalsExperience({
               aria-pressed={soundOn}
               className="ep-chip min-h-11 border border-neutral-300/25 bg-neutral-400/10 text-sm text-neutral-100 transition hover:bg-neutral-400/20"
             >
-              {soundOn ? "🔔 Alert sound on" : "🔕 Alert sound off"}
+              {soundOn ? "Alert sound on" : "Alert sound off"}
             </button>
           </div>
         </div>
@@ -676,7 +676,7 @@ export default function LiveSignalsExperience({
 
         {localStoreOk && (
           <div className="mt-4 rounded-2xl border border-emerald-300/30 bg-emerald-400/10 p-4 text-sm leading-6 text-emerald-100">
-            <p className="font-black">Signals are saving and publishing in EasyPips&apos; own setup ✓</p>
+            <p className="font-black">Signals are saving and publishing in EasyPips&apos; own setup </p>
             <p className="text-emerald-200/90">
               Our built-in signal store is live
               {typeof status?.totalSignals === "number" ? ` with ${status.totalSignals} signal${status.totalSignals === 1 ? "" : "s"} on record` : ""}
@@ -697,7 +697,7 @@ export default function LiveSignalsExperience({
             <div key={p.key} className="ep-popup-in pointer-events-auto relative">
               <div className="mb-1.5 flex items-center justify-between px-1">
                 <p className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-300">
-                  {p.kind === "new" ? "⚡" : "🏁"} {p.title}
+                  {p.title}
                 </p>
                 <button
                   type="button"
@@ -972,7 +972,7 @@ function AiChecklist({ detail, wouldCount, hasSignal, engineStatus, lastScan }: 
         {steps.map((step, i) => (
           <li key={step.label} style={{ animationDelay: `${i * 140}ms` }} className="ep-check-in flex items-start gap-3 rounded-2xl border border-white/5 bg-black/30 px-3.5 py-2.5">
             <span aria-hidden className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${step.state === "ok" ? "bg-emerald-400/20 text-emerald-200" : step.state === "warn" ? "bg-yellow-400/20 text-yellow-200" : "bg-white/10 text-slate-400"}`}>
-              {step.state === "ok" ? "✓" : step.state === "warn" ? "!" : "…"}
+              {step.state === "ok" ? "OK" : step.state === "warn" ? "!" : "…"}
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-black text-white">{step.label}</span>
@@ -1034,7 +1034,7 @@ function VerdictCard({ top, locked, lastScan, countdown, onView }: {
       )}
       {top && locked && (
         <p className="relative mt-5 rounded-2xl border border-yellow-300/30 bg-black/40 px-4 py-3 text-sm font-bold text-slate-300">
-          🔒 Entry, stop and targets are coin-locked on this signal — unlock it in the card above.
+          Entry, stop and targets are coin-locked on this signal — unlock it in the card above.
         </p>
       )}
       {top && (top.reason || top.note) && !locked && (

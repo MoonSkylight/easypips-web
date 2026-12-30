@@ -535,7 +535,7 @@ export function DemoSignalCard({ reduced }: { reduced: boolean }) {
                           : "border-white/20"
                       }`}
                     >
-                      {done ? "✓" : ""}
+                      {done ? "Done" : ""}
                     </span>
                     {check} check{done ? " — passed" : ""}
                   </li>
@@ -1299,7 +1299,7 @@ export function SystemStatusPill() {
       </span>
       {String(data.database || "").includes("local-sqlite") && (
         <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-emerald-300">
-          Signals saving in FXDADY own setup ✓
+          Signals saving in FXDADY own setup 
         </span>
       )}
       <span
@@ -1726,7 +1726,7 @@ function TierMatrix() {
               <ul className="mt-5 space-y-2.5 text-sm leading-6 text-slate-300">
                 {t.items.map((item) => (
                   <li key={item} className="flex gap-2.5">
-                    <span aria-hidden="true" className="mt-0.5 text-emerald-300">✓</span>{item}
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300"><path d="m4 12.5 5 5L20 6.5" /></svg>{item}
                   </li>
                 ))}
               </ul>
