@@ -258,8 +258,8 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
 
   const onTabKeyDown = (e: React.KeyboardEvent, index: number) => {
     let next: number | null = null;
-    if (e.key === "ArrowRight") next = (index + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") next = (index - 1 + TABS.length) % TABS.length;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (index + 1) % TABS.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (index - 1 + TABS.length) % TABS.length;
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = TABS.length - 1;
     if (next === null) return;
@@ -283,53 +283,55 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
   );
 
   return (
-    <div className="ep-site ep-app relative isolate flex h-screen flex-col overflow-hidden bg-[#0a0a0a] text-white supports-[height:100dvh]:h-dvh">
+    <div className="ep-site ep-app relative isolate flex h-screen flex-col overflow-hidden bg-[#faf9f6] text-[#1a1710] supports-[height:100dvh]:h-dvh md:flex-row">
       <LandingBackground reduced={reduced} />
 
-      {/* Fixed header */}
-      <header className="ep-site-header relative z-20 shrink-0 border-b border-neutral-300/15 bg-[#0a0a0a]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1600px] flex-nowrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 lg:px-6">
-          <button
-            type="button"
-            onClick={() => openTab("home")}
-            className="ep-logo flex h-11 shrink-0 items-center gap-2 rounded-xl pr-1 text-base font-black tracking-tight xl:text-lg focus-visible:outline-2 focus-visible:outline-yellow-300"
-            aria-label="FXDADY home"
-          >
-            <LogoMark size={36} />
-            <span className="hidden whitespace-nowrap lg:inline">
-              FX<span className="text-yellow-300">DADY</span>
-            </span>
-          </button>
-          {/* Desktop / tablet tab bar: same single line as logo + Home */}
-          <nav aria-label="FXDADY sections" className="hidden min-w-0 flex-1 md:block">
-            <div role="tablist" aria-label="Open a section" className="ep-tabbar ep-no-scrollbar flex-nowrap overflow-x-auto">
-            {TABS.map((t, i) => (
-              <button
-                key={t.id}
-                ref={(el) => {
-                  tabRefs.current[i] = el;
-                }}
-                type="button"
-                role="tab"
-                id={`ep-tab-${t.id}`}
-                aria-selected={tab === t.id}
-                aria-controls={`ep-panel-${t.id}`}
-                tabIndex={tab === t.id ? 0 : -1}
-                onClick={() => openTab(t.id)}
-                onMouseEnter={() => TAB_PREFETCH[t.id]?.()}
-                onFocus={() => TAB_PREFETCH[t.id]?.()}
-                onKeyDown={(e) => onTabKeyDown(e, i)}
-                className="ep-tab h-10 shrink-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-yellow-300 xl:px-3.5 xl:text-[13px]"
-              >
-                <TabIcon id={t.id} className="hidden h-4 w-4 shrink-0 xl:block" />
-                {t.label}
-              </button>
-            ))}
-            </div>
-          </nav>
-        </div>
-      </header>
+      {/* Left sidebar (desktop/tablet): logo + vertical tabs, no top nav.
+          Mobile keeps the bottom tab bar below. */}
+      <aside className="ep-sidebar relative z-20 hidden w-[240px] shrink-0 flex-col border-r border-[rgba(184,134,11,.30)] px-4 py-5 backdrop-blur-xl md:flex">
+        <button
+          type="button"
+          onClick={() => openTab("home")}
+          className="ep-logo flex shrink-0 items-center gap-2.5 rounded-xl px-1 py-1 text-lg font-black tracking-tight focus-visible:outline-2 focus-visible:outline-yellow-600"
+          aria-label="FXDADY home"
+        >
+          <LogoMark size={40} />
+          <span className="whitespace-nowrap">
+            FX<span className="text-[#92600a]">DADY</span>
+          </span>
+        </button>
+        <nav aria-label="FXDADY sections" className="mt-7 min-h-0 flex-1 overflow-y-auto">
+          <div role="tablist" aria-orientation="vertical" aria-label="Open a section" className="flex flex-col gap-1.5">
+          {TABS.map((t, i) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`ep-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls={`ep-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => openTab(t.id)}
+              onMouseEnter={() => TAB_PREFETCH[t.id]?.()}
+              onFocus={() => TAB_PREFETCH[t.id]?.()}
+              onKeyDown={(e) => onTabKeyDown(e, i)}
+              className="ep-tab ep-sidebar-tab h-12 w-full shrink-0 px-3.5 text-sm focus-visible:outline-2 focus-visible:outline-yellow-600"
+            >
+              <TabIcon id={t.id} className="h-5 w-5 shrink-0" />
+              {t.label}
+            </button>
+          ))}
+          </div>
+        </nav>
+        <p className="shrink-0 px-2 pt-4 text-[11px] font-bold leading-relaxed text-[#7a7261]">
+          Free gold &amp; forex signals. No sign-up.
+        </p>
+      </aside>
 
+      <div className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Panels: only the open tab shows; each scrolls internally. */}
       <main className="ep-site-main relative z-10 flex min-h-0 flex-1 flex-col">
         {panel(
@@ -396,7 +398,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="FXDADY sections"
-        className="ep-bottom-nav relative z-20 shrink-0 border-t border-neutral-300/15 bg-[#0a0a0a]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
+        className="ep-bottom-nav relative z-20 shrink-0 border-t border-[rgba(184,134,11,.30)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
       >
         <div role="tablist" aria-label="Open a section" className="ep-no-scrollbar ep-fade-x flex snap-x snap-mandatory overflow-x-auto px-2 py-2">
           {TABS.map((t, i) => (
@@ -420,6 +422,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
           ))}
         </div>
       </nav>
+      </div>
     </div>
   );
 }
