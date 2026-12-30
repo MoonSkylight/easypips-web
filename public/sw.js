@@ -5,7 +5,7 @@
  * same-origin /api/ requests always go straight to the network, so the
  * installed app can never show stale signals or prices from cache.
  * Bump VERSION when the precache list or strategy changes. */
-const VERSION = "v2-fxdady";
+const VERSION = "v3-fxdady-white";
 const STATIC_CACHE = `fxdady-static-${VERSION}`;
 const PAGE_CACHE = `fxdady-pages-${VERSION}`;
 const PRECACHE = [

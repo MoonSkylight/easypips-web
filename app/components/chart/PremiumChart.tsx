@@ -190,11 +190,11 @@ export default function PremiumChart() {
     if (!el || !candles.length || !computed) return;
     const chart: IChartApi = createChart(el, {
       autoSize: true,
-      layout: { background: { color: "transparent" }, textColor: "#d4d4d4", fontSize: 11 },
-      grid: { vertLines: { color: "rgba(255,255,255,0.08)" }, horzLines: { color: "rgba(255,255,255,0.08)" } },
-      rightPriceScale: { borderColor: "rgba(255,255,255,0.25)" },
-      timeScale: { borderColor: "rgba(255,255,255,0.25)", timeVisible: true, secondsVisible: false },
-      crosshair: { vertLine: { color: "rgba(250,204,21,0.5)" }, horzLine: { color: "rgba(250,204,21,0.5)" } },
+      layout: { background: { color: "transparent" }, textColor: "#3f3a30", fontSize: 11 },
+      grid: { vertLines: { color: "rgba(146,96,10,0.12)" }, horzLines: { color: "rgba(146,96,10,0.12)" } },
+      rightPriceScale: { borderColor: "rgba(146,96,10,0.35)" },
+      timeScale: { borderColor: "rgba(146,96,10,0.35)", timeVisible: true, secondsVisible: false },
+      crosshair: { vertLine: { color: "rgba(184,134,11,0.55)" }, horzLine: { color: "rgba(184,134,11,0.55)" } },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
     });
@@ -208,8 +208,8 @@ export default function PremiumChart() {
     };
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: "#34d399", downColor: "#fb7185", borderUpColor: "#34d399", borderDownColor: "#fb7185",
-      wickUpColor: "#6ee7b7", wickDownColor: "#fda4af",
+      upColor: "#059669", downColor: "#e11d48", borderUpColor: "#059669", borderDownColor: "#e11d48",
+      wickUpColor: "#10b981", wickDownColor: "#f43f5e",
     });
     candleSeries.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })));
 
