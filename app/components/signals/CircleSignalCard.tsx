@@ -243,6 +243,11 @@ function RoundedSquareSignalCardInner({
   const grade = signalGrade(s);
   const barPct = Math.round(Math.max(0, Math.min(1, prog.fraction)) * 100);
   const rLabel = prog.rMultiple !== null ? `${prog.rMultiple >= 0 ? "+" : "−"}${Math.abs(prog.rMultiple).toFixed(2)}R` : "—R";
+  const liveN = num(livePrice);
+  const liveFmt = liveN === null ? "—" : liveN.toLocaleString(undefined, { minimumFractionDigits: symbol.includes("JPY") ? 3 : liveN >= 100 ? 2 : 5, maximumFractionDigits: symbol.includes("JPY") ? 3 : liveN >= 100 ? 2 : 5 });
+  const plUnits = prog.units !== null ? `${prog.units >= 0 ? "+" : "−"}${Math.abs(prog.units).toFixed(prog.unitLabel === "pts" ? 2 : 1)} ${prog.unitLabel}` : "—";
+  const plPct = liveN !== null && entryN ? ((buy ? liveN - entryN : entryN - liveN) / entryN) * 100 : null;
+  const plPctLabel = plPct !== null ? `${plPct >= 0 ? "+" : "−"}${Math.abs(plPct).toFixed(3)}%` : "—";
   const status = variant === "upcoming" ? (countdownLabel || queueLabel || "Soon") : variant === "closed" ? prog.headline : s.hit_tp2 ? "TP2 hit" : s.hit_tp1 || s.isProtected ? "TP1 hit" : "Live";
   const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${grade}. Entry ${fmt(entry)}, SL ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}. ${prog.headline}.`;
   const neon = buy
@@ -286,7 +291,7 @@ function RoundedSquareSignalCardInner({
         <div className="relative mt-1 flex items-end justify-between border-t border-[#d4af37]/25 pt-1.5">
           <div>
             <p className="text-[8px] uppercase tracking-[0.28em] text-neutral-400">Trading Signal</p>
-            <p className={`ep-card-dir text-[32px] font-black italic leading-[0.95] tracking-tight ${neon}`}>{buy ? "BUY" : "SELL"}<span className="not-italic text-[17px]"> »</span></p>
+            <p className={`ep-card-dir text-[28px] font-black italic leading-[0.95] tracking-tight ${neon}`}>{buy ? "BUY" : "SELL"}<span className="not-italic text-[17px]"> »</span></p>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-200">{buy ? "Long Position" : "Short Position"}</p>
           </div>
           <span className="mb-1 flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
@@ -294,6 +299,17 @@ function RoundedSquareSignalCardInner({
             {status} <span className={positive ? "text-emerald-300" : "text-rose-300"}>{variant === "upcoming" ? "" : rLabel}</span>
           </span>
         </div>
+
+        {variant === "active" && !locked && (
+          <div aria-live="off" className={`relative mt-1.5 flex items-center gap-2 rounded-[10px] border px-2.5 py-1 ${positive ? "border-emerald-500/40 bg-emerald-500/[0.08]" : "border-rose-500/40 bg-rose-500/[0.08]"}`}>
+            <span className="flex items-center gap-1 text-[8px] font-bold uppercase tracking-[0.18em] text-neutral-400"><span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />Live</span>
+            <span className="text-[15px] font-extrabold tabular-nums leading-none text-white">{liveFmt}</span>
+            <span className={`ml-auto text-right text-[11px] font-extrabold tabular-nums leading-tight ${positive ? "text-emerald-300" : "text-rose-300"}`}>
+              {positive ? "Profit" : "Loss"} {plUnits} · {rLabel}
+              <span className="block text-[9px] font-bold opacity-80">{plPctLabel} from entry</span>
+            </span>
+          </div>
+        )}
 
         {!locked ? (
           <div className="ep-card-levels relative mt-1.5 space-y-1">

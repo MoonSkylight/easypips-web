@@ -3339,7 +3339,7 @@ def _store_tick(symbol, bid, ask, source, price=None):
     now = time.time()
     with TICK_COND:
         prev = TICK_STORE.get(symbol)
-        if prev and prev["bid"] == bid and prev["ask"] == ask:
+        if prev and prev["bid"] == bid and prev["ask"] == ask and prev["price"] == price:
             prev["fetched_at"] = now
             return
         TICK_SEQ["n"] += 1
@@ -3358,7 +3358,7 @@ def _tick_snapshot():
 
 def _poll_symbol(symbol):
     session = requests.Session()
-    poll_seconds = TICK_POLL_SECONDS if symbol in TICK_FAST_SYMBOLS else max(2.0, TICK_POLL_SECONDS * 3)
+    poll_seconds = TICK_POLL_SECONDS if symbol in TICK_FAST_SYMBOLS else max(1.2, TICK_POLL_SECONDS * 1.7)
     backoff = poll_seconds
     url = f"https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/{symbol}"
     while True:
@@ -3389,18 +3389,28 @@ def ensure_tick_poller():
 
 
 def _poll_btc_fallback():
-    """BTC/USD has no Swissquote BBO quote: real Yahoo spot price via
-    REST every 20s, stored as a tick with no invented bid/ask."""
+    """BTC/USD has no Swissquote BBO quote: real Coinbase Exchange
+    bid/ask every 2s, Yahoo spot as fallback (no invented bid/ask)."""
+    session = requests.Session()
     while True:
         try:
-            price, _ts = get_live_price(SYMBOLS["BTC/USD"])
-            if price:
-                _store_tick("BTC/USD", None, None,
-                            "Yahoo Finance spot (REST fallback)",
-                            price=float(price))
+            r = session.get("https://api.exchange.coinbase.com/products/BTC-USD/ticker",
+                            timeout=5, headers={"User-Agent": "Mozilla/5.0 EasyPipsAPI/1.0"})
+            r.raise_for_status()
+            q = r.json()
+            _store_tick("BTC/USD", float(q["bid"]), float(q["ask"]),
+                        "Coinbase Exchange spot (bid/ask mid)")
         except Exception as e:
-            logger.warning("BTC tick fallback failed: %s", e)
-        time.sleep(20)
+            logger.warning("BTC tick coinbase failed: %s", e)
+            try:
+                price, _ts = get_live_price(SYMBOLS["BTC/USD"])
+                if price:
+                    _store_tick("BTC/USD", None, None,
+                                "Yahoo Finance spot (REST fallback)",
+                                price=float(price))
+            except Exception:
+                pass
+        time.sleep(2)
 
 def fetch_gold_price():
     """Spot gold (XAU/USD) with robust free fallbacks. Returns

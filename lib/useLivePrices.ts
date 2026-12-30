@@ -53,7 +53,7 @@ function start() {
   // second and re-rendering/flashing on every event reads as flicker.
   // The latest real tick per symbol is buffered and flushed on the
   // throttle boundary, so the price shown is always a real tick.
-  const VISUAL_THROTTLE_MS = 900;
+  const VISUAL_THROTTLE_MS = 450;
   type RawTick = { price: number; bid?: number; ask?: number; source?: string; ts?: number; seq?: number };
   const pending = new Map<string, RawTick>();
   let lastFlushAt = 0;
