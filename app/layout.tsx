@@ -3,6 +3,7 @@ import "./globals.css";
 import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../lib/seo";
 import { FREE_MODE } from "../lib/freeMode";
 import { InstallAppBanner } from "./components/pwa/InstallApp";
+import Helpline from "./components/helpline/Helpline";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -118,6 +119,7 @@ export default function RootLayout({
         />
         {children}
         <InstallAppBanner />
+        <Helpline />
       </body>
     </html>
   );
