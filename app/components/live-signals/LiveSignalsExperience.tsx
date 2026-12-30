@@ -418,16 +418,21 @@ export default function LiveSignalsExperience({
         .ep-scan-sweep { animation: ep-scan-sweep 2.6s ease-in-out infinite; }
 
         @media (min-width: 1280px) {
-          .ep-signals-grid { grid-auto-rows: minmax(0, min(338px, calc((100dvh - 202px) / 2))); }
+          .ep-signals-grid { grid-auto-rows: minmax(0, min(352px, calc((100dvh - 192px) / 2))); }
           .ep-signals-grid > * { min-height: 0; }
           .ep-signals-grid .ep-signal-card { height: 100%; }
-          .ep-signals-grid .ep-signal-card > div { height: 100%; }
+          .ep-signals-grid .ep-signal-card > div { height: 100%; padding: 8px !important; }
+          .ep-signals-grid .ep-card-why { display: none; }
+          .ep-signals-grid .ep-card-dir { font-size: 23px !important; }
+          .ep-signals-grid .ep-card-levels { margin-top: 5px !important; }
+          .ep-signals-grid .ep-card-levels > * { padding-top: 2px !important; padding-bottom: 2px !important; margin-top: 3px !important; }
+          .ep-signals-grid .ep-card-stats { margin-top: 5px !important; }
+          .ep-signals-grid .ep-card-stats > * { padding-top: 3px !important; padding-bottom: 3px !important; }
+          .ep-signals-grid .ep-card-foot { padding-top: 4px !important; }
         }
-        @media (min-width: 1280px) and (max-height: 860px) {
-          .ep-signals-grid .ep-card-why, .ep-signals-grid .ep-card-foot { display: none; }
-          .ep-signals-grid .ep-card-dir { font-size: 26px !important; }
-          .ep-signals-grid .ep-card-stats { margin-top: 6px !important; }
-          .ep-signals-grid .ep-card-levels > * { padding-top: 2px !important; padding-bottom: 2px !important; }
+        @media (min-width: 1280px) and (max-height: 820px) {
+          .ep-signals-grid .ep-card-foot { display: none; }
+          .ep-signals-grid .ep-card-dir { font-size: 21px !important; }
         }
         @media (prefers-reduced-motion: reduce) {
           .ep-signal-in, .ep-popup-in, .ep-bar-grow, .ep-check-in, .ep-verdict-glow, .ep-scan-sweep { animation: none !important; }
