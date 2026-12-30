@@ -450,7 +450,7 @@ export function sniperZones(c: Candle[]) {
   return {
     bullish,
     levels: [
-      { price: zone, label: "🎯 Sniper entry zone", kind: "sniper" as const },
+      { price: zone, label: "Sniper entry zone", kind: "sniper" as const },
       { price: bullish ? zone - atrV : zone + atrV, label: "Sniper SL (1 ATR)", kind: "sniper" as const },
       { price: bullish ? zone + 2 * atrV : zone - 2 * atrV, label: "Sniper TP (2R)", kind: "sniper" as const },
     ],

@@ -59,7 +59,7 @@ export default function Helpline() {
   const [msgs, setMsgs] = useState<Msg[]>([
     {
       from: "bot",
-      text: "Hi, welcome to FXDADY 👋 Ask about our service — free signals, results, installing the app, or risk. Instant answers below; for anything else, message us and we reply by email.",
+      text: "Hi, welcome to FXDADY. Ask about our service — free signals, results, installing the app, or risk. Instant answers below; for anything else, message us and we reply by email.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -108,7 +108,8 @@ export default function Helpline() {
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
         </span>
-        {open ? "✕ Close" : "💬 Helpline"}
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12Z" /><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" /></svg>
+        {open ? "Close" : "Helpline"}
       </button>
 
       {open && (
@@ -154,7 +155,7 @@ export default function Helpline() {
                 onClick={() => setShowForm((s) => !s)}
                 className="rounded-full border border-white/25 px-3 py-1.5 text-xs font-semibold text-zinc-100 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
               >
-                ✉️ Message us
+                Message us
               </button>
             </div>
 

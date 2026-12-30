@@ -217,7 +217,7 @@ export function InstallAppPanel() {
         </div>
         {installed ? (
           <p className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-sm font-black text-emerald-300">
-            ✓ Installed on this PC
+            Installed on this PC
           </p>
         ) : canInstall ? (
           <button
@@ -225,7 +225,7 @@ export function InstallAppPanel() {
             onClick={() => void onInstall()}
             className="rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 px-6 py-3 text-sm font-black text-black transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-yellow-300"
           >
-            ⬇ Install on Windows
+            Install on Windows
           </button>
         ) : null}
       </div>

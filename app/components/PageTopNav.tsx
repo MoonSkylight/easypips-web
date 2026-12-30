@@ -28,7 +28,7 @@ export default function PageTopNav({ className = "" }: { className?: string }) {
         <span aria-hidden>←</span> Back
       </button>
       <Link href="/" className="ep-btn-gold text-sm" aria-label="FXDADY home">
-        <span aria-hidden>⌂</span> Home
+        Home
       </Link>
     </nav>
   );

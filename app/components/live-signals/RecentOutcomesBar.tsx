@@ -243,7 +243,7 @@ export default function RecentOutcomesBar({
       {/* Summary fixed at the start of the bar */}
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
         <h3 className="text-[11px] font-black uppercase tracking-[0.18em] text-white">
-          🏁 <span className="hidden sm:inline">Recent outcomes</span>
+          <span className="hidden sm:inline">Recent outcomes</span>
           <span className="sm:hidden">Outcomes</span>
         </h3>
         <span className="hidden text-xs font-bold text-slate-300 md:inline" aria-live="polite">

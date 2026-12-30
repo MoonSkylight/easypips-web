@@ -351,7 +351,7 @@ export default function HomeDashboard({
       <div className="grid shrink-0 items-start gap-4 xl:grid-cols-2">
 
         <div className="flex flex-col gap-4">
-          <Panel title="👥 Buyers vs sellers · gold" >
+          <Panel title="Buyers vs sellers · gold" >
             {sentiment !== null ? (
               <>
                 <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
@@ -374,7 +374,7 @@ export default function HomeDashboard({
             )}
           </Panel>
 
-          <Panel title="🏆 Results ledger" >
+          <Panel title="Results ledger" >
             <dl className="grid grid-cols-2 gap-2.5 text-center min-[560px]:grid-cols-3">
               {[
                 { k: "Closed", v: summary ? String(summary.closedCount ?? 0) : "—" },
@@ -400,7 +400,7 @@ export default function HomeDashboard({
         </div>
 
         <div className="flex flex-col gap-4">
-          <Panel title="🗓️ Daily brief · sessions" >
+          <Panel title="Daily brief · sessions" >
             {brief?.sessions?.length ? (
               <ul className="grid gap-2.5 min-[560px]:grid-cols-2">
                 {brief.sessions.map((s) => (
@@ -422,7 +422,7 @@ export default function HomeDashboard({
             </p>
           </Panel>
 
-          <Panel title="🧠 How it decides" >
+          <Panel title="How it decides" >
             <ol className="space-y-3 text-sm leading-[1.5] font-bold text-neutral-200">
               {[
                 "Trend, momentum & levels scanned",
@@ -437,7 +437,7 @@ export default function HomeDashboard({
               ))}
             </ol>
             <p className="mt-4 text-xs leading-[1.6] font-bold text-neutral-400">
-              🛡️ Anti-scam: FXDADY is free right now — anyone charging you for it is not us.
+              Anti-scam: FXDADY is free right now — anyone charging you for it is not us.
             </p>
           </Panel>
         </div>
