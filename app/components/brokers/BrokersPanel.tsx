@@ -8,19 +8,22 @@ const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.co
 
 const BROKERS = [
   {
-    name: "Broker 1",
-    description: "Recommended FXDADY partner broker.",
-    affiliateLink: "https://your-ib-link-broker-1.com",
+    name: "Exness",
+    description: "Open your Exness trading account through the official FXDADY partner link and trade gold and forex signals on your own account.",
+    affiliateLink: "https://one.toexness.com/a/wyz2r0wmw5",
+    featured: true,
   },
   {
     name: "Broker 2",
     description: "Alternative broker option for FXDADY users.",
     affiliateLink: "https://your-ib-link-broker-2.com",
+    featured: false,
   },
   {
     name: "Broker 3",
     description: "Use only if available in your country.",
     affiliateLink: "https://your-ib-link-broker-3.com",
+    featured: false,
   },
 ];
 
@@ -59,7 +62,7 @@ export default function ClientBrokersPage({ embedded = false }: { embedded?: boo
       return;
     }
 
-    await fetch(`${API}/client/broker-click`, {
+    try { await fetch(`${API}/client/broker-click`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -69,7 +72,7 @@ export default function ClientBrokersPage({ embedded = false }: { embedded?: boo
         broker_name: broker.name,
         affiliate_link_clicked: broker.affiliateLink,
       }),
-    });
+    }); } catch { /* partner link still opens if click tracking is unavailable */ }
 
     window.open(broker.affiliateLink, "_blank", "noopener,noreferrer");
   }
@@ -130,20 +133,21 @@ export default function ClientBrokersPage({ embedded = false }: { embedded?: boo
           {BROKERS.map((broker) => (
             <div
               key={broker.name}
-              className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+              className={broker.featured ? "rounded-2xl border-2 border-yellow-400/70 bg-yellow-400/[0.08] p-5 shadow-lg md:col-span-3" : "rounded-2xl border border-white/10 bg-white/[0.04] p-4"}
             >
-              <h2 className="text-xl font-black">{broker.name}</h2>
+              {broker.featured && <p className="text-[11px] font-black uppercase tracking-[0.2em] text-yellow-300">FXDADY Partner Broker</p>}
+              <h2 className={broker.featured ? "mt-1 text-3xl font-black" : "text-xl font-black"}>{broker.name}</h2>
               <p className="mt-2 text-sm text-slate-400">{broker.description}</p>
 
               <button
                 onClick={() => openBroker(broker)}
-                className="mt-4 w-full rounded-xl bg-yellow-400 px-4 py-3 text-sm font-black text-black hover:bg-yellow-300"
+                className="mt-4 w-full rounded-xl bg-yellow-400 px-4 py-3 text-sm font-black text-black hover:bg-yellow-300 md:w-auto md:px-8"
               >
-                Open Account
+                {broker.featured ? "Open Exness Account" : "Open Account"}
               </button>
 
-              <p className="mt-2 text-[10px] text-slate-500">
-                {FREE_MODE ? "Check regulation, spreads and availability in your country before opening an account." : "Click is tracked only. Coins require manual IB verification."}
+              <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+                {broker.featured ? "Partner link disclosure: this is an FXDADY partner (affiliate) link — FXDADY may earn a commission if you open an account or trade through it, at no extra cost to you. Trading gold and forex is high risk and you can lose your capital; check Exness regulation, spreads, leverage and availability in your country before opening an account. FXDADY never asks for your broker login or password." : FREE_MODE ? "Check regulation, spreads and availability in your country before opening an account." : "Click is tracked only. Coins require manual IB verification."}
               </p>
             </div>
           ))}
