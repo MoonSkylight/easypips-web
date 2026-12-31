@@ -5,6 +5,7 @@ import { FREE_MODE } from "../../../lib/freeMode";
 import { YOUTUBE_HANDLE, YOUTUBE_URL } from "../../../lib/seo";
 import { useEffect, useMemo, useState } from "react";
 import PageTopNav from "../PageTopNav";
+import IntroVideo from "../IntroVideo";
 import { useLivePrices } from "../../../lib/useLivePrices";
 
 const API =
@@ -290,6 +291,11 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                 />
+              ) : tab === "youtube" ? (
+                /* No live broadcast configured: play the professional
+                   introduction instead of an empty placeholder. A configured
+                   live ID above always takes precedence. */
+                <IntroVideo fill className="absolute inset-0" />
               ) : tab === "facebook" && facebookLiveUrl ? (
                 <iframe
                   title="FXDADY Facebook live stream"

@@ -9,6 +9,8 @@ export const SITE_DESCRIPTION = FREE_MODE
 export const OG_IMAGE = "/fxdady-logo.svg";
 export const YOUTUBE_HANDLE = "@fxdadyofficial";
 export const YOUTUBE_URL = "https://www.youtube.com/@fxdadyofficial";
+export const YOUTUBE_INTRO_VIDEO_ID = "RA1q8HjHNzY";
+export const YOUTUBE_INTRO_URL = `https://www.youtube.com/watch?v=${YOUTUBE_INTRO_VIDEO_ID}`;
 
 export function pageMetadata({
   title,
