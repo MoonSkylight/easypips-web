@@ -2622,6 +2622,35 @@ def normalize_tp_priority(signal: dict) -> dict:
     return {}
 
 
+def fresh_spot_exit_price(symbol: str, direction_base: str):
+    """
+    Executable spot price from the engine's own live tick store
+    (Swissquote BBO for FX/gold, Coinbase for BTC/USD): a BUY exits
+    at the bid, a SELL at the ask. Returns None when no fresh tick
+    (<= 30s old) exists, so callers fall back to the Yahoo path.
+
+    The TP/SL tracker previously depended only on Yahoo futures
+    candles/prices. When COMEX is closed (e.g. the New Year holiday)
+    GC=F serves no new bars and a frozen last price, while spot keeps
+    trading — on 1 Jan 2027 a gold BUY sat ACTIVE ~1.3R past its stop
+    because the tracker never looked at the live spot tick the site
+    itself displays. This helper closes that source mismatch.
+    """
+    try:
+        ensure_tick_poller()
+        tick = _tick_snapshot().get(symbol)
+        if not tick or tick.get("ageSeconds", 9999) > 30:
+            return None
+        if direction_base == "BUY":
+            px = tick.get("bid") or tick.get("price")
+        else:
+            px = tick.get("ask") or tick.get("price")
+        return float(px) if px else None
+    except Exception as e:
+        print("Spot tick exit price failed for", symbol, str(e))
+        return None
+
+
 def update_all_running_results():
     """
     Safe TP/SL check-and-balance engine.
@@ -2864,11 +2893,17 @@ def update_all_running_results():
             originally_protected = bool(signal.get("hit_tp1"))
             if not updates or (originally_protected
                                and updates.get("status") != "CLOSED"):
-                try:
-                    current_price, _ = get_live_price(yahoo_symbol)
-                except Exception as e:
-                    print("Live price fetch failed for", symbol, str(e))
-                    current_price = None
+                # Prefer the engine's own live spot tick (the price the
+                # site displays): Yahoo futures freeze when COMEX is
+                # closed while spot keeps trading, which left trades
+                # unfinalised past their stop. Yahoo stays as fallback.
+                current_price = fresh_spot_exit_price(symbol, direction_base)
+                if current_price is None:
+                    try:
+                        current_price, _ = get_live_price(yahoo_symbol)
+                    except Exception as e:
+                        print("Live price fetch failed for", symbol, str(e))
+                        current_price = None
 
                 if current_price is not None:
                     if direction_base == "BUY":
