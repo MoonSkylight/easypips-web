@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL, YOUTUBE_URL } from "../lib/seo";
+import { OG_CARD, OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL, YOUTUBE_URL } from "../lib/seo";
 import { FREE_MODE } from "../lib/freeMode";
 import { InstallAppBanner } from "./components/pwa/InstallApp";
 import Helpline from "./components/helpline/Helpline";
@@ -45,13 +45,13 @@ export const metadata: Metadata = {
     title: FREE_MODE ? "FXDADY — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "FXDADY — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
     description: SITE_DESCRIPTION,
     url: "/",
-    images: [{ url: OG_IMAGE, alt: "FXDADY gold FX bull-and-bear logo" }],
+    images: [{ url: OG_CARD, width: 1200, height: 630, alt: "FXDADY — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" }],
   },
   twitter: {
     card: "summary_large_image",
     title: FREE_MODE ? "FXDADY — Free Gold (XAUUSD) & Forex Signals, No Sign-Up" : "FXDADY — Gold (XAUUSD) & Forex Signals, Pay Per Signal",
     description: SITE_DESCRIPTION,
-    images: [OG_IMAGE],
+    images: [OG_CARD],
   },
   robots: {
     index: true,
@@ -59,6 +59,12 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
   category: "finance",
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION
+      ? { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION }
+      : {},
+  },
 };
 
 export const viewport: Viewport = {
