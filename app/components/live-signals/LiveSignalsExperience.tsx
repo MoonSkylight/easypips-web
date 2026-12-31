@@ -151,7 +151,7 @@ function publishCountdown(iso: string | undefined, nowMs: number): string {
   return m > 0 ? `in ${m}m ${String(s).padStart(2, "0")}s` : `in ${s}s`;
 }
 
-const FILTERS = ["All", "Strategy A", "Strategy C", "BUY", "SELL"] as const;
+const FILTERS = ["All", "Gold Scalp", "Strategy A", "Strategy C", "BUY", "SELL"] as const;
 
 export default function LiveSignalsExperience({
   isPremium,

@@ -23,6 +23,7 @@ import yfinance as yf
 from strategy_c import generate_strategy_c_signal, explain_strategy_c_signal
 from strategy_b import generate_strategy_b_signal
 from strategy_d import generate_strategy_d_signal
+from strategy_gold_scalp import explain_gold_scalp_signal
 import pandas as pd
 import numpy as np
 from supabase import create_client, Client
@@ -1650,6 +1651,21 @@ def quality_gate(signal: dict):
     # allowance (env STRATEGY_C_MAX_PER_DAY, default 3) instead of
     # competing for the shared cap; score/cooldown/one-per-pair
     # rules below still apply unchanged.
+    # Gold Scalp (Strategy G, 31 Dec): gold-only 5m scalper with its
+    # own small daily allowance (env GOLD_SCALP_MAX_PER_DAY, default
+    # 2 — the validated cap) so it is never starved by A/C caps.
+    if signal.get("strategy") == "Gold Scalp":
+        g_cap = int(os.environ.get("GOLD_SCALP_MAX_PER_DAY", "2"))
+        if count_today_approved_signals(strategy="Gold Scalp") >= g_cap:
+            return False, "Gold Scalp daily limit reached"
+        if cooldown_duplicate_exists(
+            symbol=signal.get("symbol"),
+            strategy=signal.get("strategy"),
+            direction=signal.get("direction"),
+        ):
+            return False, "Duplicate cooldown active"
+        return True, "Approved"
+
     if signal.get("strategy") == "Strategy C":
         c_cap = int(os.environ.get("STRATEGY_C_MAX_PER_DAY", "3"))
         if count_today_approved_signals(strategy="Strategy C") >= c_cap:
@@ -1845,6 +1861,78 @@ def approve_and_insert_signal(signal: dict):
         return True, f"Approved; superseded {superseded} duplicate(s) ({decision})"
     return True, "Approved"
 
+
+
+def generate_gold_scalp_signals():
+    """Strategy G — gold-only 5m scalper (see strategy_gold_scalp.py).
+
+    Scans first in the engine loop: it is the flagship gold desk and
+    its window (07-20 UTC) overlaps C/A, so queueing behind them
+    would starve it of the single gold slot. One-active-per-pair and
+    the 180-minute same-direction cooldown still apply honestly.
+    """
+    created = 0
+    rejected = 0
+    reasons = {}
+    details = []
+
+    def note(outcome, reason):
+        key = reason.split(" (")[0].split(":")[0]
+        reasons[key] = reasons.get(key, 0) + 1
+        details.append({"symbol": GOLD_SYMBOL, "outcome": outcome, "reason": reason})
+
+    try:
+        data = get_yahoo_history(SYMBOLS[GOLD_SYMBOL], period="30d", interval="5m")
+        if data is None or data.empty or len(data) < 260:
+            rejected += 1
+            note("rejected", "insufficient_candle_data")
+        else:
+            age = candle_age_minutes(data)
+            if age is not None and age > MAX_CANDLE_AGE_MINUTES:
+                rejected += 1
+                note("rejected", f"stale_candles_market_closed ({int(age)}m old)")
+            else:
+                setup, why = explain_gold_scalp_signal(data)
+                if not setup:
+                    rejected += 1
+                    note("rejected", why or "no_setup")
+                else:
+                    new_signal = {
+                        "source": "AI Engine",
+                        "strategy": "Gold Scalp",
+                        "desk": None,
+                        "pattern": setup.get("pattern", "gold_scalp"),
+                        "timeframe": "5m",
+                        "symbol": GOLD_SYMBOL,
+                        "direction": setup["direction"],
+                        "entry": str(round(float(setup["entry"]), 2)),
+                        "sl": str(round(float(setup["sl"]), 2)),
+                        "tp1": str(round(float(setup["tp1"]), 2)),
+                        "tp2": str(round(float(setup["tp2"]), 2)),
+                        "tp3": str(round(float(setup["tp3"]), 2)),
+                        "confidence": setup.get("confidence", 92),
+                        "score": setup.get("score", 92),
+                        "is_premium": True,
+                        "checklist": setup.get("checklist") or [],
+                        "diagnostics": setup.get("diagnostics") or {},
+                        "status": "ACTIVE",
+                        "result": "RUNNING",
+                        "hit_tp1": False, "hit_tp2": False, "hit_tp3": False, "hit_sl": False,
+                        "telegram_sent": False,
+                    }
+                    approved, reason = approve_and_insert_signal(new_signal)
+                    if approved:
+                        created += 1
+                        note("created", f"{setup['direction']} gold scalp setup saved")
+                    else:
+                        rejected += 1
+                        note("rejected", f"quality_gate: {reason}")
+    except Exception as e:
+        print("Gold Scalp error:", str(e))
+        rejected += 1
+        note("rejected", f"error: {str(e)[:120]}")
+    return {"created": created, "rejected": rejected, "scanned": 1,
+            "wouldCreate": [], "rejectReasons": reasons, "details": details}
 
 
 def generate_strategy_c_signals():
@@ -2921,7 +3009,14 @@ def cron_check():
     strategyA = {"created": 0, "rejected": 0}
     strategyB = {"created": 0, "rejected": 0}
     strategyC = {"created": 0, "rejected": 0}
+    goldScalp = {"created": 0, "rejected": 0}
     updated = []
+
+    try:
+        goldScalp = generate_gold_scalp_signals()
+    except Exception as e:
+        print("Gold Scalp cron failed:", str(e))
+        goldScalp = {"created": 0, "rejected": 1, "error": str(e)}
 
     try:
         strategyA = generate_strategy_a_signals()
@@ -2953,6 +3048,7 @@ def cron_check():
         "strategyA": strategyA,
         "strategyB": strategyB,
         "strategyC": strategyC,
+        "goldScalp": goldScalp,
         "checkedSignals": len(updated),
         "message": "Strategies checked safely, TP/SL updated",
     }
@@ -6431,6 +6527,12 @@ def engine_loop():
             # expectancy, so it must not queue behind Strategy A
             # spending pair slots. One-active-per-pair still decides
             # conflicts honestly in approve_and_insert_signal.
+            strategy_g = {"created": 0, "rejected": 0}
+            try:
+                strategy_g = generate_gold_scalp_signals()
+            except Exception as e:
+                errors.append(f"gold_scalp: {e}")
+                logger.exception("Engine step failed: generate_gold_scalp_signals")
             try:
                 # Strategy B archived
                 strategy_c = generate_strategy_c_signals()
@@ -6445,11 +6547,12 @@ def engine_loop():
 
             ENGINE_HEALTH["strategyA"] = strategy_a
             ENGINE_HEALTH["strategyC"] = strategy_c
+            ENGINE_HEALTH["goldScalp"] = strategy_g
             ENGINE_HEALTH["would_create"] = (
                 (strategy_a.get("wouldCreate") or [])
                 + (strategy_c.get("wouldCreate") or [])
             )
-            ENGINE_HEALTH["signals_created"] = int(strategy_a.get("created", 0) or 0) + int(strategy_c.get("created", 0) or 0)
+            ENGINE_HEALTH["signals_created"] = int(strategy_a.get("created", 0) or 0) + int(strategy_c.get("created", 0) or 0) + int(strategy_g.get("created", 0) or 0)
             ENGINE_HEALTH["last_scan_finished_at"] = datetime.now(timezone.utc).isoformat()
             last_signal_check = now
             ENGINE_HEALTH["next_scan_due_at"] = datetime.fromtimestamp(last_signal_check + 300, timezone.utc).isoformat()
