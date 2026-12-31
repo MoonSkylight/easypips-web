@@ -240,7 +240,7 @@ export default function HomeDashboard({
             aria-hidden
             className="pointer-events-none absolute -top-24 -right-16 h-64 w-64 rounded-full bg-[radial-gradient(circle,rgba(250,204,21,0.16),transparent_65%)]"
           />
-          <p className="ep-glass-chip relative mb-3 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] leading-[1.4] font-black tracking-[0.12em] text-yellow-200 uppercase">
+          <p className="ep-hero-gold relative mb-3 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] leading-[1.4] font-black tracking-[0.12em] uppercase">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden />
             AI gold &amp; forex signals
           </p>
@@ -261,33 +261,33 @@ export default function HomeDashboard({
             <button
               type="button"
               onClick={() => onOpenTab("signals")}
-              className="ep-cta-shine inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-500 font-black text-black shadow-[0_18px_45px_-15px_rgba(250,204,21,0.65)] transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-hero-gold ep-cta-shine inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               {FREE_MODE ? "See free live signals" : "See live signals"}
             </button>
             <button
               type="button"
               onClick={() => onOpenTab("chart")}
-              className="ep-glass-btn inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] font-black text-white transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-hero-gold inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               Premium chart
             </button>
             <button
               type="button"
               onClick={() => onOpenTab("stream")}
-              className="ep-glass-btn ep-glass-btn-rose inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] font-black text-rose-100 transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-hero-gold inline-flex min-h-12 items-center justify-center rounded-2xl px-6 py-3 text-center leading-[1.35] font-black transition focus-visible:outline-2 focus-visible:outline-yellow-300"
             >
               Watch live
             </button>
           </div>
           <div className="relative mt-5 flex flex-wrap items-center gap-2">
-            <SystemStatusPill />
+            <SystemStatusPill unified />
             {[
               `${signals.length || summary?.openCount || 0} active signals`,
               brief?.openSessions?.length ? `${brief.openSessions.join(" + ")} open` : "Sessions loading",
               "Honest public ledger",
             ].map((chip) => (
-              <span key={chip} className="ep-chip ep-glass-chip max-w-full text-xs leading-[1.4] text-neutral-100">
+              <span key={chip} className="ep-chip ep-hero-gold max-w-full text-xs leading-[1.4] font-black">
                 {chip}
               </span>
             ))}
@@ -320,8 +320,8 @@ export default function HomeDashboard({
               alt=""
               width={512}
               height={512}
-              sizes="96px"
-              className={`${reduced ? "" : "ep-float"} w-16 shrink-0 object-contain sm:w-20 drop-shadow-[0_18px_35px_rgba(250,204,21,0.45)]`}
+              sizes="128px"
+              className={`${reduced ? "" : "ep-float"} w-24 shrink-0 object-contain sm:w-32 drop-shadow-[0_18px_35px_rgba(250,204,21,0.45)]`}
             />
           </div>
           {spark ? (

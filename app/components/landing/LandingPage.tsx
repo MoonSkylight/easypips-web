@@ -1239,7 +1239,8 @@ type SystemStatus = {
   engineHealth?: { status?: string; pairs_configured?: number };
 };
 
-export function SystemStatusPill() {
+export function SystemStatusPill({ unified = false }: { unified?: boolean } = {}) {
+  const chip = unified ? "ep-hero-gold" : "";
   const [data, setData] = useState<SystemStatus | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -1266,7 +1267,7 @@ export function SystemStatusPill() {
 
   if (failed && !data) {
     return (
-      <p className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-4 py-1.5 text-xs font-black text-amber-300">
+      <p className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-black ${unified ? chip : "border-amber-400/30 bg-amber-400/10 text-amber-300"}`}>
         <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
         API status unavailable — retrying
       </p>
@@ -1274,7 +1275,7 @@ export function SystemStatusPill() {
   }
   if (!data) {
     return (
-      <p className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-1.5 text-xs font-black text-slate-400">
+      <p className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-black ${unified ? chip : "border-white/10 bg-white/[0.04] text-slate-400"}`}>
         <span className="h-2 w-2 animate-pulse rounded-full bg-slate-400" aria-hidden="true" />
         Checking live system status…
       </p>
@@ -1285,28 +1286,30 @@ export function SystemStatusPill() {
   const pairs = data.engineHealth?.pairs_configured;
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs font-black">
-      <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-emerald-300">
+      <span className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 ${unified ? chip : "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"}`}>
         <span className="ep-live-dot h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
         API connected
       </span>
       {typeof pairs === "number" && (
-        <span className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-slate-300">
+        <span className={`rounded-full border px-3.5 py-1.5 ${unified ? chip : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
           {pairs} pairs configured
         </span>
       )}
-      <span className="rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-slate-300">
+      <span className={`rounded-full border px-3.5 py-1.5 ${unified ? chip : "border-white/10 bg-white/[0.04] text-slate-300"}`}>
         Active signals: {data.activeSignals ?? 0}
       </span>
       {String(data.database || "").includes("local-sqlite") && (
-        <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-emerald-300">
+        <span className={`rounded-full border px-3.5 py-1.5 ${unified ? chip : "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"}`}>
           Signals saving in FXDADY own setup 
         </span>
       )}
       <span
         className={`rounded-full border px-3.5 py-1.5 ${
-          engineOk
-            ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-            : "border-amber-400/30 bg-amber-400/10 text-amber-300"
+          unified
+            ? chip
+            : engineOk
+              ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+              : "border-amber-400/30 bg-amber-400/10 text-amber-300"
         }`}
       >
         Scanner: {engineOk ? "running" : "warming up"}
