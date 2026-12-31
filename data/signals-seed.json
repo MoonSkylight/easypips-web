@@ -2,7 +2,7 @@
  "success": true,
  "store": "local-sqlite",
  "seed": true,
- "note": "Auto-restore seed refreshed 2026-12-31 SL review (31 signals)",
+ "note": "Auto-restore seed refreshed 31 Dec 2026 accuracy v2 (31 signals).",
  "count": 31,
  "signals": [
   {

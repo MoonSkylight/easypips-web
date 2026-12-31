@@ -1976,16 +1976,19 @@ def build_ai_signal(symbol: str, analysis: dict):
     else:
         pip_distance = 0.0100
 
+    # Accuracy v2 ladder 0.7/1.4/2.8R (was 1/2/3R): nearer first
+    # target banks wins sooner; validated win/avgR in
+    # docs/accuracy-v2-2026-12-31.md.
     if direction == "SELL":
         sl = entry + pip_distance
-        tp1 = entry - pip_distance
-        tp2 = entry - (pip_distance * 2)
-        tp3 = entry - (pip_distance * 3)
+        tp1 = entry - (pip_distance * 0.7)
+        tp2 = entry - (pip_distance * 1.4)
+        tp3 = entry - (pip_distance * 2.8)
     else:
         sl = entry - pip_distance
-        tp1 = entry + pip_distance
-        tp2 = entry + (pip_distance * 2)
-        tp3 = entry + (pip_distance * 3)
+        tp1 = entry + (pip_distance * 0.7)
+        tp2 = entry + (pip_distance * 1.4)
+        tp3 = entry + (pip_distance * 2.8)
 
     decimals = 3 if "JPY" in symbol else 5
 
@@ -2116,6 +2119,27 @@ def analyze_strategy_a_detailed(symbol: str, yahoo_symbol: str):
             diag["reason"] = (
                 f"no_setup: weak/stretched trend EMA sep {sep_atr:.2f} ATR "
                 f"(need >=0.10), extension {ext_atr:.2f} ATR (need 0-1.5)"
+            )
+            return None, diag
+        # Accuracy v2 31 Dec 2026 (docs/accuracy-v2-2026-12-31.md):
+        # skip volatility-stretched entries (Bollinger bandwidth above
+        # its 70th percentile of the last 200 bars) and setups where
+        # the fixed stop is under 0.8 ATR (noise stops). With the
+        # 0.7/1.4/2.8R ladder: win 53.0% -> 57.4%, SL 21.0% -> 17.8%,
+        # avgR +0.198 -> +0.200, test win 51.4% -> 58.5% (60d, 16
+        # symbols, spread modelled, 4 walk-forward folds).
+        fixed_risk = 1000 if "BTC" in symbol else 10 if "XAU" in symbol else 1.0 if "JPY" in symbol else 0.01
+        risk_atr = fixed_risk / atr
+        mid = close.rolling(20).mean()
+        bw = (4 * close.rolling(20).std() / mid).replace([float("inf"), float("-inf")], float("nan"))
+        bw_clean = bw.dropna().iloc[-200:]
+        bw_pct = float((bw_clean <= bw_clean.iloc[-1]).mean() * 100) if len(bw_clean) >= 50 else 50.0
+        diag["riskAtr"] = round(risk_atr, 3)
+        diag["bwPct"] = round(bw_pct, 1)
+        if risk_atr < 0.8 or bw_pct > 70:
+            diag["reason"] = (
+                f"no_setup: accuracy filter risk {risk_atr:.2f} ATR "
+                f"(need >=0.80), BB bandwidth {bw_pct:.0f}th pct (need <=70)"
             )
             return None, diag
 

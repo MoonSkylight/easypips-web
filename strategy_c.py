@@ -522,7 +522,7 @@ def _generate_strategy_c_optimized(df, symbol="UNKNOWN", context=None):
         return None, "insufficient_candle_data: need 220+ closed 15m candles"
     win_start = _env_int("STRATEGY_C_WINDOW_START_UTC", 7)
     win_end = _env_int("STRATEGY_C_WINDOW_END_UTC", 17)
-    min_adx = _env_float("STRATEGY_C_MIN_ADX", 20)  # SL review 31 Dec: ADX>=20 validated train+test; both live C SL hits were ADX 17-19
+    min_adx = _env_float("STRATEGY_C_MIN_ADX", 22)  # Accuracy v2 31 Dec: ADX>=22 + MACD gate, all 4 folds win/avgR up (docs/accuracy-v2-2026-12-31.md)
     risk_min = _env_float("STRATEGY_C_RISK_MIN_ATR", 0.5)
     risk_max = _env_float("STRATEGY_C_RISK_MAX_ATR", 2.0)
     rsi_lo = _env_float("STRATEGY_C_RSI_MIN", 50)
@@ -581,6 +581,8 @@ def _generate_strategy_c_optimized(df, symbol="UNKNOWN", context=None):
         return None, f"off_killzone_no_sweep: {hour:02d} UTC, confluence {conf_score}/24"
     if _env_int("STRATEGY_C_REQUIRE_SUPERTREND", 1) and not flags["supertrend"]:
         return None, f"supertrend_against: confluence {conf_score}/24"
+    if _env_int("STRATEGY_C_REQUIRE_MACD", 1) and not flags["macd"]:
+        return None, f"macd_against: confluence {conf_score}/24"
     min_conf = _env_int("STRATEGY_C_MIN_CONFLUENCE", 0)
     if conf_score < min_conf:
         return None, f"confluence_too_low: {conf_score}/24 < {min_conf}"
