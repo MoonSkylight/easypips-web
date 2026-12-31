@@ -1,39 +1,36 @@
-# FXDADY YouTube channel + live stream setup
+# FXDADY YouTube 24h live signals
 
-Assets (prepared, in the owner's workspace `easypips/youtube/`):
-banner 2560x1440, profile 800x800, 4 thumbnails 1280x720
-(Gold Live, Signal Alert, London Session, Results Ledger),
-billboard 1920x1080, vertical 1080x1920.
+Channel: **@fxdadyofficial** https://www.youtube.com/@fxdadyofficial
+Phone verified 31 Dec 2026; live streaming unlocks ~24h after request
+(about 1 Jan 2027 2:18pm AEDT).
 
-## Channel (created)
-FXDADY on YouTube: **@fxdadyofficial** —
-https://www.youtube.com/@fxdadyofficial
-The website links to it by default (Live Stream tab Watch/Follow,
-home footer, live overlay, Organization sameAs in structured data);
-no env var is needed for the channel link.
+## Scene (what viewers see)
+https://www.fxdady.com/live-overlay (1920x1080)
+- Full-screen live chart background for the current signal, with
+  dashed ENTRY / SL / TP1 / TP2 / TP3 lines + labels and live price.
+- Signal card top-right: symbol, BUY/SELL, live price, live R/%,
+  Entry, Stop Loss, TP1-TP3, grade, Setup Score, countdown.
+- Rotates each active signal for **5 minutes**, then the next
+  (deterministic clock rotation; restarts rejoin the same slot).
+  Queue shown bottom-left. `?symbol=XAU/USD` pins one pair,
+  `?seconds=30` shortens slots for testing.
+- Honest empty state when no active signal; real data only.
 
-## Connect the website (env in Vercel, then redeploy)
-- `NEXT_PUBLIC_YOUTUBE_URL` = optional override of the channel URL
-  (defaults to https://www.youtube.com/@fxdadyofficial)
-- `NEXT_PUBLIC_YOUTUBE_LIVE_ID` = live video ID while streaming
-  (embedded player on the Live Stream tab); remove after the stream.
-- Same pattern: NEXT_PUBLIC_FACEBOOK_URL / _LIVE_URL,
-  NEXT_PUBLIC_TIKTOK_URL, NEXT_PUBLIC_INSTAGRAM_URL,
-  NEXT_PUBLIC_SNAPCHAT_URL.
-Never put a stream key in env/code — keys live only in OBS.
-
-## Go live with Entry / SL / TP on screen
-1. OBS: add Browser Source 1920x1080 ->
-   https://www.fxdady.com/live-overlay
-   (spotlight one pair: /live-overlay?symbol=XAU/USD)
-2. The overlay shows every active signal with live price,
-   Entry, Stop Loss, TP1/TP2/TP3 and live R/% profit-loss,
-   plus a price ticker and risk disclaimer. Real data only.
-3. YouTube Studio -> Go Live -> Streaming software; paste the
-   stream key into OBS Settings -> Stream -> YouTube.
-4. Title example: "GOLD LIVE | XAU/USD Entry, Stop Loss & TP |
-   Free Signals FXDADY". Use thumbnail-gold-live.png.
-5. Description: link https://www.fxdady.com, honest ledger link,
-   risk warning (educational only, not financial advice).
-6. Note: first live stream on a new channel may need phone
-   verification and up to 24h activation by YouTube.
+## Run 24/7 (streamer)
+`scripts/youtube-streamer/` — headless Chromium renders the overlay,
+ffmpeg pushes RTMP to YouTube, auto-restarts on drop.
+Docker (recommended, any small VPS):
+```
+cd scripts/youtube-streamer
+echo 'YOUTUBE_STREAM_KEY=<key from YouTube Studio>' > .env
+docker compose up -d --build
+```
+Or systemd: copy stream.sh to /opt/fxdady/, key in
+/etc/fxdady-youtube-live.env (chmod 600), enable the unit.
+**Stream key only in .env/env file — never in code, git, or chat.**
+Get it: YouTube Studio -> Go Live -> Streaming software.
+Title: "GOLD & FOREX SIGNALS LIVE 24/7 | Entry Stop Loss TP | FXDADY"
+Set NEXT_PUBLIC_YOUTUBE_LIVE_ID in Vercel to embed on Live Stream tab.
+Note YouTube live streams can be capped/relisted by YouTube; restart
+the streamer and update the live ID if the broadcast ends.
+OBS alternative: Browser Source 1920x1080 -> /live-overlay.

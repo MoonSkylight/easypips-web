@@ -1,0 +1,10 @@
+[Unit]
+Description=FXDADY 24h YouTube live signals
+After=network-online.target
+[Service]
+EnvironmentFile=/etc/fxdady-youtube-live.env
+ExecStart=/opt/fxdady/stream.sh
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
