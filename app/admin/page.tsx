@@ -76,6 +76,18 @@ export default function AdminPage() {
   const [message, setMessage] = useState("");
   const [editing, setEditing] = useState<Signal | null>(null);
   const [loading, setLoading] = useState(false);
+  const [manual, setManual] = useState({
+    desk: "Desk 1",
+    symbol: "XAU/USD",
+    direction: "BUY",
+    entry: "",
+    sl: "",
+    tp1: "",
+    tp2: "",
+    tp3: "",
+    timeframe: "15m",
+    note: "",
+  });
 
   const headers = useMemo(
     () => ({
@@ -166,7 +178,7 @@ if (paymentRes.status === "fulfilled") {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok || data.success === false) {
-        setMessage(data.message || data.error || "Action failed.");
+        setMessage(data.message || data.detail || data.error || "Action failed.");
         return;
       }
 
@@ -178,6 +190,25 @@ if (paymentRes.status === "fulfilled") {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function postManualSignal() {
+    const deskPath = manual.desk === "Desk 2" ? "desk2" : "desk1";
+    await apiAction(`${API}/${deskPath}/signals`, {
+      method: "POST",
+      body: JSON.stringify({
+        symbol: manual.symbol,
+        direction: manual.direction,
+        entry: manual.entry,
+        sl: manual.sl,
+        tp1: manual.tp1,
+        tp2: manual.tp2 || manual.tp1,
+        tp3: manual.tp3 || manual.tp2 || manual.tp1,
+        timeframe: manual.timeframe,
+        note: manual.note,
+        analyst: "FXDADY Analyst",
+      }),
+    });
   }
 
   async function updateSignal(id: string, updates: Partial<Signal>) {
@@ -398,6 +429,110 @@ return (
           <Card title="Closed" value={closed.length} color="text-neutral-300" />
           <Card title="Pending Accounts" value={pendingAccounts.length} color="text-yellow-300" />
         </div>
+
+        <section className="mb-5 rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/30">
+          <div className="mb-5 flex items-center justify-between">
+            <h2 className="text-2xl font-black">Post Manual Signal</h2>
+            <p className="text-sm text-slate-400">Publishes to the public board, results tracking and Telegram</p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-4">
+            <select
+              value={manual.desk}
+              onChange={(e) => setManual({ ...manual, desk: e.target.value })}
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="Desk"
+            >
+              <option>Desk 1</option>
+              <option>Desk 2</option>
+            </select>
+            <input
+              value={manual.symbol}
+              onChange={(e) => setManual({ ...manual, symbol: e.target.value })}
+              placeholder="Symbol e.g. XAU/USD"
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="Symbol"
+            />
+            <select
+              value={manual.direction}
+              onChange={(e) => setManual({ ...manual, direction: e.target.value })}
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="Direction"
+            >
+              <option>BUY</option>
+              <option>SELL</option>
+            </select>
+            <select
+              value={manual.timeframe}
+              onChange={(e) => setManual({ ...manual, timeframe: e.target.value })}
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="Timeframe"
+            >
+              <option>5m</option>
+              <option>15m</option>
+              <option>30m</option>
+              <option>1h</option>
+              <option>4h</option>
+              <option>1d</option>
+            </select>
+            <input
+              value={manual.entry}
+              onChange={(e) => setManual({ ...manual, entry: e.target.value })}
+              placeholder="Entry"
+              inputMode="decimal"
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="Entry"
+            />
+            <input
+              value={manual.sl}
+              onChange={(e) => setManual({ ...manual, sl: e.target.value })}
+              placeholder="Stop Loss"
+              inputMode="decimal"
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="Stop Loss"
+            />
+            <input
+              value={manual.tp1}
+              onChange={(e) => setManual({ ...manual, tp1: e.target.value })}
+              placeholder="TP1"
+              inputMode="decimal"
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="TP1"
+            />
+            <input
+              value={manual.tp2}
+              onChange={(e) => setManual({ ...manual, tp2: e.target.value })}
+              placeholder="TP2 (optional)"
+              inputMode="decimal"
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="TP2"
+            />
+            <input
+              value={manual.tp3}
+              onChange={(e) => setManual({ ...manual, tp3: e.target.value })}
+              placeholder="TP3 (optional)"
+              inputMode="decimal"
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none"
+              aria-label="TP3"
+            />
+            <input
+              value={manual.note}
+              onChange={(e) => setManual({ ...manual, note: e.target.value })}
+              placeholder="Note / reason (optional)"
+              className="rounded-2xl border border-white/10 bg-black/30 px-4 py-3 outline-none md:col-span-2"
+              aria-label="Note"
+            />
+            <button
+              onClick={postManualSignal}
+              disabled={loading}
+              className="rounded-2xl bg-yellow-400 px-5 py-3 font-black text-black hover:bg-yellow-300 disabled:opacity-50"
+            >
+              Publish Manual Signal
+            </button>
+          </div>
+          <p className="mt-3 text-sm text-slate-400">
+            One active signal per pair: if the pair already has an active signal, publishing is rejected with the reason. Levels are checked against the direction before anything goes live.
+          </p>
+        </section>
 
         <div className="grid gap-5 xl:grid-cols-[1.5fr_0.8fr]">
           <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-black/30">
