@@ -3885,6 +3885,17 @@ def candles(symbol: str = "XAU/USD", interval: str = "15m"):
             data = None
         if data is not None and not data.empty:
             break
+    if (data is None or data.empty) and symbol == "XAU/USD":
+        # GC=F intraday (1m/5m) often returns empty from Yahoo while
+        # spot XAUUSD=X has the bars; source label updated below.
+        for period in periods:
+            try:
+                data = fetch_yahoo_chart_history(
+                    "XAUUSD=X", period=period, interval=fetch_interval)
+            except Exception as e:
+                error = str(e)[:200]
+            if data is not None and not data.empty:
+                break
     if data is None or data.empty:
         try:
             data = get_yahoo_history(
