@@ -2369,6 +2369,9 @@ def update_all_running_results():
     - TP2 hit -> stays ACTIVE, result TP2, hit_tp1/hit_tp2 true
     - TP3 hit -> CLOSED, result TP3
     - SL hit  -> CLOSED, result SL
+    - TP1/TP2 hit, then price returns to entry -> CLOSED at the
+      highest TP already secured (protected runner finalised, never
+      downgraded to SL, and the pair slot is freed for a fresh call)
     """
     try:
         running_signals = query_signals({"status": "ACTIVE"})
@@ -2391,6 +2394,7 @@ def update_all_running_results():
             direction = str(signal.get("direction", "")).upper()
             direction_base = "BUY" if direction.startswith("BUY") else "SELL"
 
+            entry = safe_float(signal.get("entry"))
             sl = safe_float(signal.get("sl"))
             tp1 = safe_float(signal.get("tp1"))
             tp2 = safe_float(signal.get("tp2"))
@@ -2479,6 +2483,22 @@ def update_all_running_results():
                     "closed_at": datetime.now(timezone.utc).isoformat(),
                 }
 
+            def close_protected(secured=None):
+                # Price came back to entry after TP1/TP2 was secured:
+                # finalise at the highest TP already hit. The secured
+                # result stands (never SL) and the pair is freed.
+                if secured is None:
+                    secured = "TP2" if (hit_tp2 or signal.get("hit_tp2")) else "TP1"
+                return {
+                    "hit_sl": False,
+                    "result": secured,
+                    "highest_tp_hit": secured,
+                    "final_result": secured,
+                    "progress_status": "closed",
+                    "status": "CLOSED",
+                    "closed_at": datetime.now(timezone.utc).isoformat(),
+                }
+
             def apply_target_hit(target_name: str):
                 nonlocal hit_tp1, hit_tp2, hit_tp3, final_result, updates
 
@@ -2512,12 +2532,24 @@ def update_all_running_results():
                 candles = None
 
             if candles is not None and not candles.empty:
+                # Replay TP hits in candle order from scratch: stored
+                # hit flags describe the whole life of the trade, so
+                # they cannot tell whether entry was revisited before
+                # or after a target was secured.
+                replay_tp1 = replay_tp2 = False
                 for _, row in candles.iterrows():
                     try:
                         high = float(row["High"])
                         low = float(row["Low"])
                     except Exception:
                         continue
+
+                    # TP secured before this candle began: a return to
+                    # entry in this candle finalises the runner. (TP
+                    # first hit inside this same candle does not, as
+                    # intrabar order vs entry is unknowable.)
+                    protected_before = replay_tp1
+                    secured_before = "TP2" if replay_tp2 else "TP1"
 
                     if direction_base == "BUY":
                         # SL closes immediately.
@@ -2530,10 +2562,16 @@ def update_all_running_results():
                         if tp3 is not None and high >= tp3:
                             apply_target_hit("TP3")
                             break
+                        if protected_before and entry is not None and low <= entry:
+                            updates = close_protected(secured_before)
+                            final_result = updates["final_result"]
+                            break
                         if tp2 is not None and high >= tp2:
                             apply_target_hit("TP2")
+                            replay_tp1 = replay_tp2 = True
                         elif tp1 is not None and high >= tp1:
                             apply_target_hit("TP1")
+                            replay_tp1 = True
 
                     elif direction_base == "SELL":
                         # SL closes immediately.
@@ -2546,13 +2584,24 @@ def update_all_running_results():
                         if tp3 is not None and low <= tp3:
                             apply_target_hit("TP3")
                             break
+                        if protected_before and entry is not None and high >= entry:
+                            updates = close_protected(secured_before)
+                            final_result = updates["final_result"]
+                            break
                         if tp2 is not None and low <= tp2:
                             apply_target_hit("TP2")
+                            replay_tp1 = replay_tp2 = True
                         elif tp1 is not None and low <= tp1:
                             apply_target_hit("TP1")
+                            replay_tp1 = True
 
-            # Fallback live price check if candle data did not update anything.
-            if not updates:
+            # Fallback live price check if candle data did not update
+            # anything, or for a TP-protected runner (normalize_tp_priority
+            # always sets updates for those, which used to block this
+            # check entirely and left stale protected calls open forever).
+            originally_protected = bool(signal.get("hit_tp1"))
+            if not updates or (originally_protected
+                               and updates.get("status") != "CLOSED"):
                 try:
                     current_price, _ = get_live_price(yahoo_symbol)
                 except Exception as e:
@@ -2561,7 +2610,11 @@ def update_all_running_results():
 
                 if current_price is not None:
                     if direction_base == "BUY":
-                        if current_price <= sl and not hit_tp1:
+                        if originally_protected and entry is not None \
+                                and current_price <= entry:
+                            updates = close_protected()
+                            final_result = updates["final_result"]
+                        elif current_price <= sl and not hit_tp1:
                             updates = close_sl()
                             final_result = "SL"
                         elif tp3 is not None and current_price >= tp3:
@@ -2572,7 +2625,11 @@ def update_all_running_results():
                             apply_target_hit("TP1")
 
                     elif direction_base == "SELL":
-                        if current_price >= sl and not hit_tp1:
+                        if originally_protected and entry is not None \
+                                and current_price >= entry:
+                            updates = close_protected()
+                            final_result = updates["final_result"]
+                        elif current_price >= sl and not hit_tp1:
                             updates = close_sl()
                             final_result = "SL"
                         elif tp3 is not None and current_price <= tp3:
