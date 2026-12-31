@@ -357,8 +357,9 @@ class ManualSignal(BaseModel):
     tp1: Price
     tp2: Price
     tp3: Price
-    analyst: Optional[str] = "EasyPips Analyst"
+    analyst: Optional[str] = "FXDADY Analyst"
     note: Optional[str] = ""
+    timeframe: Optional[str] = "15m"
 
 
 class AdminLogin(BaseModel):
@@ -1040,6 +1041,18 @@ def verify_admin_auth(authorization: str):
         return payload
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired admin token")
+
+def verify_admin_token(authorization: str):
+    """Admin-token check used by the desk / admin signal routes.
+
+    Historically these routes called verify_admin_token(), which was
+    never defined, so every manual-desk and admin signal endpoint
+    failed with a 500 NameError. It is the same JWT admin auth as
+    verify_admin_auth(): a Bearer token issued by /admin/login from
+    the ADMIN_USERNAME / ADMIN_PASSWORD server environment secrets.
+    """
+    return verify_admin_auth(authorization)
+
 def verify_client_token(authorization: str):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing client token")
@@ -3384,6 +3397,7 @@ def all_paid_signals():
         "goldScalpSignals": enrich_signals(gold_scalp),
         "desk1Signals": enrich_signals(desk1),
         "desk2Signals": enrich_signals(desk2),
+        "manualSignals": enrich_signals(desk1 + desk2),
     }
 
 
@@ -4298,18 +4312,68 @@ def update_results(authorization: str = Header(default="")):
     return {"success": True, "checkedSignals": len(updated)}
 
 
-@app.post("/desk1/signals")
-def create_desk1_signal(signal: ManualSignal, authorization: str = Header(default="")):
-    verify_admin_token(authorization)
+def _create_manual_signal(signal: ManualSignal, desk_name: str):
+    """Create one human-desk (manual) signal.
+
+    Manual signals join the same public board, results tracking and
+    Telegram alerts as the automated desks, with honest guardrails:
+    levels must sit on the correct side of entry for the direction,
+    and a pair that already has an active signal is rejected (409)
+    instead of creating a duplicate the engine would supersede.
+    """
+    symbol = str(signal.symbol or "").strip().upper()
+    direction = str(signal.direction or "").strip().upper()
+    if not symbol:
+        raise HTTPException(status_code=422, detail="Symbol is required")
+    if direction not in ("BUY", "SELL"):
+        raise HTTPException(status_code=422, detail="Direction must be BUY or SELL")
+
+    def _num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    entry, sl = _num(signal.entry), _num(signal.sl)
+    tp1, tp2, tp3 = _num(signal.tp1), _num(signal.tp2), _num(signal.tp3)
+    if entry is None or sl is None or tp1 is None or entry <= 0 or sl <= 0 or tp1 <= 0:
+        raise HTTPException(status_code=422,
+                            detail="Entry, stop loss and TP1 must be valid positive prices")
+    if direction == "BUY":
+        if not sl < entry < tp1:
+            raise HTTPException(status_code=422,
+                                detail="For a BUY, stop loss must be below entry and TP1 above entry")
+        for tp in (tp2, tp3):
+            if tp is not None and tp > 0 and tp <= entry:
+                raise HTTPException(status_code=422,
+                                    detail="For a BUY, TP2/TP3 must be above entry")
+    else:
+        if not sl > entry > tp1:
+            raise HTTPException(status_code=422,
+                                detail="For a SELL, stop loss must be above entry and TP1 below entry")
+        for tp in (tp2, tp3):
+            if tp is not None and tp > 0 and tp >= entry:
+                raise HTTPException(status_code=422,
+                                    detail="For a SELL, TP2/TP3 must be below entry")
+
+    existing = open_signals_for_symbol(symbol)
+    if existing:
+        other = existing[0]
+        raise HTTPException(
+            status_code=409,
+            detail=(f"{symbol} already has an active "
+                    f"{other.get('strategy') or other.get('source') or 'signal'} "
+                    f"{other.get('direction') or ''} signal. "
+                    "One active signal per pair - close or remove it first."))
 
     new_signal = {
         "source": "Human Desk",
-        "desk": "Desk 1",
+        "desk": desk_name,
         "strategy": "Manual Desk",
         "pattern": "manual_signal",
-        "timeframe": "manual",
-        "symbol": signal.symbol,
-        "direction": signal.direction.upper(),
+        "timeframe": str(signal.timeframe or "15m"),
+        "symbol": symbol,
+        "direction": direction,
         "entry": str(signal.entry),
         "sl": str(signal.sl),
         "tp1": str(signal.tp1),
@@ -4333,56 +4397,24 @@ def create_desk1_signal(signal: ManualSignal, authorization: str = Header(defaul
     if saved and not saved.get("telegram_sent"):
         try:
             ok = send_telegram(new_signal_message(saved))
-            if ok and saved and saved.get("id"):
+            if ok and saved.get("id"):
                 update_signal_row(saved.get("id"), {"telegram_sent": True})
                 saved["telegram_sent"] = True
         except Exception as e:
-            print("Telegram send failed Desk 1:", str(e))
+            print(f"Telegram send failed {desk_name}:", str(e))
 
     return {"success": True, "signal": saved}
+
+
+@app.post("/desk1/signals")
+def create_desk1_signal(signal: ManualSignal, authorization: str = Header(default="")):
+    verify_admin_token(authorization)
+    return _create_manual_signal(signal, "Desk 1")
 
 @app.post("/desk2/signals")
 def create_desk2_signal(signal: ManualSignal, authorization: str = Header(default="")):
     verify_admin_token(authorization)
-
-    new_signal = {
-        "source": "Human Desk",
-        "desk": "Desk 2",
-        "strategy": "Manual Desk",
-        "pattern": "manual_signal",
-        "timeframe": "manual",
-        "symbol": signal.symbol,
-        "direction": signal.direction.upper(),
-        "entry": str(signal.entry),
-        "sl": str(signal.sl),
-        "tp1": str(signal.tp1),
-        "tp2": str(signal.tp2),
-        "tp3": str(signal.tp3),
-        "confidence": None,
-        "score": None,
-        "analyst": signal.analyst,
-        "note": signal.note,
-        "status": "ACTIVE",
-        "result": "RUNNING",
-        "hit_tp1": False,
-        "hit_tp2": False,
-        "hit_tp3": False,
-        "hit_sl": False,
-        "telegram_sent": False,
-    }
-
-    saved = insert_signal(new_signal, send_alert=False)
-
-    if saved and not saved.get("telegram_sent"):
-        try:
-            ok = send_telegram(new_signal_message(saved))
-            if ok and saved and saved.get("id"):
-                update_signal_row(saved.get("id"), {"telegram_sent": True})
-                saved["telegram_sent"] = True
-        except Exception as e:
-            print("Telegram send failed Desk 2:", str(e))
-
-    return {"success": True, "signal": saved}
+    return _create_manual_signal(signal, "Desk 2")
 
 @app.get("/admin/signals")
 def admin_list_signals(authorization: str = Header(default="")):

@@ -29,6 +29,8 @@ export type LiveSignal = {
   grade?: string | null;
   strategy?: string;
   strategyName?: string | null;
+  desk?: string | null;
+  source?: string | null;
   pattern?: string;
   note?: string;
   reason?: string | null;
@@ -152,7 +154,7 @@ function publishCountdown(iso: string | undefined, nowMs: number): string {
   return m > 0 ? `in ${m}m ${String(s).padStart(2, "0")}s` : `in ${s}s`;
 }
 
-const FILTERS = ["All", "Strategy A", "Strategy C", "Gold Scalping", "BUY", "SELL"] as const;
+const FILTERS = ["All", "Strategy A", "Strategy C", "Gold Scalping", "Manual", "BUY", "SELL"] as const;
 
 export default function LiveSignalsExperience({
   isPremium,
@@ -250,6 +252,7 @@ export default function LiveSignalsExperience({
         ...(paid.goldScalpSignals || []),
         ...(paid.desk1Signals || []),
         ...(paid.desk2Signals || []),
+        ...(paid.manualSignals || []),
         ...(paid.aiSignals || []),
       ].filter((s, i, arr) => arr.findIndex((x) => signalKey(x) === signalKey(s)) === i);
       const active = merged.filter((s) => ["ACTIVE", "LIVE", ""].includes(String(s.status || "").toUpperCase()));
@@ -324,6 +327,13 @@ export default function LiveSignalsExperience({
       signals.filter((s) => {
         if (filter === "All") return true;
         if (filter === "BUY" || filter === "SELL") return String(s.direction || "").toUpperCase().includes(filter);
+        if (filter === "Manual")
+          return (
+            (s.strategyName || s.strategy) === "Manual Desk" ||
+            s.source === "Human Desk" ||
+            s.desk === "Desk 1" ||
+            s.desk === "Desk 2"
+          );
         const wanted = filter === "Gold Scalping" ? "Gold Scalp" : filter;
         return (s.strategyName || s.strategy) === wanted;
       }),
