@@ -335,7 +335,7 @@ export default function LiveSignalsExperience({
   const localStoreOk =
     dbLabel.includes("local-sqlite") || status?.databaseHealth?.signalStore?.ok === true;
   const databaseDisplay = localStoreOk
-    ? "EasyPips own setup "
+    ? "FXDADY own setup "
     : dbLabel === "connected"
       ? "Connected "
       : dbLabel || "—";
@@ -581,7 +581,7 @@ export default function LiveSignalsExperience({
           <div>
             <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.24em] text-yellow-300">
               <span className="ep-live-dot inline-block h-2 w-2 rounded-full bg-emerald-400" />
-              EasyPips AI · Live desk
+              FXDADY · Live desk
             </p>
             <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
               Live <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-emerald-300 bg-clip-text text-transparent">Signals</span>
@@ -891,7 +891,7 @@ function GoldPanel({ price, ticks, detail, tick, live, reduced, nowMs }: { price
             {tick ? `LIVE spot${tick.bid && tick.ask ? ` · bid ${fmt(tick.bid)} / ask ${fmt(tick.ask)}` : ""} · tick ${ageSec !== null ? ageSec.toFixed(1) : "—"}s ago` : "Connecting to live tick stream…"}
           </p>
           <p className="mt-0.5 text-xs font-bold text-slate-400">
-            {v === null ? "Live gold feed not responding — no price is invented." : detail?.trend ? `Scanner trend: ${detail.trend}${detail.rsi != null ? ` · RSI ${detail.rsi}` : ""}` : "Live spot price from the EasyPips API."}
+            {v === null ? "Live gold feed not responding — no price is invented." : detail?.trend ? `Scanner trend: ${detail.trend}${detail.rsi != null ? ` · RSI ${detail.rsi}` : ""}` : "Live spot price from the FXDADY API."}
           </p>
         </div>
         {changePct !== null && (
@@ -1003,7 +1003,7 @@ function VerdictCard({ top, locked, lastScan, countdown, onView }: {
       <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-yellow-400/15 blur-3xl" aria-hidden />
       <div className="relative flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.24em] text-yellow-300">EasyPips verdict terminal</p>
+          <p className="text-[11px] font-black uppercase tracking-[0.24em] text-yellow-300">FXDADY verdict terminal</p>
           <p className="mt-1 text-xs font-bold text-slate-400">Last scan {timeAgo(lastScan)} · next scan <span className="font-mono font-black text-yellow-200">{countdown}</span></p>
         </div>
         <span className={`rounded-full border px-3 py-1 text-[11px] font-black uppercase tracking-widest ${top ? "border-emerald-300/40 bg-emerald-400/10 text-emerald-200" : "border-yellow-300/40 bg-yellow-400/10 text-yellow-200"}`}>

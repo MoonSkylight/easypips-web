@@ -4,6 +4,8 @@ import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL, YOUTUBE_URL } from "..
 import { FREE_MODE } from "../lib/freeMode";
 import { InstallAppBanner } from "./components/pwa/InstallApp";
 import Helpline from "./components/helpline/Helpline";
+import { Inter } from "next/font/google";
+const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "FXDADY", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "FXDADY", statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
@@ -64,7 +66,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: "#faf9f6",
-  colorScheme: "dark",
+  colorScheme: "light",
 };
 
 const structuredData = {
@@ -112,8 +114,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" className={inter.variable}>
       <body>
+        <link rel="preconnect" href="https://easypips-api.onrender.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://easypips-api.onrender.com" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}

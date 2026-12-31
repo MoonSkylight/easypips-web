@@ -604,7 +604,7 @@ body{
     radial-gradient(900px 700px at 50% 118%,rgba(245,197,24,.07),transparent 65%),
     linear-gradient(180deg,#070707 0%,#030303 48%,#000 100%);
   color:var(--ep-text);
-  font-family:Inter,ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-family:var(--font-inter), Inter,ui-sans-system,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   font-feature-settings:"ss01","cv11";
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
@@ -1014,3 +1014,11 @@ input[type="range"].ep-range::-moz-range-thumb{background:#f5c518;border-color:#
 }
 
 .ep-signal-card .ep-card-dir[class*="ffe1d6"]{background-image:linear-gradient(180deg,#f97316,#ea580c 55%,#9a3412)!important;filter:drop-shadow(0 2px 8px rgba(234,88,12,.35))!important}
+
+/* Luxury audit polish */
+:root{--lux-gold:#b8860b;--lux-ink:#17130a}
+body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+::selection{background:#f5d67b;color:#17130a}
+a,button{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease}
+@media(hover:hover){a:hover,button:hover{transform:translateY(-1px)}}
+@media(prefers-reduced-motion:reduce){a,button{transition:none;transform:none!important}}

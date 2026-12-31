@@ -4,7 +4,7 @@ import { pageMetadata } from "../../lib/seo";
 
 export const metadata: Metadata = pageMetadata({
   title: "Public Results & Signal Performance",
-  description: "EasyPips signal performance and public results ledger, wins and losses included. Past performance does not guarantee future results.",
+  description: "FXDADY signal performance and public results ledger, wins and losses included. Past performance does not guarantee future results.",
   path: "/?tab=results",
 });
 

@@ -5,7 +5,7 @@ import { FREE_MODE } from "../../lib/freeMode";
 
 export const metadata: Metadata = pageMetadata({
   title: "Live Gold & Forex Signals",
-  description: FREE_MODE ? "Free live EasyPips gold (XAUUSD) and forex signals with entry, stop loss and take profit. Fully unlocked, no sign-up." : "Live EasyPips gold (XAUUSD) and forex signals with entry, stop loss and take profit. Unlock only the signals you choose with coins.",
+  description: FREE_MODE ? "Free live FXDADY gold (XAUUSD) and forex signals with entry, stop loss and take profit. Fully unlocked, no sign-up." : "Live FXDADY gold (XAUUSD) and forex signals with entry, stop loss and take profit. Unlock only the signals you choose with coins.",
   path: "/live-signals",
 });
 

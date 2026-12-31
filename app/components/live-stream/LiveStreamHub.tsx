@@ -212,7 +212,9 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
     Math.floor((diffMs % 3600000) / 60000)
   ).padStart(2, "0")}:${String(Math.floor((diffMs % 60000) / 1000)).padStart(2, "0")}`;
 
-  const active = PLATFORMS.find((p) => p.key === tab)!;
+  const VISIBLE_PLATFORMS = PLATFORMS.filter((p) => p.url);
+  const active = VISIBLE_PLATFORMS.find((p) => p.key === tab) || VISIBLE_PLATFORMS[0];
+  const _activeUnused = PLATFORMS.find((p) => p.key === tab)!;
 
   return (
     <main className={embedded ? "px-1 py-2" : "ep-app min-h-screen px-5 py-8 sm:px-8"}>
@@ -241,7 +243,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
                 FXDADY <span className="text-yellow-300">Live Stream</span>
               </h1>
               <p className="mt-2 max-w-2xl text-slate-400">
-                Watch the gold desk live across YouTube, Facebook, TikTok, Instagram and Snapchat —
+                Watch the gold desk live on YouTube —
                 with live XAU/USD, the daily brief and latest signals right beside the stream.
               </p>
             </div>
@@ -261,7 +263,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
 
         {/* Platform switcher */}
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Stream platform">
-          {PLATFORMS.map((p) => (
+          {VISIBLE_PLATFORMS.map((p) => (
             <button
               key={p.key}
               role="tab"
@@ -392,7 +394,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
         <section className="mt-10" aria-label="Follow FXDADY everywhere">
           <h2 className="text-2xl font-black">Follow the desk <span className="text-yellow-300">everywhere</span></h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {PLATFORMS.map((p) => (
+            {VISIBLE_PLATFORMS.map((p) => (
               <article key={p.key} className="ep-card ep-card-lift p-5">
                 <span style={{ color: p.color }}><PlatformIcon platform={p.key} size={34} /></span>
                 <h3 className="mt-3 font-black">{p.name}</h3>
@@ -417,51 +419,6 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
           </div>
         </section>
 
-        {/* Go live checklist */}
-        <section className="ep-card mt-10 p-6" aria-label="Go live checklist">
-          <h2 className="text-2xl font-black">Go Live <span className="text-emerald-300">checklist</span></h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-400">
-            One OBS scene, every platform: use a multistream service (Restream, StreamYard or OBS
-            multi-output) to send the same desk to YouTube and Facebook together, then clip the best
-            moments for TikTok, Instagram and Snapchat. <strong className="text-yellow-200">Never share or
-            commit stream keys</strong> — they live only in OBS / your multistream dashboard, never in this website&apos;s code.
-          </p>
-          <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {PLATFORMS.map((p) => (
-              <div key={p.key} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                <p className="flex items-center gap-2 font-black">
-                  <span style={{ color: p.color }}><PlatformIcon platform={p.key} size={20} /></span>
-                  {p.name}
-                </p>
-                <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-400">
-                  {p.goLive.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              </div>
-            ))}
-            <div className="rounded-2xl border border-yellow-400/25 bg-yellow-400/[0.06] p-4">
-              <p className="font-black text-yellow-200">OBS live overlay</p>
-              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-300">
-                <li>In OBS add a Browser Source, 1920 x 1080.</li>
-                <li>URL: www.fxdady.com/live-overlay (add ?symbol=XAU/USD to spotlight gold).</li>
-                <li>It shows live Entry, Stop Loss, TP1-TP3 and live profit/loss for every active signal.</li>
-              </ol>
-              <a href="/live-overlay" target="_blank" rel="noopener noreferrer" className="ep-btn-gold mt-3 inline-block text-sm">
-                Open live overlay
-              </a>
-            </div>
-            <div className="rounded-2xl border border-yellow-400/25 bg-yellow-400/[0.06] p-4">
-              <p className="font-black text-yellow-200">Before every stream</p>
-              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-300">
-                <li>Open the Live Signals desk and check scanner status.</li>
-                <li>Show the risk disclaimer on screen — educational only, not financial advice.</li>
-                <li>Never show account logins, balances you don&apos;t want public, or stream keys.</li>
-                <li>Pin the FXDADY live-stream page link in chat.</li>
-              </ol>
-            </div>
-          </div>
-        </section>
 
         <footer className="mt-10 border-t border-white/10 pt-6 text-xs leading-6 text-slate-500">
           Risk warning: trading gold and forex is high risk and you could lose some or all of your
