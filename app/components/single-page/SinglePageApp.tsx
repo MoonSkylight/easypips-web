@@ -206,6 +206,36 @@ function ResultsPanel() {
   );
 }
 
+/* Grand Desk top bar: live session clocks (Sydney / London / New York),
+   gold-desk open state from the real UTC clock, free-mode notice. */
+function useSessionClocks() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 20000);
+    return () => clearInterval(t);
+  }, []);
+  const fmtTz = (tz: string) =>
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz }).format(now);
+  const day = now.getUTCDay();
+  const hour = now.getUTCHours();
+  /* Spot gold trades Sun 22:00 UTC to Fri 22:00 UTC (with a daily break). */
+  const goldOpen = (day === 0 && hour >= 22) || (day >= 1 && day <= 4) || (day === 5 && hour < 22);
+  return { sydney: fmtTz("Australia/Sydney"), london: fmtTz("Europe/London"), newyork: fmtTz("America/New_York"), goldOpen };
+}
+
+function SessionTopbar() {
+  const c = useSessionClocks();
+  return (
+    <div className="gd-topbar shrink-0" role="note" aria-label="Session clocks">
+      <span>Sydney <b>{c.sydney}</b></span>
+      <span className="hidden sm:inline">London <b>{c.london}</b></span>
+      <span className="hidden md:inline">New York <b>{c.newyork}</b></span>
+      <span>Gold Desk <b>{c.goldOpen ? "Open" : "Closed"}</b></span>
+      {FREE_MODE && <span className="gd-top-right hidden lg:inline">All Signals <b>Free</b> — No Sign-Up</span>}
+    </div>
+  );
+}
+
 export default function SinglePageApp({ initialTab = "home" }: { initialTab?: string } = {}) {
   const reduced = usePrefersReducedMotion();
   const [tab, setTab] = useState<TabId>(() => normalizeTab(initialTab));
@@ -291,21 +321,23 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
   );
 
   return (
-    <div className="ep-site ep-app relative isolate flex h-screen flex-col overflow-hidden bg-[#0a0a0a] text-white supports-[height:100dvh]:h-dvh">
+    <div className="ep-site ep-app relative isolate flex h-screen flex-col overflow-hidden bg-[#FFFDF6] text-[#211D12] supports-[height:100dvh]:h-dvh">
       <LandingBackground reduced={reduced} />
+      <SessionTopbar />
 
       {/* Fixed header */}
-      <header className="ep-site-header relative z-20 shrink-0 border-b border-neutral-300/15 bg-[#0a0a0a]/92 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1600px] flex-nowrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 lg:px-6">
+      <header className="ep-site-header relative z-20 shrink-0 border-b border-[#EFE6CB] bg-[#FFFDF6]">
+        <div className="mx-auto flex max-w-[1600px] flex-nowrap items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4 sm:py-4 lg:px-6">
           <button
             type="button"
             onClick={() => openTab("home")}
-            className="ep-logo flex h-11 shrink-0 items-center gap-2 rounded-xl pr-1 text-base font-black tracking-tight xl:text-lg focus-visible:outline-2 focus-visible:outline-yellow-300"
+            className="ep-logo flex shrink-0 items-center gap-3 rounded-xl pr-1 text-left focus-visible:outline-2 focus-visible:outline-[#B8912A]"
             aria-label="FXDADY home"
           >
-            <LogoMark size={36} />
-            <span className="whitespace-nowrap">
-              FX<span className="text-yellow-300">DADY</span>
+            <LogoMark size={58} />
+            <span className="flex flex-col items-start whitespace-nowrap">
+              <span className="gd-wordmark">FX<span>DADY</span></span>
+              <span className="gd-tagline mt-1 hidden sm:block">Free Gold &amp; Forex Signals</span>
             </span>
           </button>
           {/* Desktop / tablet tab bar: same single line as logo + Home */}
@@ -327,7 +359,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
                 onMouseEnter={() => TAB_PREFETCH[t.id]?.()}
                 onFocus={() => TAB_PREFETCH[t.id]?.()}
                 onKeyDown={(e) => onTabKeyDown(e, i)}
-                className="ep-tab h-10 shrink-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-yellow-300 xl:px-3.5 xl:text-[13px]"
+                className="ep-tab h-10 shrink-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-[#B8912A] xl:px-3.5 xl:text-[13px]"
               >
                 <TabIcon id={t.id} className="hidden h-4 w-4 shrink-0 xl:block" />
                 {t.label}
@@ -335,6 +367,13 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
             ))}
             </div>
           </nav>
+          <button
+            type="button"
+            onClick={() => openTab("signals")}
+            className="ep-btn-gold ml-1 hidden shrink-0 lg:inline-flex"
+          >
+            View Live Signals
+          </button>
         </div>
       </header>
 
@@ -415,7 +454,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="FXDADY sections"
-        className="ep-bottom-nav relative z-20 shrink-0 border-t border-neutral-300/15 bg-[#0a0a0a]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
+        className="ep-bottom-nav relative z-20 shrink-0 border-t border-[#EFE6CB] bg-[#FFFDF6] pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div role="tablist" aria-label="Open a section" className="flex px-1 py-2">
           {TABS.map((t, i) => (
@@ -431,7 +470,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
               onTouchStart={() => TAB_PREFETCH[t.id]?.()}
               onFocus={() => TAB_PREFETCH[t.id]?.()}
               onKeyDown={(e) => onTabKeyDown(e, i)}
-              className="ep-bottom-tab focus-visible:outline-2 focus-visible:outline-yellow-300"
+              className="ep-bottom-tab focus-visible:outline-2 focus-visible:outline-[#B8912A]"
             >
               <TabIcon id={t.id} className="h-5 w-5" />
               {t.label.replace("Live ", "")}

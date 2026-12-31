@@ -102,9 +102,9 @@ export default function GoldPriceLive() {
   return (
     <section
       aria-label="Live gold price"
-      className="mt-6 rounded-3xl border border-amber-200 bg-gradient-to-b from-amber-50 to-white p-6 shadow-sm"
+      className="mt-6 rounded-3xl border border-[#EFE6CB] bg-gradient-to-b from-[#FBF4DC] to-white p-6 shadow-sm"
     >
-      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-700">
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#8C6D1F]">
         <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
         Gold · XAU/USD · Live
       </div>
@@ -117,24 +117,24 @@ export default function GoldPriceLive() {
             </span>
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-amber-100 bg-white p-4">
+            <div className="rounded-2xl border border-[#EFE6CB] bg-white p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">In Australian dollars</p>
-              <p className="mt-1 text-xl font-extrabold text-neutral-900">A${fmt(audPrice)}</p>
+              <p className="mt-1 text-xl font-black text-neutral-900">A${fmt(audPrice)}</p>
               <p className="text-xs text-neutral-500">Converted at the live AUD/USD rate</p>
             </div>
-            <div className="rounded-2xl border border-amber-100 bg-white p-4">
+            <div className="rounded-2xl border border-[#EFE6CB] bg-white p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">Per gram</p>
-              <p className="mt-1 text-xl font-extrabold text-neutral-900">${fmt(perGram)}</p>
+              <p className="mt-1 text-xl font-black text-neutral-900">${fmt(perGram)}</p>
               <p className="text-xs text-neutral-500">USD · 1 troy ounce = 31.1035 g</p>
             </div>
-            <div className="rounded-2xl border border-amber-100 bg-white p-4">
+            <div className="rounded-2xl border border-[#EFE6CB] bg-white p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">Per kilogram</p>
-              <p className="mt-1 text-xl font-extrabold text-neutral-900">${fmt(perKilo, 0)}</p>
+              <p className="mt-1 text-xl font-black text-neutral-900">${fmt(perKilo, 0)}</p>
               <p className="text-xs text-neutral-500">USD, from the same live price</p>
             </div>
-            <div className="rounded-2xl border border-amber-100 bg-white p-4">
+            <div className="rounded-2xl border border-[#EFE6CB] bg-white p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-neutral-500">Today&apos;s range</p>
-              <p className="mt-1 text-xl font-extrabold text-neutral-900">
+              <p className="mt-1 text-xl font-black text-neutral-900">
                 {range ? `$${fmt(range.low)} – $${fmt(range.high)}` : "—"}
               </p>
               <p className="text-xs text-neutral-500">COMEX futures candles, updated through the day</p>

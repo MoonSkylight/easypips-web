@@ -102,7 +102,7 @@ export default function Helpline() {
         aria-label={open ? "Close FXDADY helpline" : "Open FXDADY helpline — ask about our service"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="fixed right-3 bottom-[5.75rem] z-[90] flex items-center gap-2 rounded-full border border-amber-300/50 bg-black/80 px-3.5 py-2.5 text-sm sm:px-4 sm:py-3 font-bold text-amber-200 shadow-[0_8px_32px_rgba(245,197,66,0.35)] backdrop-blur-md transition hover:bg-black/95 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:bottom-6"
+        className="fixed right-3 bottom-[5.75rem] z-[90] flex items-center gap-2 rounded-full border border-[#EFE6CB] bg-white px-3.5 py-2.5 text-sm sm:px-4 sm:py-3 font-bold text-[#8C6D1F] shadow-[0_10px_30px_rgba(140,109,31,0.25)] transition hover:bg-[#FBF4DC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B8912A] sm:bottom-6"
       >
         <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
@@ -115,10 +115,10 @@ export default function Helpline() {
       {open && (
         <section
           aria-label="FXDADY helpline"
-          className="fixed right-4 bottom-40 z-[90] flex max-h-[min(620px,calc(100dvh-11rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-amber-300/30 bg-black/90 shadow-[0_24px_64px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:bottom-24"
+          className="fixed right-4 bottom-40 z-[90] flex max-h-[min(620px,calc(100dvh-11rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-[#EFE6CB] bg-white shadow-[0_24px_54px_rgba(140,109,31,0.35)] sm:bottom-24"
         >
-          <header className="border-b border-white/10 bg-gradient-to-r from-amber-500/20 via-transparent to-transparent px-5 py-4">
-            <p className="text-base font-extrabold tracking-wide text-amber-200">FXDADY Helpline</p>
+          <header className="border-b border-[#EFE6CB] bg-[#FBF4DC] px-5 py-4">
+            <p className="text-base font-black tracking-wide text-[#211D12]">FXDADY Helpline</p>
             <p className="mt-0.5 text-xs text-zinc-400">
               Instant answers about our service · not a live agent — messages are answered by email
             </p>
