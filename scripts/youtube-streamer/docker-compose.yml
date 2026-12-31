@@ -1,0 +1,7 @@
+services:
+  fxdady-youtube-live:
+    build: .
+    restart: unless-stopped
+    env_file: .env   # YOUTUBE_STREAM_KEY=... (never commit .env)
+    environment:
+      OVERLAY_URL: https://www.fxdady.com/live-overlay
