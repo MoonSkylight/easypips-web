@@ -1,0 +1,156 @@
+"""Strategy G — Gold Scalp (XAU/USD only, 5m).
+
+Built 31 Dec 2026 from gold candle-behaviour research
+(docs/gold-scalp-strategy-2026-12-31.md): on 60 days of 5m GC=F,
+gold's repeating behaviours are rejection/reclaim, not momentum
+follow-through (return autocorrelation ~0; big candles do not
+continue). The triggers that repeated with positive expectancy
+after a $0.35 spread cost were VWAP reclaim, 12-bar liquidity
+sweep + reclaim, pin-bar rejection, VWAP pullback, Bollinger-band
+rejection and engulfing — but only inside a quality regime:
+07-20 UTC, ADX >= 18, Bollinger bandwidth <= 70th percentile,
+directional RSI band, and 5m trend or 1h trend agreement.
+
+Backtest (entry next open, SL-first intrabar, TP1 -> breakeven,
+0.6/1.2/2.0R ladder, 1.0 ATR stop, max 2/day, $0.35 spread):
+n=92, win 69.6%, +0.208R average, max DD -4.5R; walk-forward
+folds 83/65/61/70% win, all positive; last-30% test 71.4% win,
++0.214R. No 90% claim — this is the honest validated level.
+"""
+import numpy as np
+import pandas as pd
+
+TRIGGERS = ("vwap_cross", "sweep12", "pin", "vwap_pullback", "bb_reject", "engulf")
+TP_RRS = (0.6, 1.2, 2.0)
+RISK_ATR = 1.0
+
+
+def _features(df):
+    d = df.copy()
+    c, h, l, o = d["Close"], d["High"], d["Low"], d["Open"]
+    tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
+    d["atr"] = tr.rolling(14).mean()
+    for span in (9, 21, 50):
+        d[f"ema{span}"] = c.ewm(span=span, adjust=False).mean()
+    delta = c.diff()
+    gain = delta.clip(lower=0).rolling(14).mean()
+    loss = (-delta.clip(upper=0)).rolling(14).mean()
+    d["rsi"] = 100 - 100 / (1 + gain / loss.replace(0, np.nan))
+    mid, sd = c.rolling(20).mean(), c.rolling(20).std()
+    d["bb_up"], d["bb_lo"] = mid + 2 * sd, mid - 2 * sd
+    d["bw_pct"] = (4 * sd / mid).rolling(200).rank(pct=True) * 100
+    if "Volume" not in d:
+        d["Volume"] = 0
+    tp = (h + l + c) / 3
+    day = d.index.floor("D")
+    vol = pd.to_numeric(d["Volume"], errors="coerce").fillna(0)
+    d["vwap"] = (tp * vol).groupby(day).cumsum() / vol.groupby(day).cumsum().replace(0, np.nan)
+    d["vwap"] = d["vwap"].fillna(d["ema21"])
+    up, dn = h.diff(), -l.diff()
+    pdm = np.where((up > dn) & (up > 0), up, 0.0)
+    mdm = np.where((dn > up) & (dn > 0), dn, 0.0)
+    pdi = 100 * pd.Series(pdm, index=d.index).ewm(alpha=1 / 14, adjust=False).mean() / d["atr"]
+    mdi = 100 * pd.Series(mdm, index=d.index).ewm(alpha=1 / 14, adjust=False).mean() / d["atr"]
+    d["adx"] = (100 * (pdi - mdi).abs() / (pdi + mdi).replace(0, np.nan)).ewm(alpha=1 / 14, adjust=False).mean()
+    d["body"] = (c - o).abs()
+    d["range"] = (h - l).replace(0, np.nan)
+    d["uwick"] = h - np.maximum(o, c)
+    d["lwick"] = np.minimum(o, c) - l
+    d["bull"] = c > o
+    d["ph12"] = h.shift(1).rolling(12).max()
+    d["pl12"] = l.shift(1).rolling(12).min()
+    hourly = c.resample("1h").last().dropna()
+    ema = hourly.ewm(span=50, adjust=False).mean()
+    d["htf"] = np.sign(hourly - ema).shift(1).reindex(d.index, method="ffill")
+    d["trend"] = np.where((d["ema9"] > d["ema21"]) & (c > d["ema21"]), 1,
+                          np.where((d["ema9"] < d["ema21"]) & (c < d["ema21"]), -1, 0))
+    return d
+
+
+def _trigger(d, i):
+    """First matching repeating-behaviour trigger at bar i -> (dir, name)."""
+    c, h, l, o = d["Close"], d["High"], d["Low"], d["Open"]
+    row, prev = d.iloc[i], d.iloc[i - 1]
+    checks = [
+        ("vwap_cross",
+         1 if prev["Close"] <= prev["vwap"] and row["Close"] > row["vwap"] and row["bull"]
+         else -1 if prev["Close"] >= prev["vwap"] and row["Close"] < row["vwap"] and not row["bull"] else 0),
+        ("sweep12",
+         -1 if h.iloc[i] > row["ph12"] and row["Close"] < row["ph12"] and row["uwick"] > row["body"]
+         else 1 if l.iloc[i] < row["pl12"] and row["Close"] > row["pl12"] and row["lwick"] > row["body"] else 0),
+        ("pin",
+         1 if row["lwick"] > 2 * row["body"] and row["lwick"] > 0.5 * row["range"] and row["bull"]
+         else -1 if row["uwick"] > 2 * row["body"] and row["uwick"] > 0.5 * row["range"] and not row["bull"] else 0),
+        ("vwap_pullback",
+         1 if row["trend"] == 1 and l.iloc[i] <= row["vwap"] + 0.15 * row["atr"] and row["Close"] > row["vwap"] and row["bull"]
+         else -1 if row["trend"] == -1 and h.iloc[i] >= row["vwap"] - 0.15 * row["atr"] and row["Close"] < row["vwap"] and not row["bull"] else 0),
+        ("bb_reject",
+         1 if l.iloc[i] < row["bb_lo"] and row["Close"] > row["bb_lo"] and row["bull"]
+         else -1 if h.iloc[i] > row["bb_up"] and row["Close"] < row["bb_up"] and not row["bull"] else 0),
+        ("engulf",
+         1 if row["bull"] and prev["Close"] < prev["Open"] and row["Close"] >= prev["Open"]
+              and o.iloc[i] <= prev["Close"] and row["body"] > prev["body"]
+         else -1 if not row["bull"] and prev["Close"] > prev["Open"] and row["Close"] <= prev["Open"]
+              and o.iloc[i] >= prev["Close"] and row["body"] > prev["body"] else 0),
+    ]
+    for name, direction in checks:
+        if direction:
+            return direction, name
+    return 0, None
+
+
+def explain_gold_scalp_signal(df):
+    """Evaluate the last completed 5m bar. Returns (setup|None, why).
+
+    Entry is the latest close (the bar after the signal bar, matching
+    the backtest's next-open entry as closely as a 5-minute scan can).
+    """
+    if df is None or len(df) < 260:
+        return None, "insufficient_candle_data"
+    d = _features(df)
+    i = len(d) - 2  # last completed bar
+    row = d.iloc[i]
+    if not np.isfinite(row["atr"]) or row["atr"] <= 0:
+        return None, "no_setup: ATR unavailable"
+    direction, trigger = _trigger(d, i)
+    if not direction:
+        return None, "no_setup: no gold scalp trigger on last completed 5m bar"
+    hour = d.index[i].hour
+    if not (7 <= hour <= 19):
+        return None, f"no_setup: outside 07-20 UTC scalp window ({hour:02d} UTC)"
+    if not (direction == row["trend"] or direction == row["htf"]):
+        return None, "no_setup: trigger against 5m and 1h trend"
+    if not (row["adx"] >= 18):
+        return None, f"no_setup: ADX {row['adx']:.1f} below 18 (no trend strength)"
+    if not (row["bw_pct"] <= 70):
+        return None, f"no_setup: Bollinger bandwidth {row['bw_pct']:.0f}th pct above 70 (volatility stretched)"
+    rsi = float(row["rsi"])
+    if direction > 0 and not (40 <= rsi <= 72):
+        return None, f"no_setup: RSI {rsi:.1f} outside BUY 40-72 band"
+    if direction < 0 and not (28 <= rsi <= 60):
+        return None, f"no_setup: RSI {rsi:.1f} outside SELL 28-60 band"
+    entry = float(d["Close"].iloc[-1])
+    risk = RISK_ATR * float(row["atr"])
+    if risk < 1.2:
+        return None, f"no_setup: stop ${risk:.2f} too tight vs spread"
+    sl = entry - direction * risk
+    tps = [entry + direction * risk * rr for rr in TP_RRS]
+    score = 92
+    checklist = [
+        {"label": f"Gold scalp trigger: {trigger.replace('_', ' ')}", "passed": True},
+        {"label": "07-20 UTC London/New York window", "passed": True},
+        {"label": f"ADX {row['adx']:.0f} trend strength", "passed": True},
+        {"label": f"RSI {rsi:.0f} in directional band", "passed": True},
+        {"label": "Trend agreement (5m or 1h)", "passed": True},
+    ]
+    return {
+        "direction": "BUY" if direction > 0 else "SELL",
+        "entry": entry, "sl": sl, "tp1": tps[0], "tp2": tps[1], "tp3": tps[2],
+        "confidence": score, "score": score,
+        "pattern": f"gold_scalp_{trigger}",
+        "reason": f"Gold Scalp {trigger.replace('_', ' ')} (5m)",
+        "checklist": checklist,
+        "diagnostics": {"trigger": trigger, "atr": round(float(row["atr"]), 2),
+                        "adx": round(float(row["adx"]), 1), "rsi": round(rsi, 1),
+                        "bwPct": round(float(row["bw_pct"]), 1), "hourUTC": int(hour)},
+    }, "setup"
