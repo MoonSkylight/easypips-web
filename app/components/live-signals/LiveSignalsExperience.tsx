@@ -592,7 +592,7 @@ export default function LiveSignalsExperience({
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
               Real setups from Strategy A (EMA/RSI momentum), Strategy C (smart-money structure) and
-              Gold Scalping (XAU/USD 5-minute rejection/reclaim),
+              Gold Scalping (gold + major pairs, 5-minute rejection/reclaim),
               scanned every 5 minutes across {engine?.pairs_configured ?? 17} pairs. New signals pop up
               automatically on this page.
             </p>
@@ -657,7 +657,7 @@ export default function LiveSignalsExperience({
               [
                 ["Strategy A · EMA/RSI", engine?.strategyA],
                 ["Strategy C · Smart money", engine?.strategyC],
-                ["Gold Scalping · XAU/USD 5m", engine?.goldScalp],
+                ["Gold Scalping · Gold + Majors 5m", engine?.goldScalp],
               ] as const
             ).map(([name, scan]) => (
               <div key={name} className="rounded-2xl border border-white/10 bg-black/30 p-4">
