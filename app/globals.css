@@ -1025,3 +1025,25 @@ body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
 a,button{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease}
 @media(hover:hover){a:hover,button:hover{transform:translateY(-1px)}}
 @media(prefers-reduced-motion:reduce){a,button{transition:none;transform:none!important}}
+
+/* Mobile phone friendly (31 Dec 2026 audit at 360/390px):
+   Signals/Results panels were cut off on the right because the flex
+   panel child sized to its widest inner content (filter row / table).
+   Pin every panel child to the viewport width and let wide tables
+   scroll inside their own wrapper only. */
+.ep-panel{overflow-x:hidden}
+.ep-panel>*{width:100%;min-width:0;max-width:100%}
+@media (max-width:767px){
+  html,body{overflow-x:hidden}
+  /* All 7 bottom tabs fit on one phone screen — no sideways hunt
+     for Brokers/Help. */
+  .ep-bottom-nav [role="tablist"]{overflow:visible}
+  .ep-bottom-tab{flex:1 1 0;min-width:0;padding:.4rem .05rem;font-size:.625rem;letter-spacing:-.01em}
+  /* Comfortable touch targets */
+  .ep-panel button{min-height:2.75rem}
+  /* 16px form text stops iOS Safari auto-zoom on focus */
+  input,select,textarea{font-size:16px!important}
+  /* Long words / pair names never push a card off screen */
+  .ep-panel h1,.ep-panel h2,.ep-panel h3,.ep-panel p{overflow-wrap:break-word}
+  img,video,iframe{max-width:100%}
+}
