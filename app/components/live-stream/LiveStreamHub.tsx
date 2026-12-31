@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FREE_MODE } from "../../../lib/freeMode";
+import { YOUTUBE_HANDLE, YOUTUBE_URL } from "../../../lib/seo";
 import { useEffect, useMemo, useState } from "react";
 import PageTopNav from "../PageTopNav";
 import { useLivePrices } from "../../../lib/useLivePrices";
@@ -25,8 +26,8 @@ const PLATFORMS: Platform[] = [
   {
     key: "youtube",
     name: "YouTube",
-    handle: "FXDADY",
-    url: process.env.NEXT_PUBLIC_YOUTUBE_URL,
+    handle: YOUTUBE_HANDLE,
+    url: process.env.NEXT_PUBLIC_YOUTUBE_URL || YOUTUBE_URL,
     color: "#ff0033",
     blurb: "Main live desk — gold chart, signal walkthroughs and session recaps.",
     goLive: [
