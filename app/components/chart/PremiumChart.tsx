@@ -435,13 +435,13 @@ export default function PremiumChart() {
       <div className="ep-card p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-1 text-lg font-black">Premium Chart</h2>
-          <select value={symbol} onChange={(e) => setSymbol(e.target.value)} aria-label="Symbol"
+          <select value={symbol} onChange={(e) => { setSymbol(e.target.value); if (e.target.value === "XAU/USD" && timeframe === "1m") setTimeframe("5m"); }} aria-label="Symbol"
             className="h-10 rounded-xl border border-neutral-300/30 bg-white px-2 text-sm font-black text-amber-800">
             {SYMBOLS.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <div className="flex overflow-hidden rounded-xl border border-neutral-300/25" role="group" aria-label="Timeframe">
             {TIMEFRAMES.map((tf) => (
-              <button key={tf} type="button" onClick={() => setTimeframe(tf)} aria-pressed={timeframe === tf}
+              <button key={tf} type="button" onClick={() => setTimeframe(symbol === "XAU/USD" && tf === "1m" ? "5m" : tf)} aria-pressed={timeframe === tf} title={symbol === "XAU/USD" && tf === "1m" ? "Gold 1m feed unavailable — opens 5m" : undefined}
                 className={`h-10 px-2.5 text-xs font-black transition sm:px-3 ${timeframe === tf ? "bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "bg-white text-neutral-700 hover:bg-amber-50"}`}>
                 {tf.toUpperCase()}
               </button>
@@ -450,6 +450,7 @@ export default function PremiumChart() {
         </div>
 
 
+        {symbol === "XAU/USD" && <p className="mt-1.5 text-[11px] font-bold text-neutral-500">Gold 1m bars are not published by the candle feed, so gold opens on 5m. All other timeframes are live.</p>}
         {shown && (
           <p className="mt-2 text-xs font-bold tabular-nums text-neutral-700" aria-live="off">
             {symbol} {timeframe.toUpperCase()} · O {fmt(shown.open, symbol)} H {fmt(shown.high, symbol)} L {fmt(shown.low, symbol)}{" "}
