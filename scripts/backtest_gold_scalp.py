@@ -1,7 +1,7 @@
 """Backtest Strategy G (Gold Scalp) on 60d GC=F 5m.
 
 Entry next open, SL-first intrabar, TP1 -> breakeven, 0.6/1.2/2.0R,
-1.0 ATR stop, $0.35 spread cost, max 2/day. See
+1.4 ATR stop, MACD + FVG gates (v2), $0.35 spread cost, max 2/day. See
 docs/gold-scalp-strategy-2026-12-31.md for the research.
 Run: python3 scripts/backtest_gold_scalp.py
 """
@@ -16,8 +16,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from strategy_gold_scalp import _features, _trigger, TP_RRS, RISK_ATR  # noqa: E402
 
 
-def fetch():
-    url = "https://query1.finance.yahoo.com/v8/finance/chart/GC%3DF?range=60d&interval=5m"
+def fetch(symbol="GC=F", interval="5m", rng="60d"):
+    import urllib.parse
+    url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
+           f"{urllib.parse.quote(symbol, safe='')}?range={rng}&interval={interval}")
     r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
     r.raise_for_status()
     res = r.json()["chart"]["result"][0]
@@ -48,6 +50,10 @@ def signals(d):
         if direction > 0 and not (40 <= rsi <= 72):
             continue
         if direction < 0 and not (28 <= rsi <= 60):
+            continue
+        if not (direction * row["macdh"] > 0 and direction * row["macdh_d"] > 0):
+            continue
+        if not (row["fvg_up"] > 0 if direction > 0 else row["fvg_dn"] > 0):
             continue
         out.append((i, direction))
     return out
@@ -106,9 +112,17 @@ def report(trades, label):
 
 
 if __name__ == "__main__":
-    d = _features(fetch())
+    for symbol, interval, rng in [("GC=F", "5m", "60d"), ("MGC=F", "5m", "60d"),
+                                  ("GC=F", "60m", "730d")]:
+        d = _features(fetch(symbol, interval, rng))
+        sigs = signals(d)
+        print(f"{symbol} {interval} {rng} bars={len(d)} gated signals={len(sigs)}")
+        report(simulate(d, sigs, per_day=2), f"Gold Scalp v2 {symbol} {interval} cap2")
+    # 6-year daily-scaled logic (5m history only exists for 60d on Yahoo;
+    # hour gate neutralised by shifting daily bars to 12:00 UTC)
+    raw = fetch("GC=F", "1d", "6y")
+    raw.index = raw.index + pd.Timedelta(hours=12)
+    d = _features(raw)
     sigs = signals(d)
-    print(f"GC=F 5m bars={len(d)} raw gated signals={len(sigs)}")
-    report(simulate(d, sigs, per_day=2), "Gold Scalp cap2")
-    report(simulate(d, sigs, per_day=99), "Gold Scalp uncapped")
-    report(simulate(d, sigs, per_day=2, spread=0.60), "Gold Scalp cap2 spread$0.60")
+    print(f"GC=F 1d 6y bars={len(d)} gated signals={len(sigs)} (daily-scaled proxy)")
+    report(simulate(d, sigs, per_day=99), "Gold Scalp v2 daily 6y proxy")
