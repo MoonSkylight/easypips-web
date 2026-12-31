@@ -23,7 +23,7 @@ import yfinance as yf
 from strategy_c import generate_strategy_c_signal, explain_strategy_c_signal
 from strategy_b import generate_strategy_b_signal
 from strategy_d import generate_strategy_d_signal
-from strategy_gold_scalp import explain_gold_scalp_signal
+from strategy_gold_scalp import explain_gold_scalp_signal, SCALP_SYMBOLS
 import pandas as pd
 import numpy as np
 from supabase import create_client, Client
@@ -1418,12 +1418,14 @@ def session_slot_state(now=None, used=None):
     }
 
 
-def count_today_approved_signals(strategy=None):
+def count_today_approved_signals(strategy=None, symbol=None):
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     try:
         base_filters = {"source": "AI Engine"}
         if strategy:
             base_filters["strategy"] = strategy
+        if symbol:
+            base_filters["symbol"] = symbol
         rows = query_signals(
             {**base_filters, "status": "ACTIVE"},
             gte_created_at=today_start.isoformat(),
@@ -1663,13 +1665,21 @@ def quality_gate(signal: dict):
     # allowance (env STRATEGY_C_MAX_PER_DAY, default 3) instead of
     # competing for the shared cap; score/cooldown/one-per-pair
     # rules below still apply unchanged.
-    # Gold Scalp (Strategy G, 31 Dec): gold-only 5m scalper with its
-    # own small daily allowance (env GOLD_SCALP_MAX_PER_DAY, default
-    # 2 — the validated cap) so it is never starved by A/C caps.
+    # Gold Scalping (Strategy G, 31 Dec): gold + major pairs 5m
+    # scalper with its own daily allowance so it is never starved by
+    # A/C caps. Validated caps: gold max 2/day, each major max
+    # 1/day, whole scalp desk max 6/day (env-overridable).
     if signal.get("strategy") == "Gold Scalp":
-        g_cap = int(os.environ.get("GOLD_SCALP_MAX_PER_DAY", "2"))
-        if count_today_approved_signals(strategy="Gold Scalp") >= g_cap:
-            return False, "Gold Scalp daily limit reached"
+        total_cap = int(os.environ.get("SCALP_MAX_PER_DAY", "6"))
+        if count_today_approved_signals(strategy="Gold Scalp") >= total_cap:
+            return False, "Gold Scalping daily limit reached"
+        if signal.get("symbol") == GOLD_SYMBOL:
+            sym_cap = int(os.environ.get("GOLD_SCALP_MAX_PER_DAY", "2"))
+        else:
+            sym_cap = int(os.environ.get("SCALP_MAJOR_MAX_PER_SYMBOL_PER_DAY", "1"))
+        if count_today_approved_signals(
+                strategy="Gold Scalp", symbol=signal.get("symbol")) >= sym_cap:
+            return False, f"Gold Scalping {signal.get('symbol')} daily limit reached"
         if cooldown_duplicate_exists(
             symbol=signal.get("symbol"),
             strategy=signal.get("strategy"),
@@ -1875,143 +1885,147 @@ def approve_and_insert_signal(signal: dict):
 
 
 
-GOLD_SCALP_EVALUATED_BARS = set()
+GOLD_SCALP_EVALUATED_BARS = set()  # (symbol, bar timestamp)
 
 
-def _shift_gold_scalp_entry_to_spot(setup):
-    """Shift scalp levels from delayed GC=F futures to live spot.
+def _shift_scalp_entry_to_spot(setup, symbol):
+    """Shift scalp levels from delayed candles to live spot.
 
-    Triggers/ATR come from futures candles (delayed ~10m), but the
-    entry visitors act on must match the live XAU/USD spot price on
+    Triggers/ATR come from Yahoo candles (gold GC=F delayed ~10m),
+    but the entry visitors act on must match the live spot price on
     the site. Shift entry/SL/TPs by the same delta so risk and R
-    multiples are unchanged. No fresh spot tick -> keep futures
-    levels honestly rather than inventing a price.
+    multiples are unchanged. No fresh spot tick, or a delta larger
+    than the trade's own risk (feed mismatch), -> keep candle levels
+    honestly rather than inventing a price.
     """
     try:
-        tick = (globals().get("TICK_STORE") or {}).get(GOLD_SYMBOL)
+        tick = (globals().get("TICK_STORE") or {}).get(symbol)
         if not tick:
             return
         if time.time() - float(tick.get("fetched_at") or 0) > 60:
             return
         spot = float(tick["price"])
         delta = spot - float(setup["entry"])
-        if abs(delta) > 20:
+        risk = abs(float(setup["entry"]) - float(setup["sl"]))
+        if abs(delta) > max(risk, 20 if symbol == GOLD_SYMBOL else 0):
             return
         for key in ("entry", "sl", "tp1", "tp2", "tp3"):
             setup[key] = float(setup[key]) + delta
         diag = setup.setdefault("diagnostics", {})
-        diag["entrySource"] = "live spot (levels shifted from GC=F)"
-        diag["futuresSpotDelta"] = round(delta, 2)
+        diag["entrySource"] = "live spot (levels shifted from candles)"
+        diag["candleSpotDelta"] = round(delta, 5)
     except Exception:
         pass
 
 
 def generate_gold_scalp_signals():
-    """Strategy G — gold-only 5m scalper (see strategy_gold_scalp.py).
+    """Strategy G — Gold Scalping: gold + major pairs, 5m.
 
-    Scans first in the engine loop: it is the flagship gold desk and
-    its window (07-20 UTC) overlaps C/A, so queueing behind them
-    would starve it of the single gold slot. One-active-per-pair and
-    the 180-minute same-direction cooldown still apply honestly.
+    Scans first in the engine loop (gold first, then majors): its
+    window (07-20 UTC) overlaps C/A, so queueing behind them would
+    starve it of the one-active-per-pair slots. Caps (quality gate):
+    gold 2/day, each major 1/day, desk 6/day; 180-minute
+    same-direction cooldown still applies honestly.
     """
     created = 0
     rejected = 0
     reasons = {}
     details = []
 
-    def note(outcome, reason):
+    def note(symbol, outcome, reason):
         key = reason.split(" (")[0].split(":")[0]
         reasons[key] = reasons.get(key, 0) + 1
-        details.append({"symbol": GOLD_SYMBOL, "outcome": outcome, "reason": reason})
+        details.append({"symbol": symbol, "outcome": outcome, "reason": reason})
 
-    try:
-        data = get_yahoo_history(SYMBOLS[GOLD_SYMBOL], period="30d", interval="5m")
-        if data is None or data.empty or len(data) < 260:
-            rejected += 1
-            note("rejected", "insufficient_candle_data")
-        else:
+    for symbol in SCALP_SYMBOLS:  # gold first (dict order)
+        try:
+            data = get_yahoo_history(SYMBOLS[symbol], period="30d", interval="5m")
+            if data is None or data.empty or len(data) < 260:
+                rejected += 1
+                note(symbol, "rejected", "insufficient_candle_data")
+                continue
             age = candle_age_minutes(data)
-            # Scalp-specific stale guard (31 Dec fix): GC=F is a delayed
-            # futures feed, so a healthy last bar is ~10-15m old — but
-            # the generic 120m guard let the scalper evaluate a dead
-            # feed for hours (31 Dec: futures stopped 10:00 UTC while
-            # spot moved $23 away) and would have published an entry
-            # nowhere near the live price visitors see.
+            # Scalp stale guard (31 Dec fix): GC=F is a delayed futures
+            # feed, so a healthy last bar is ~10-15m old — but the
+            # generic 120m guard let the scalper evaluate a dead feed
+            # for hours and publish an entry nowhere near live price.
             scalp_max_age = int(os.environ.get(
                 "GOLD_SCALP_MAX_CANDLE_AGE_MINUTES", "20"))
             if age is not None and age > scalp_max_age:
                 rejected += 1
-                note("rejected",
+                note(symbol, "rejected",
                      f"stale_candles_market_closed ({int(age)}m old, "
                      f"scalp limit {scalp_max_age}m)")
+                continue
+            # Evaluate each completed 5m bar exactly once, with a
+            # 2-bar catch-up so a deploy/scan gap cannot skip a setup
+            # bar entirely (the backtest evaluated every bar).
+            setup, why, bar_ts = None, None, None
+            for back in (0, 1, 2):
+                ts = str(data.index[-2 - back])
+                if (symbol, ts) in GOLD_SCALP_EVALUATED_BARS:
+                    continue
+                GOLD_SCALP_EVALUATED_BARS.add((symbol, ts))
+                if len(GOLD_SCALP_EVALUATED_BARS) > 4000:
+                    GOLD_SCALP_EVALUATED_BARS.clear()
+                    GOLD_SCALP_EVALUATED_BARS.add((symbol, ts))
+                cand, cand_why = explain_gold_scalp_signal(
+                    data, completed_bars_back=back, symbol=symbol)
+                if why is None:
+                    why, bar_ts = cand_why, ts
+                if cand:
+                    setup, why, bar_ts = cand, cand_why, ts
+                    break
+            if setup is None and why is None:
+                rejected += 1
+                note(symbol, "rejected",
+                     f"no_new_completed_5m_bar (last {data.index[-2]}, "
+                     f"candle age {int(age or 0)}m)")
+            elif not setup:
+                rejected += 1
+                note(symbol, "rejected",
+                     f"{why or 'no_setup'} [bar {bar_ts}, "
+                     f"candle age {int(age or 0)}m]")
             else:
-                # Evaluate each completed 5m bar exactly once, with a
-                # 2-bar catch-up so a deploy/scan gap cannot skip a
-                # setup bar entirely (the backtest evaluated every bar;
-                # the old 5-min scan + 30-min cache skipped most).
-                setup, why, bar_ts = None, None, None
-                for back in (0, 1, 2):
-                    ts = str(data.index[-2 - back])
-                    if ts in GOLD_SCALP_EVALUATED_BARS:
-                        continue
-                    GOLD_SCALP_EVALUATED_BARS.add(ts)
-                    if len(GOLD_SCALP_EVALUATED_BARS) > 1000:
-                        GOLD_SCALP_EVALUATED_BARS.clear()
-                        GOLD_SCALP_EVALUATED_BARS.add(ts)
-                    cand, cand_why = explain_gold_scalp_signal(
-                        data, completed_bars_back=back)
-                    if why is None:
-                        why, bar_ts = cand_why, ts
-                    if cand:
-                        setup, why, bar_ts = cand, cand_why, ts
-                        break
-                if setup is None and why is None:
-                    rejected += 1
-                    note("rejected",
-                         f"no_new_completed_5m_bar (last {data.index[-2]}, "
-                         f"candle age {int(age or 0)}m)")
-                elif not setup:
-                    rejected += 1
-                    note("rejected",
-                         f"{why or 'no_setup'} [bar {bar_ts}, "
-                         f"candle age {int(age or 0)}m]")
+                _shift_scalp_entry_to_spot(setup, symbol)
+                decimals = 2 if symbol == GOLD_SYMBOL else 3 if "JPY" in symbol else 5
+                new_signal = {
+                    "source": "AI Engine",
+                    "strategy": "Gold Scalp",
+                    "desk": None,
+                    "pattern": setup.get("pattern", "scalp"),
+                    "timeframe": "5m",
+                    "symbol": symbol,
+                    "direction": setup["direction"],
+                    "entry": str(round(float(setup["entry"]), decimals)),
+                    "sl": str(round(float(setup["sl"]), decimals)),
+                    "tp1": str(round(float(setup["tp1"]), decimals)),
+                    "tp2": str(round(float(setup["tp2"]), decimals)),
+                    "tp3": str(round(float(setup["tp3"]), decimals)),
+                    "confidence": setup.get("confidence", 92),
+                    "score": setup.get("score", 92),
+                    "is_premium": True,
+                    "checklist": setup.get("checklist") or [],
+                    "diagnostics": setup.get("diagnostics") or {},
+                    "status": "ACTIVE",
+                    "result": "RUNNING",
+                    "hit_tp1": False, "hit_tp2": False, "hit_tp3": False, "hit_sl": False,
+                    "telegram_sent": False,
+                }
+                approved, reason = approve_and_insert_signal(new_signal)
+                if approved:
+                    created += 1
+                    note(symbol, "created",
+                         f"{setup['direction']} scalp setup saved [bar {bar_ts}]")
                 else:
-                    _shift_gold_scalp_entry_to_spot(setup)
-                    new_signal = {
-                        "source": "AI Engine",
-                        "strategy": "Gold Scalp",
-                        "desk": None,
-                        "pattern": setup.get("pattern", "gold_scalp"),
-                        "timeframe": "5m",
-                        "symbol": GOLD_SYMBOL,
-                        "direction": setup["direction"],
-                        "entry": str(round(float(setup["entry"]), 2)),
-                        "sl": str(round(float(setup["sl"]), 2)),
-                        "tp1": str(round(float(setup["tp1"]), 2)),
-                        "tp2": str(round(float(setup["tp2"]), 2)),
-                        "tp3": str(round(float(setup["tp3"]), 2)),
-                        "confidence": setup.get("confidence", 92),
-                        "score": setup.get("score", 92),
-                        "is_premium": True,
-                        "checklist": setup.get("checklist") or [],
-                        "diagnostics": setup.get("diagnostics") or {},
-                        "status": "ACTIVE",
-                        "result": "RUNNING",
-                        "hit_tp1": False, "hit_tp2": False, "hit_tp3": False, "hit_sl": False,
-                        "telegram_sent": False,
-                    }
-                    approved, reason = approve_and_insert_signal(new_signal)
-                    if approved:
-                        created += 1
-                        note("created", f"{setup['direction']} gold scalp setup saved [bar {bar_ts}]")
-                    else:
-                        rejected += 1
-                        note("rejected", f"quality_gate: {reason}")
-    except Exception as e:
-        print("Gold Scalp error:", str(e))
-        rejected += 1
-        note("rejected", f"error: {str(e)[:120]}")
-    return {"created": created, "rejected": rejected, "scanned": 1,
+                    rejected += 1
+                    note(symbol, "rejected", f"quality_gate: {reason}")
+        except Exception as e:
+            print("Gold Scalping error:", symbol, str(e))
+            rejected += 1
+            note(symbol, "rejected", f"error: {str(e)[:120]}")
+    return {"created": created, "rejected": rejected,
+            "scanned": len(SCALP_SYMBOLS),
             "wouldCreate": [], "rejectReasons": reasons, "details": details}
 
 

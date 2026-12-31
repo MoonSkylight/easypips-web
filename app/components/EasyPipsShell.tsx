@@ -2323,7 +2323,7 @@ function StrategiesPage({ allSignals }: { allSignals: Signal[] }) {
     { title: "Strategy A", sub: "EMA + RSI + Momentum", color: "blue" },
     { title: "Strategy B", sub: "Archived Strategy", color: "purple" },
     { title: "Strategy C", sub: "Smart Money High RR", color: "green" },
-    { title: "Gold Scalping", sub: "XAU/USD 5m rejection/reclaim scalper", color: "yellow" },
+    { title: "Gold Scalping", sub: "Gold + major pairs 5m rejection/reclaim scalper", color: "yellow" },
     { title: "Strategy D", sub: "Archived Strategy", color: "cyan" },
     { title: "AI Engine", sub: "Automated AI signal publishing", color: "yellow" },
   ];

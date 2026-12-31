@@ -13,7 +13,7 @@ import pandas as pd
 import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from strategy_gold_scalp import _features, _trigger, TP_RRS, RISK_ATR  # noqa: E402
+from strategy_gold_scalp import _features, _trigger, TP_RRS, RISK_ATR, SCALP_SYMBOLS  # noqa: E402
 
 
 def fetch(symbol="GC=F", interval="5m", rng="60d"):
@@ -59,7 +59,7 @@ def signals(d):
     return out
 
 
-def simulate(d, sigs, per_day=2, spread=0.35, max_hold=24):
+def simulate(d, sigs, per_day=2, spread=0.35, max_hold=24, risk_atr=RISK_ATR, min_risk=1.2):
     o, h, l, c = d.Open.values, d.High.values, d.Low.values, d.Close.values
     atr = d.atr.values
     trades, busy, seen = [], -1, {}
@@ -69,8 +69,8 @@ def simulate(d, sigs, per_day=2, spread=0.35, max_hold=24):
         day = d.index[i].floor("D")
         if seen.get(day, 0) >= per_day:
             continue
-        entry, risk = float(o[i + 1]), RISK_ATR * float(atr[i])
-        if risk < 1.2:
+        entry, risk = float(o[i + 1]), risk_atr * float(atr[i])
+        if risk < min_risk:
             continue
         sl = entry - sgn * risk
         tps = [entry + sgn * risk * rr for rr in TP_RRS]
@@ -97,6 +97,9 @@ def simulate(d, sigs, per_day=2, spread=0.35, max_hold=24):
 
 
 def report(trades, label):
+    if not trades:
+        print(f"{label}: n=0 (no setup passed the gates)")
+        return
     r = np.array([t[1] for t in trades])
     eq = np.cumsum(r)
     dd = float((eq - np.maximum.accumulate(eq)).min())
@@ -118,6 +121,20 @@ if __name__ == "__main__":
         sigs = signals(d)
         print(f"{symbol} {interval} {rng} bars={len(d)} gated signals={len(sigs)}")
         report(simulate(d, sigs, per_day=2), f"Gold Scalp v2 {symbol} {interval} cap2")
+    # Majors extension (31 Dec 2026): same gates, 2.2 ATR stop,
+    # risk >= 5x spread, max 1/day/pair, per-pair spread cost.
+    yahoo = {"EUR/USD": "EURUSD=X", "GBP/USD": "GBPUSD=X", "AUD/USD": "AUDUSD=X",
+             "NZD/USD": "NZDUSD=X", "USD/JPY": "USDJPY=X", "USD/CHF": "USDCHF=X",
+             "USD/CAD": "USDCAD=X"}
+    pooled = []
+    for sym, y in yahoo.items():
+        cfg = SCALP_SYMBOLS[sym]
+        d = _features(fetch(y, "5m", "60d"))
+        trades = simulate(d, signals(d), per_day=1, spread=cfg["spread"],
+                          risk_atr=cfg["risk_atr"], min_risk=cfg["min_risk"])
+        pooled += trades
+        report(trades, f"Gold Scalping majors {sym} 5m cap1")
+    report(sorted(pooled), "Gold Scalping majors POOLED 5m cap1/pair")
     # 6-year daily-scaled logic (5m history only exists for 60d on Yahoo;
     # hour gate neutralised by shifting daily bars to 12:00 UTC)
     raw = fetch("GC=F", "1d", "6y")
