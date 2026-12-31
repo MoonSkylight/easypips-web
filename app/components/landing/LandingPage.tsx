@@ -1333,6 +1333,7 @@ export function LiveSignalsSection() {
         const merged = [
           ...((json.strategyASignals as LiveSignal[]) || []),
           ...((json.strategyCSignals as LiveSignal[]) || []),
+          ...((json.goldScalpSignals as LiveSignal[]) || []),
           ...((json.desk1Signals as LiveSignal[]) || []),
           ...((json.desk2Signals as LiveSignal[]) || []),
           ...((json.aiSignals as LiveSignal[]) || []),
@@ -1779,7 +1780,7 @@ export function SampleCards() {
 export function MethodologySection() {
   const steps = [
     { title: "Scan 17 configured pairs", text: "The engine watches gold, major forex pairs and Bitcoin — 17 configured symbols in total — instead of chasing one chart." },
-    { title: "Two strategies, checked separately", text: "Strategy A and Strategy C scan independently. Duplicate active signals for the same pair and strategy are blocked, so the desk is not flooded with repeats." },
+    { title: "Three strategies, checked separately", text: "Strategy A, Strategy C and Gold Scalping scan independently. Duplicate active signals for the same pair and strategy are blocked, so the desk is not flooded with repeats." },
     { title: "Plan before publish", text: "A setup is only published with an entry, stop loss and take profit planned together. If the reward does not justify the risk, it is skipped." },
     { title: "You execute, you control risk", text: "FXDADY never trades your account. You review the plan, size it to your own risk, and place it with your broker — or skip it." },
   ];

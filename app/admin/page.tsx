@@ -46,6 +46,7 @@ function getSignals(data: any): Signal[] {
     ...(data?.strategyASignals || []),
     ...(data?.strategyBSignals || []),
     ...(data?.strategyCSignals || []),
+    ...(data?.goldScalpSignals || []),
     ...(data?.desk1Signals || []),
     ...(data?.desk2Signals || []),
   ];

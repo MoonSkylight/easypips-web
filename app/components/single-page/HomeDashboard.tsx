@@ -122,6 +122,7 @@ export default function HomeDashboard({
           ...((j.aiSignals as Signal[]) || []),
           ...((j.strategyASignals as Signal[]) || []),
           ...((j.strategyCSignals as Signal[]) || []),
+          ...((j.goldScalpSignals as Signal[]) || []),
           ...((j.signals as Signal[]) || []),
         ];
         const seen = new Set<string>();
@@ -492,7 +493,7 @@ export default function HomeDashboard({
             )}
             <p className="mt-3 text-xs leading-[1.6] font-bold text-neutral-400">
               Engine {brief?.engine?.status || "—"} · {brief?.engine?.pairsConfigured ?? "—"} pairs ·{" "}
-              {(brief?.engine?.strategiesScanned || []).join(" + ") || "Strategy A + C"} scanning every 5 minutes.
+              {(brief?.engine?.strategiesScanned || []).join(" + ") || "Strategy A + C + Gold Scalping"} scanning every 5 minutes.
             </p>
           </Panel>
 

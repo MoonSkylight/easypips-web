@@ -20,7 +20,7 @@ export default function LiveOverlay(){
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),500);return()=>clearInterval(t)},[]);
  useEffect(()=>{let dead=false;async function load(){try{
    const j=await fetch(`${API}/all-paid-signals`,{cache:"no-store"}).then(r=>r.json());
-   const all:Signal[]=[...(j.aiSignals||[]),...(j.strategyASignals||[]),...(j.strategyCSignals||[])];
+   const all:Signal[]=[...(j.aiSignals||[]),...(j.strategyASignals||[]),...(j.strategyCSignals||[]),...(j.goldScalpSignals||[])];
    const seen=new Set<string>(),uniq:Signal[]=[];
    for(const s of all){const k=s.id||`${s.symbol}-${s.direction}-${s.entry}`;
      if(!seen.has(k)&&s.entry!=null){seen.add(k);uniq.push(s)}}

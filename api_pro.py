@@ -3263,6 +3263,12 @@ def all_paid_signals():
         strategy_c = []
 
     try:
+        gold_scalp = get_active_signals(source="AI Engine", strategy="Gold Scalp")
+    except Exception as e:
+        print("gold_scalp load failed:", str(e))
+        gold_scalp = []
+
+    try:
         desk1 = get_active_signals(desk="Desk 1")
     except Exception as e:
         print("desk1 load failed:", str(e))
@@ -3274,13 +3280,14 @@ def all_paid_signals():
         print("desk2 load failed:", str(e))
         desk2 = []
 
-    ai_signals = strategy_a + strategy_b + strategy_c
+    ai_signals = strategy_a + strategy_b + strategy_c + gold_scalp
 
     return {
         "aiSignals": enrich_signals(ai_signals),
         "strategyASignals": enrich_signals(strategy_a),
         "strategyBSignals": enrich_signals(strategy_b),
         "strategyCSignals": enrich_signals(strategy_c),
+        "goldScalpSignals": enrich_signals(gold_scalp),
         "desk1Signals": enrich_signals(desk1),
         "desk2Signals": enrich_signals(desk2),
     }
@@ -6477,7 +6484,7 @@ ENGINE_HEALTH = {
     "would_create": [],
     "signals_created": 0,
     "pairs_configured": len(SYMBOLS),
-    "strategies_scanned": ["Strategy A", "Strategy C"],
+    "strategies_scanned": ["Strategy A", "Strategy C", "Gold Scalp"],
 }
 
 def engine_loop():

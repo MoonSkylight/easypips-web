@@ -73,6 +73,7 @@ type EngineHealth = {
   last_error?: string | null;
   strategyA?: StrategyScan | null;
   strategyC?: StrategyScan | null;
+  goldScalp?: StrategyScan | null;
   would_create?: { symbol: string; direction: string; strategy?: string; entry?: string | number; detectedAt?: string }[];
   pairs_configured?: number;
 };
@@ -151,7 +152,7 @@ function publishCountdown(iso: string | undefined, nowMs: number): string {
   return m > 0 ? `in ${m}m ${String(s).padStart(2, "0")}s` : `in ${s}s`;
 }
 
-const FILTERS = ["All", "Gold Scalp", "Strategy A", "Strategy C", "BUY", "SELL"] as const;
+const FILTERS = ["All", "Strategy A", "Strategy C", "Gold Scalping", "BUY", "SELL"] as const;
 
 export default function LiveSignalsExperience({
   isPremium,
@@ -246,6 +247,7 @@ export default function LiveSignalsExperience({
       const merged: LiveSignal[] = [
         ...(paid.strategyASignals || []),
         ...(paid.strategyCSignals || []),
+        ...(paid.goldScalpSignals || []),
         ...(paid.desk1Signals || []),
         ...(paid.desk2Signals || []),
         ...(paid.aiSignals || []),
@@ -322,7 +324,8 @@ export default function LiveSignalsExperience({
       signals.filter((s) => {
         if (filter === "All") return true;
         if (filter === "BUY" || filter === "SELL") return String(s.direction || "").toUpperCase().includes(filter);
-        return (s.strategyName || s.strategy) === filter;
+        const wanted = filter === "Gold Scalping" ? "Gold Scalp" : filter;
+        return (s.strategyName || s.strategy) === wanted;
       }),
     [signals, filter]
   );
@@ -344,6 +347,7 @@ export default function LiveSignalsExperience({
       ...(engine?.would_create || []),
       ...(engine?.strategyA?.wouldCreate || []),
       ...(engine?.strategyC?.wouldCreate || []),
+      ...(engine?.goldScalp?.wouldCreate || []),
     ];
     const seen = new Set<string>();
     return merged.filter((w) => {
@@ -355,7 +359,7 @@ export default function LiveSignalsExperience({
   }, [engine]);
   const rejectSummary = useMemo(() => {
     const counts: Record<string, number> = {};
-    [engine?.strategyA, engine?.strategyC].forEach((scan) => {
+    [engine?.strategyA, engine?.strategyC, engine?.goldScalp].forEach((scan) => {
       Object.entries(scan?.rejectReasons || {}).forEach(([k, v]) => {
         counts[k] = (counts[k] || 0) + Number(v || 0);
       });
@@ -380,7 +384,7 @@ export default function LiveSignalsExperience({
     return { buys, sells, total: buys + sells, fromSignals: signals.length > 0 };
   }, [signals, wouldCreate]);
   const goldDetail = useMemo(() => {
-    const all = [...(engine?.strategyA?.details || []), ...(engine?.strategyC?.details || [])];
+    const all = [...(engine?.strategyA?.details || []), ...(engine?.strategyC?.details || []), ...(engine?.goldScalp?.details || [])];
     return all.find((d) => d.symbol === "XAU/USD") || null;
   }, [engine]);
   const nextScanMs = engine?.next_scan_due_at ? new Date(engine.next_scan_due_at).getTime() - nowMs : null;
@@ -587,7 +591,8 @@ export default function LiveSignalsExperience({
               Live <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-emerald-300 bg-clip-text text-transparent">Signals</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-              Real setups from Strategy A (EMA/RSI momentum) and Strategy C (smart-money structure),
+              Real setups from Strategy A (EMA/RSI momentum), Strategy C (smart-money structure) and
+              Gold Scalping (XAU/USD 5-minute rejection/reclaim),
               scanned every 5 minutes across {engine?.pairs_configured ?? 17} pairs. New signals pop up
               automatically on this page.
             </p>
@@ -646,18 +651,19 @@ export default function LiveSignalsExperience({
           <MiniStat label="Signal storage" value={databaseDisplay} danger={false} />
         </div>
 
-        {(engine?.strategyA || engine?.strategyC) && (
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        {(engine?.strategyA || engine?.strategyC || engine?.goldScalp) && (
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {(
               [
                 ["Strategy A · EMA/RSI", engine?.strategyA],
                 ["Strategy C · Smart money", engine?.strategyC],
+                ["Gold Scalping · XAU/USD 5m", engine?.goldScalp],
               ] as const
             ).map(([name, scan]) => (
               <div key={name} className="rounded-2xl border border-white/10 bg-black/30 p-4">
                 <p className="text-xs font-black uppercase tracking-widest text-yellow-200">{name}</p>
                 <p className="mt-2 text-sm text-slate-300">
-                  Scanned {scan?.scanned ?? "—"} pairs · created{" "}
+                  Scanned {scan?.scanned ?? "—"} {name.startsWith("Gold") ? "gold chart" : "pairs"} · created{" "}
                   <span className="font-black text-emerald-300">{scan?.created ?? 0}</span> · rejected{" "}
                   <span className="font-black text-slate-100">{scan?.rejected ?? 0}</span>
                 </p>
