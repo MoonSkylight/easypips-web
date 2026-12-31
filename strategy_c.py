@@ -521,8 +521,8 @@ def _generate_strategy_c_optimized(df, symbol="UNKNOWN", context=None):
     if df is None or len(df) < 220:
         return None, "insufficient_candle_data: need 220+ closed 15m candles"
     win_start = _env_int("STRATEGY_C_WINDOW_START_UTC", 7)
-    win_end = _env_int("STRATEGY_C_WINDOW_END_UTC", 17)
-    min_adx = _env_float("STRATEGY_C_MIN_ADX", 22)  # Accuracy v2 31 Dec: ADX>=22 + MACD gate, all 4 folds win/avgR up (docs/accuracy-v2-2026-12-31.md)
+    win_end = _env_int("STRATEGY_C_WINDOW_END_UTC", 20)
+    min_adx = _env_float("STRATEGY_C_MIN_ADX", 20)  # C-flow fix 31 Dec: ADX22+MACD starved live flow; ADX20+MACD 65.8% win n=76 vs 67.7% n=65 (docs/strategy-c-flow-2026-12-31.md)
     risk_min = _env_float("STRATEGY_C_RISK_MIN_ATR", 0.5)
     risk_max = _env_float("STRATEGY_C_RISK_MAX_ATR", 2.0)
     rsi_lo = _env_float("STRATEGY_C_RSI_MIN", 50)

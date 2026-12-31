@@ -1405,23 +1405,26 @@ def session_slot_state(now=None, used=None):
     }
 
 
-def count_today_approved_signals():
+def count_today_approved_signals(strategy=None):
     today_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     try:
+        base_filters = {"source": "AI Engine"}
+        if strategy:
+            base_filters["strategy"] = strategy
         rows = query_signals(
-            {"source": "AI Engine", "status": "ACTIVE"},
+            {**base_filters, "status": "ACTIVE"},
             gte_created_at=today_start.isoformat(),
         )
         # UPCOMING signals created today also count toward the daily cap,
         # otherwise the cap could be bypassed while they await publishing.
         rows += query_signals(
-            {"source": "AI Engine", "status": "UPCOMING"},
+            {**base_filters, "status": "UPCOMING"},
             gte_created_at=today_start.isoformat(),
         )
         # Closed today also spent a slot; otherwise a stopped-out signal
         # would silently refund the daily cap.
         rows += query_signals(
-            {"source": "AI Engine", "status": "CLOSED"},
+            {**base_filters, "status": "CLOSED"},
             gte_created_at=today_start.isoformat(),
         )
         # Superseded rows do not spend a slot: a clean flip replaces the
@@ -1640,6 +1643,24 @@ def quality_gate(signal: dict):
 
     if score < MIN_SIGNAL_SCORE:
         return False, f"Score too low: {score}"
+
+    # Strategy C flow fix (31 Dec): C was starved — Strategy A scans
+    # first and spends the shared 5/day cap + session reserve before
+    # C's 07-20 UTC window even opens. C gets its own small daily
+    # allowance (env STRATEGY_C_MAX_PER_DAY, default 3) instead of
+    # competing for the shared cap; score/cooldown/one-per-pair
+    # rules below still apply unchanged.
+    if signal.get("strategy") == "Strategy C":
+        c_cap = int(os.environ.get("STRATEGY_C_MAX_PER_DAY", "3"))
+        if count_today_approved_signals(strategy="Strategy C") >= c_cap:
+            return False, "Strategy C daily limit reached"
+        if cooldown_duplicate_exists(
+            symbol=signal.get("symbol"),
+            strategy=signal.get("strategy"),
+            direction=signal.get("direction"),
+        ):
+            return False, "Duplicate cooldown active"
+        return True, "Approved"
 
     used_today = count_today_approved_signals()
     # Reserved gold slot: XAU/USD may always publish (one active gold
@@ -6405,17 +6426,22 @@ def engine_loop():
             ENGINE_HEALTH["last_scan_started_at"] = datetime.now(timezone.utc).isoformat()
             strategy_a = {"created": 0, "rejected": 0}
             strategy_c = {"created": 0, "rejected": 0}
-            try:
-                strategy_a = generate_strategy_a_signals()
-            except Exception as e:
-                errors.append(f"strategy_a: {e}")
-                logger.exception("Engine step failed: generate_strategy_a_signals")
+            # Strategy C first (31 Dec flow fix): its window is
+            # time-boxed (07-20 UTC) and its setups are rarer/higher
+            # expectancy, so it must not queue behind Strategy A
+            # spending pair slots. One-active-per-pair still decides
+            # conflicts honestly in approve_and_insert_signal.
             try:
                 # Strategy B archived
                 strategy_c = generate_strategy_c_signals()
             except Exception as e:
                 errors.append(f"strategy_c: {e}")
                 logger.exception("Engine step failed: generate_strategy_c_signals")
+            try:
+                strategy_a = generate_strategy_a_signals()
+            except Exception as e:
+                errors.append(f"strategy_a: {e}")
+                logger.exception("Engine step failed: generate_strategy_a_signals")
 
             ENGINE_HEALTH["strategyA"] = strategy_a
             ENGINE_HEALTH["strategyC"] = strategy_c

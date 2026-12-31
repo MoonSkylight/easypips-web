@@ -1,8 +1,7 @@
 {
  "success": true,
  "store": "local-sqlite",
- "seed": true,
- "note": "Auto-restore seed refreshed 31 Dec 2026 accuracy v2 (31 signals).",
+ "exportedAt": "2026-12-31T05:05:10.886222+00:00",
  "count": 31,
  "signals": [
   {
