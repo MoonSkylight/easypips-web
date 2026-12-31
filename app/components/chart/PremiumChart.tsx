@@ -85,7 +85,7 @@ const PRESETS: Record<string, Partial<Record<ToggleKey, boolean>>> = {
   "All Premium": { ema: true, sma: true, bollinger: true, vwap: true, vwapBands: true, ichimoku: true, supertrend: true, sar: true, fibonacci: true, pivots: true, volume: true, rsi: true, macd: true, stochastic: true, atr: true, adx: true, volProfile: true, mfi: true, orderFlow: true, liquidity: true, smc: true, scanner: true, sniper: true, signalV1: true, signalV2: true, volumeSignal: true, lazy: true, breakout: true, sentiment: true },
 };
 
-type SignalRow = { symbol?: string; direction?: string; entry?: number; sl?: number; tp1?: number; tp2?: number; tp3?: number };
+type SignalRow = { symbol?: string; direction?: string; status?: string; entry?: number; sl?: number; tp1?: number; tp2?: number; tp3?: number };
 
 const fmt = (v: number | null | undefined, symbol: string) =>
   v === null || v === undefined || !Number.isFinite(v)
@@ -104,12 +104,14 @@ export default function PremiumChart() {
   const [loadedKey, setLoadedKey] = useState("");
   const loading = loadedKey !== `${symbol}:${timeframe}`;
   const [error, setError] = useState("");
+  const [retryTick, setRetryTick] = useState(0);
   const [signals, setSignals] = useState<SignalRow[]>([]);
   const [hover, setHover] = useState<Candle | null>(null);
   const [scanRows, setScanRows] = useState<ScanRow[]>([]);
   const [scanKey, setScanKey] = useState("");
   const scanning = toggles.scanner && scanKey !== timeframe;
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const viewRef = useRef<{ key: string; from: number; to: number } | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const { ticks } = useLivePrices();
   const liveTick = ticks[symbol];
@@ -120,7 +122,10 @@ export default function PremiumChart() {
       .then((r) => r.json())
       .then((j) => {
         if (cancelled) return;
-        const rows = (j.candles || []) as Candle[];
+        const seen = new Set<number>();
+        const rows = ((j.candles || []) as Candle[])
+          .filter((c) => [c.time, c.open, c.high, c.low, c.close].every(Number.isFinite) && !seen.has(c.time) && seen.add(c.time))
+          .sort((a, b) => a.time - b.time);
         setCandles(rows); setSource(j.source || ""); if (rows.length) setError("");
         if (!rows.length) setError(j.error || "Candle feed returned no data.");
       })
@@ -129,11 +134,11 @@ export default function PremiumChart() {
     const t = setInterval(() => {
       fetch(`${API}/candles?symbol=${encodeURIComponent(symbol)}&interval=${timeframe}`, { cache: "no-store" })
         .then((r) => r.json())
-        .then((j) => { if (!cancelled && (j.candles || []).length) setCandles(j.candles); })
+        .then((j) => { if (!cancelled && (j.candles || []).length) setCandles([...j.candles].sort((a: Candle, b: Candle) => a.time - b.time)); })
         .catch(() => {});
-    }, 60000);
+    }, 30000);
     return () => { cancelled = true; clearInterval(t); };
-  }, [symbol, timeframe]);
+  }, [symbol, timeframe, retryTick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,7 +146,8 @@ export default function PremiumChart() {
       .then((r) => r.json())
       .then((j) => {
         if (cancelled) return;
-        setSignals([...(j.aiSignals || []), ...(j.strategyASignals || []), ...(j.strategyCSignals || []), ...(j.signals || [])]);
+        const all = Object.values(j).filter(Array.isArray).flat() as SignalRow[];
+        setSignals(all.filter((x) => !x.status || ["ACTIVE", "PROTECTED", "OPEN"].includes(String(x.status).toUpperCase())));
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -217,10 +223,10 @@ export default function PremiumChart() {
       line(computed.ema9, "#facc15", 2); line(computed.ema21, "#22d3ee", 2);
       line(computed.ema50, "#a3a3a3", 1); line(computed.ema200, "#f472b6", 2);
     }
-    if (toggles.sma) { line(computed.sma20, "#e2e8f0"); line(computed.sma50, "#94a3b8", 1, 0, LineStyle.Dashed); }
+    if (toggles.sma) { line(computed.sma20, "#64748b"); line(computed.sma50, "#94a3b8", 1, 0, LineStyle.Dashed); }
     if (toggles.bollinger) {
-      line(computed.bb.upper, "rgba(255,255,255,0.8)"); line(computed.bb.mid, "rgba(255,255,255,0.45)", 1, 0, LineStyle.Dotted);
-      line(computed.bb.lower, "rgba(255,255,255,0.8)");
+      line(computed.bb.upper, "rgba(146,96,10,0.75)"); line(computed.bb.mid, "rgba(146,96,10,0.45)", 1, 0, LineStyle.Dotted);
+      line(computed.bb.lower, "rgba(146,96,10,0.75)");
     }
     if (toggles.vwap) line(computed.vw.series, "#f59e0b", 2);
     if (toggles.ichimoku) {
@@ -259,15 +265,15 @@ export default function PremiumChart() {
     }
     if (toggles.volProfile && computed.vp) {
       priceLine(computed.vp.poc, "#facc15", "POC", LineStyle.Solid);
-      priceLine(computed.vp.vah, "rgba(255,255,255,0.9)", "VAH");
-      priceLine(computed.vp.val, "rgba(255,255,255,0.9)", "VAL");
+      priceLine(computed.vp.vah, "rgba(100,116,139,0.9)", "VAH");
+      priceLine(computed.vp.val, "rgba(100,116,139,0.9)", "VAL");
     }
     if (toggles.liquidity) computed.liq.levels.forEach((l) =>
       priceLine(l.price, l.kind === "pool" ? "rgba(34,211,238,0.8)" : "rgba(250,204,21,0.65)", l.label, LineStyle.Dotted));
     if (toggles.smc) {
       computed.smc.levels.forEach((l) =>
         priceLine(l.price, l.kind === "ob" ? "rgba(52,211,153,0.75)" : "rgba(192,132,252,0.75)", l.label, LineStyle.Dotted));
-      priceLine(computed.smc.equilibrium, "rgba(226,232,240,0.6)", "Premium/Discount EQ");
+      priceLine(computed.smc.equilibrium, "rgba(100,116,139,0.7)", "Premium/Discount EQ");
     }
     if (toggles.sniper && computed.sniper) computed.sniper.levels.forEach((l) =>
       priceLine(l.price, "#f472b6", l.label, LineStyle.Solid));
@@ -353,7 +359,12 @@ export default function PremiumChart() {
       const panes = chart.panes();
       paneHeights.forEach((h, i) => panes[i + 1]?.setHeight(h));
     } catch { /* pane sizing is cosmetic */ }
-    chart.timeScale().fitContent();
+    const viewKey = `${symbol}:${timeframe}`;
+    if (viewRef.current?.key === viewKey) {
+      chart.timeScale().setVisibleLogicalRange({ from: viewRef.current.from, to: viewRef.current.to });
+    } else {
+      chart.timeScale().setVisibleLogicalRange({ from: Math.max(candles.length - 140, 0), to: candles.length + 4 });
+    }
 
     const byTime = new Map(candles.map((c) => [c.time, c]));
     const onCrosshair = (param: { time?: unknown }) => {
@@ -361,8 +372,14 @@ export default function PremiumChart() {
       setHover(t !== null ? byTime.get(t) || null : null);
     };
     chart.subscribeCrosshairMove(onCrosshair as never);
-    return () => { chart.unsubscribeCrosshairMove(onCrosshair as never); if (chartRef.current === chart) chartRef.current = null; chart.remove(); };
-  }, [candles, computed, toggles, signals, symbol]);
+    return () => {
+      const range = chart.timeScale().getVisibleLogicalRange();
+      if (range) viewRef.current = { key: `${symbol}:${timeframe}`, from: range.from, to: range.to };
+      chart.unsubscribeCrosshairMove(onCrosshair as never);
+      if (chartRef.current === chart) chartRef.current = null;
+      chart.remove();
+    };
+  }, [candles, computed, toggles, signals, symbol, timeframe]);
 
   const last = candles[candles.length - 1];
   const shown = hover || last;
@@ -401,7 +418,10 @@ export default function PremiumChart() {
     const half = Math.max(((range.to - range.from) / 2) * factor, 5);
     chart.timeScale().setVisibleLogicalRange({ from: center - half, to: center + half });
   };
-  const resetZoom = () => chartRef.current?.timeScale().fitContent();
+  const resetZoom = () => {
+    viewRef.current = null;
+    chartRef.current?.timeScale().setVisibleLogicalRange({ from: Math.max(candles.length - 140, 0), to: candles.length + 4 });
+  };
   useEffect(() => {
     if (!panelOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanelOpen(false); };
@@ -416,13 +436,13 @@ export default function PremiumChart() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-1 text-lg font-black">Premium Chart</h2>
           <select value={symbol} onChange={(e) => setSymbol(e.target.value)} aria-label="Symbol"
-            className="h-10 rounded-xl border border-neutral-300/30 bg-[#111111] px-2 text-sm font-black text-yellow-200">
+            className="h-10 rounded-xl border border-neutral-300/30 bg-white px-2 text-sm font-black text-amber-800">
             {SYMBOLS.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <div className="flex overflow-hidden rounded-xl border border-neutral-300/25" role="group" aria-label="Timeframe">
             {TIMEFRAMES.map((tf) => (
               <button key={tf} type="button" onClick={() => setTimeframe(tf)} aria-pressed={timeframe === tf}
-                className={`h-10 px-2.5 text-xs font-black transition sm:px-3 ${timeframe === tf ? "bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "bg-neutral-400/10 text-neutral-200 hover:bg-neutral-400/20"}`}>
+                className={`h-10 px-2.5 text-xs font-black transition sm:px-3 ${timeframe === tf ? "bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "bg-white text-neutral-700 hover:bg-amber-50"}`}>
                 {tf.toUpperCase()}
               </button>
             ))}
@@ -431,10 +451,11 @@ export default function PremiumChart() {
 
 
         {shown && (
-          <p className="mt-2 text-xs font-bold tabular-nums text-slate-300" aria-live="off">
+          <p className="mt-2 text-xs font-bold tabular-nums text-neutral-700" aria-live="off">
             {symbol} {timeframe.toUpperCase()} · O {fmt(shown.open, symbol)} H {fmt(shown.high, symbol)} L {fmt(shown.low, symbol)}{" "}
             C <span className={shown.close >= shown.open ? "text-emerald-300" : "text-rose-300"}>{fmt(shown.close, symbol)}</span>
-            {source && <span className="text-slate-500"> · {source}</span>}
+            {liveTick && <span className="text-amber-800"> · Live {fmt(liveTick.price, symbol)}</span>}
+            {source && <span className="text-neutral-500"> · {source}</span>}
           </p>
         )}
         {legend.length > 0 && (
@@ -444,51 +465,58 @@ export default function PremiumChart() {
         )}
 
         <div className="mt-3">
-          <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-[#262626] bg-black sm:min-h-[520px]">
-            {loading && <div className="absolute inset-0 grid place-items-center text-sm font-black text-neutral-200">Loading real candles…</div>}
-            {!loading && error && (
-              <div className="absolute inset-0 grid place-items-center p-6 text-center">
-                <p className="text-sm font-bold text-rose-200">Chart unavailable — {error}<br />
-                <span className="text-slate-400">No fake candles are shown. Try another symbol or timeframe.</span></p>
+          <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-amber-200 bg-[#fffdf7] sm:min-h-[520px]">
+            {loading && !candles.length && <div className="absolute inset-0 z-10 grid place-items-center text-sm font-black text-neutral-700">Loading real candles…</div>}
+            {loading && candles.length > 0 && <div className="absolute bottom-3 left-3 z-20 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-amber-900 shadow">Updating {symbol} {timeframe.toUpperCase()}…</div>}
+            {!loading && error && !candles.length && (
+              <div className="absolute inset-0 z-10 grid place-items-center p-6 text-center">
+                <div>
+                  <p className="text-sm font-bold text-rose-700">Chart unavailable — {error}<br />
+                  <span className="text-neutral-500">No fake candles are shown.</span></p>
+                  <button type="button" onClick={() => { setLoadedKey(""); setRetryTick((t) => t + 1); }} className="mt-3 h-11 rounded-xl bg-gradient-to-b from-yellow-200 to-amber-500 px-5 text-sm font-black text-black">Retry</button>
+                </div>
               </div>
+            )}
+            {!loading && !error && candles.length > 0 && candles.length < 30 && (
+              <div className="absolute inset-0 z-10 grid place-items-center p-6 text-center text-sm font-bold text-neutral-700">Only {candles.length} real candles returned — indicators need at least 30. Try another timeframe.</div>
             )}
             <div ref={containerRef} className="h-[420px] w-full sm:h-[520px]" aria-label={`${symbol} ${timeframe} premium indicator chart`} />
 
             {/* Indicators hidden in one tab on the chart — click to open, tick your own */}
             <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} aria-haspopup="dialog"
-              className="absolute left-3 top-3 z-20 flex h-11 items-center gap-2 rounded-xl border border-yellow-200/60 bg-black/85 px-3.5 text-sm font-black text-yellow-100 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)] backdrop-blur transition hover:bg-neutral-900">
+              className="absolute left-3 top-3 z-20 flex h-11 items-center gap-2 rounded-xl border border-amber-300 bg-white/95 px-3.5 text-sm font-black text-amber-900 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)] backdrop-blur transition hover:bg-amber-50">
               Indicators
               <span className="grid min-w-6 place-items-center rounded-full bg-gradient-to-b from-yellow-200 to-amber-500 px-1.5 py-0.5 text-[11px] font-black text-black" aria-label={`${activeCount} indicators on`}>{activeCount}</span>
               <span aria-hidden="true">{panelOpen ? "▲" : "▼"}</span>
             </button>
 
             {/* Zoom controls on the chart */}
-            <div className="absolute right-3 top-3 z-20 flex overflow-hidden rounded-xl border border-neutral-300/30 bg-black/85 shadow-lg backdrop-blur" role="group" aria-label="Chart zoom controls">
+            <div className="absolute right-3 top-3 z-20 flex overflow-hidden rounded-xl border border-amber-200 bg-white/95 shadow-lg backdrop-blur" role="group" aria-label="Chart zoom controls">
               <button type="button" onClick={() => zoomChart(0.65)} aria-label="Zoom in" title="Zoom in"
-                className="grid h-11 w-11 place-items-center text-xl font-black text-yellow-100 transition hover:bg-neutral-800">+</button>
+                className="grid h-11 w-11 place-items-center text-xl font-black text-amber-900 transition hover:bg-amber-50">+</button>
               <button type="button" onClick={() => zoomChart(1.55)} aria-label="Zoom out" title="Zoom out"
-                className="grid h-11 w-11 place-items-center border-x border-neutral-300/20 text-xl font-black text-yellow-100 transition hover:bg-neutral-800">−</button>
+                className="grid h-11 w-11 place-items-center border-x border-neutral-300/20 text-xl font-black text-amber-900 transition hover:bg-amber-50">−</button>
               <button type="button" onClick={resetZoom} aria-label="Reset zoom, fit chart" title="Fit / reset zoom"
-                className="grid h-11 w-11 place-items-center text-base font-black text-yellow-100 transition hover:bg-neutral-800">Fit</button>
+                className="grid h-11 w-11 place-items-center text-base font-black text-amber-900 transition hover:bg-amber-50">Fit</button>
             </div>
 
             {panelOpen && (
               <div role="dialog" aria-label="Choose indicators"
-                className="absolute inset-x-2 bottom-2 z-30 flex max-h-[78%] flex-col overflow-hidden rounded-2xl border border-yellow-200/40 bg-[#0a0a0a]/97 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] backdrop-blur sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-16 sm:max-h-[calc(100%-5rem)] sm:w-[340px]">
-                <div className="flex items-center gap-2 border-b border-neutral-800 px-4 py-3">
-                  <h3 className="text-sm font-black text-white">Indicators</h3>
+                className="absolute inset-x-2 bottom-2 z-30 flex max-h-[78%] flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white/98 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] backdrop-blur sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-16 sm:max-h-[calc(100%-5rem)] sm:w-[340px]">
+                <div className="flex items-center gap-2 border-b border-amber-100 px-4 py-3">
+                  <h3 className="text-sm font-black text-neutral-900">Indicators</h3>
                   <span className="rounded-full bg-yellow-400/15 px-2 py-0.5 text-[11px] font-black text-yellow-200">{activeCount} on</span>
                   <button type="button" onClick={() => setPanelOpen(false)} aria-label="Close indicators panel"
-                    className="ml-auto grid h-9 w-9 place-items-center rounded-full border border-neutral-700 bg-neutral-900 text-base font-black text-neutral-100 transition hover:border-yellow-200/60 hover:text-yellow-100">×</button>
+                    className="ml-auto grid h-9 w-9 place-items-center rounded-full border border-amber-200 bg-white text-base font-black text-neutral-800 transition hover:border-yellow-200/60 hover:text-amber-800">×</button>
                 </div>
-                <div className="border-b border-neutral-800 px-4 py-3">
+                <div className="border-b border-amber-100 px-4 py-3">
                   <input value={indicatorSearch} onChange={(e) => setIndicatorSearch(e.target.value)} type="search"
                     placeholder="Search indicators…" aria-label="Search indicators"
-                    className="h-11 w-full rounded-xl border border-neutral-700 bg-black px-3 text-sm font-bold text-white outline-none placeholder:text-neutral-500 focus:border-yellow-200/70" />
+                    className="h-11 w-full rounded-xl border border-amber-200 bg-white px-3 text-sm font-bold text-neutral-900 outline-none placeholder:text-neutral-500 focus:border-yellow-200/70" />
                   <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Indicator presets">
                     {Object.keys(PRESETS).map((name) => (
                       <button key={name} type="button" onClick={() => applyPreset(name)} aria-pressed={preset === name}
-                        className={`rounded-full border px-2.5 py-1.5 text-[11px] font-black transition ${preset === name ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-neutral-700 bg-neutral-900 text-neutral-200 hover:border-yellow-200/50"}`}>
+                        className={`rounded-full border px-2.5 py-1.5 text-[11px] font-black transition ${preset === name ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-amber-200 bg-white text-neutral-700 hover:border-amber-400"}`}>
                         {name}
                       </button>
                     ))}
@@ -501,28 +529,28 @@ export default function PremiumChart() {
                     if (!items.length) return null;
                     return (
                       <div key={group.title} className="mb-1">
-                        <p className="px-2 pb-1 pt-2.5 text-[10px] font-black uppercase tracking-widest text-neutral-400">{group.title}</p>
+                        <p className="px-2 pb-1 pt-2.5 text-[10px] font-black uppercase tracking-widest text-neutral-500">{group.title}</p>
                         {items.map((item) => (
                           <button key={item.key} type="button" aria-pressed={toggles[item.key]}
                             onClick={() => { setPreset("Custom"); setToggles((t) => ({ ...t, [item.key]: !t[item.key] })); }}
-                            className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-neutral-900">
-                            <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[13px] font-black ${toggles[item.key] ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-neutral-600 bg-black text-transparent"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5"><path d="m4 12.5 5 5L20 6.5" /></svg></span>
-                            <span className={`text-sm font-bold ${toggles[item.key] ? "text-yellow-100" : "text-neutral-200"}`}>{item.label}</span>
+                            className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition hover:bg-amber-50">
+                            <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-md border text-[13px] font-black ${toggles[item.key] ? "border-yellow-200 bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "border-neutral-300 bg-white text-transparent"}`}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5"><path d="m4 12.5 5 5L20 6.5" /></svg></span>
+                            <span className={`text-sm font-bold ${toggles[item.key] ? "text-amber-900" : "text-neutral-700"}`}>{item.label}</span>
                           </button>
                         ))}
                       </div>
                     );
                   })}
                   {indicatorSearch.trim() && GROUPS.every((g) => g.items.every((item) => !`${g.title} ${item.label}`.toLowerCase().includes(indicatorSearch.trim().toLowerCase()))) && (
-                    <p className="px-3 py-6 text-center text-sm font-bold text-neutral-400">No indicator matches “{indicatorSearch}”.</p>
+                    <p className="px-3 py-6 text-center text-sm font-bold text-neutral-500">No indicator matches “{indicatorSearch}”.</p>
                   )}
                 </div>
-                <p className="border-t border-neutral-800 px-4 py-2.5 text-[11px] font-bold text-neutral-500">Tick to add, untick to remove. Zoom: + / − / Fit, mouse wheel or pinch.</p>
+                <p className="border-t border-amber-100 px-4 py-2.5 text-[11px] font-bold text-neutral-500">Tick to add, untick to remove. Zoom: + / − / Fit, mouse wheel or pinch.</p>
               </div>
             )}
           </div>
 
-          <p className="mt-2 px-1 text-[11px] leading-5 text-slate-500">
+          <p className="mt-2 px-1 text-[11px] leading-5 text-neutral-500">
             Indicators are computed from real candles. Gold uses COMEX GC=F futures.
             {computed && !computed.vw.volumeWeighted && toggles.vwap ? " VWAP* uses typical-price average (feed has no FX volume)." : ""}
             {computed?.piv && toggles.pivots ? ` Pivots: ${computed.piv.basis}.` : ""}
@@ -536,7 +564,7 @@ export default function PremiumChart() {
           <section className="mt-3 rounded-2xl border border-neutral-300/20 bg-neutral-400/[0.06] p-3 sm:p-4" aria-label="Buyers versus sellers sitting">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-black">Buyers vs Sellers Sitting</h3>
-              <span className="text-xs font-bold text-slate-400">{symbol} · {timeframe.toUpperCase()} · last 10 candles</span>
+              <span className="text-xs font-bold text-neutral-500">{symbol} · {timeframe.toUpperCase()} · last 10 candles</span>
               <span className={`ml-auto rounded-full border px-3 py-1 text-xs font-black ${sentiment.recent.buyPct >= 58 ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : sentiment.recent.buyPct <= 42 ? "border-rose-300/50 bg-rose-400/15 text-rose-200" : "border-yellow-300/50 bg-yellow-400/15 text-yellow-200"}`}>
                 {sentiment.verdict}
               </span>
@@ -557,7 +585,7 @@ export default function PremiumChart() {
               <span className="absolute top-1/2 h-6 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-300 shadow-[0_0_14px_rgba(250,204,21,0.9)] transition-[left] duration-700"
                 style={{ left: `${(sentiment.pressure + 100) / 2}%` }} />
             </div>
-            <div className="mt-1 flex justify-between text-[11px] font-black text-slate-400">
+            <div className="mt-1 flex justify-between text-[11px] font-black text-neutral-500">
               <span>◀ Short pressure</span><span className="tabular-nums text-yellow-200">{sentiment.pressure >= 0 ? "+" : ""}{sentiment.pressure.toFixed(0)}</span><span>Long pressure ▶</span>
             </div>
 
@@ -572,14 +600,14 @@ export default function PremiumChart() {
                 ["Bid / Ask", sentiment.bid !== null && sentiment.ask !== null ? `${fmt(sentiment.bid, symbol)} / ${fmt(sentiment.ask, symbol)}` : "Feed n/a", "text-cyan-200"],
                 ["Spread / Imbalance", sentiment.spread !== null ? `${fmt(sentiment.spread, symbol)} · ${sentiment.quoteImbalance === null ? "—" : `${sentiment.quoteImbalance >= 0 ? "+" : ""}${sentiment.quoteImbalance.toFixed(0)}`}` : "Feed n/a", "text-cyan-200"],
               ].map(([label, value, color]) => (
-                <div key={label} className="rounded-xl border border-neutral-300/15 bg-[#0a0a0a]/60 px-2 py-2">
+                <div key={label} className="rounded-xl border border-neutral-300/15 bg-white/80 px-2 py-2">
                   <p className="text-[10px] font-black uppercase tracking-wider text-neutral-300">{label}</p>
                   <p className={`mt-0.5 truncate text-[13px] font-black tabular-nums ${color}`}>{value}</p>
                 </div>
               ))}
             </div>
 
-            <p className="mt-2 text-xs font-bold tabular-nums text-slate-300">
+            <p className="mt-2 text-xs font-bold tabular-nums text-neutral-700">
               Liquidity sitting above: <span className="text-cyan-200">{sentiment.liquidityAbove ? `${sentiment.liquidityAbove.label} @ ${fmt(sentiment.liquidityAbove.price, symbol)}` : "none mapped"}</span>
               {" · "}below: <span className="text-yellow-200">{sentiment.liquidityBelow ? `${sentiment.liquidityBelow.label} @ ${fmt(sentiment.liquidityBelow.price, symbol)}` : "none mapped"}</span>
             </p>
@@ -590,7 +618,7 @@ export default function PremiumChart() {
                 <tbody>
                   {[...sentiment.windows, ...sentiment.sessions].map((row) => (
                     <tr key={row.label} className="border-t border-neutral-300/10">
-                      <td className="py-1.5 pr-3 font-black text-slate-100">{row.label}</td>
+                      <td className="py-1.5 pr-3 font-black text-neutral-900">{row.label}</td>
                       <td className="pr-3 text-emerald-300">{row.buyPct.toFixed(1)}%</td>
                       <td className="pr-3 text-rose-300">{row.sellPct.toFixed(1)}%</td>
                       <td className="pr-3"><span className="flex h-2.5 w-32 overflow-hidden rounded-full bg-rose-500/70"><span className="h-full bg-emerald-400 transition-[width] duration-700" style={{ width: `${row.buyPct}%` }} /></span></td>
@@ -601,7 +629,7 @@ export default function PremiumChart() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-2 text-[11px] leading-5 text-slate-500">
+            <p className="mt-2 text-[11px] leading-5 text-neutral-500">
               *Estimated sitting pressure from real candle volume split by close location + order-flow delta approximation
               {sentiment.hasVolume ? "" : " (feed has no FX volume, so candles are equally weighted)"}.
               This is not broker account positioning — no retail long/short account feed is connected.
@@ -631,14 +659,14 @@ export default function PremiumChart() {
               Built-in Scanner · {timeframe.toUpperCase()} {scanning ? "· scanning…" : ""}
             </h3>
             {scanRows.length === 0 && !scanning ? (
-              <p className="text-sm font-bold text-slate-400">Scanner returned no rows — candle feed unavailable for these symbols right now.</p>
+              <p className="text-sm font-bold text-neutral-500">Scanner returned no rows — candle feed unavailable for these symbols right now.</p>
             ) : (
               <table className="w-full min-w-[560px] text-left text-[13px] font-bold tabular-nums">
                 <thead><tr className="text-neutral-300"><th className="py-1 pr-3">Symbol</th><th className="pr-3">Trend</th><th className="pr-3">RSI</th><th className="pr-3">Change</th><th className="pr-3">Breakout</th><th>Score</th></tr></thead>
                 <tbody>
                   {[...scanRows].sort((a, b) => Math.abs(b.score) - Math.abs(a.score)).map((r) => (
                     <tr key={r.symbol} className="border-t border-neutral-300/10">
-                      <td className="py-1.5 pr-3"><button type="button" onClick={() => setSymbol(r.symbol)} className="font-black text-yellow-200 hover:underline">{r.symbol}</button></td>
+                      <td className="py-1.5 pr-3"><button type="button" onClick={() => setSymbol(r.symbol)} className="font-black text-amber-800 hover:underline">{r.symbol}</button></td>
                       <td className={`pr-3 ${r.trend.includes("Up") ? "text-emerald-300" : "text-rose-300"}`}>{r.trend}</td>
                       <td className="pr-3">{r.rsi?.toFixed(1) || "—"}</td>
                       <td className={`pr-3 ${r.changePct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{r.changePct >= 0 ? "+" : ""}{r.changePct.toFixed(2)}%</td>
