@@ -11,6 +11,8 @@ export const YOUTUBE_HANDLE = "@fxdadyofficial";
 export const YOUTUBE_URL = "https://www.youtube.com/@fxdadyofficial";
 export const YOUTUBE_INTRO_VIDEO_ID = "RA1q8HjHNzY";
 export const YOUTUBE_INTRO_URL = `https://www.youtube.com/watch?v=${YOUTUBE_INTRO_VIDEO_ID}`;
+export const YOUTUBE_INTRO2_VIDEO_ID = "uGhLfFNGqWs";
+export const YOUTUBE_INTRO2_URL = `https://www.youtube.com/watch?v=${YOUTUBE_INTRO2_VIDEO_ID}`;
 
 export function pageMetadata({
   title,
