@@ -906,6 +906,9 @@ body{
 
 /* Buttons, chips, badges, bars */
 .ep-btn-gold{border-color:rgba(146,96,10,.45)!important;background:linear-gradient(180deg,#fde68a,#f5c518 55%,#d97706)!important;color:#1a1205!important;box-shadow:var(--ep-gold-glow),inset 0 1px 0 rgba(255,255,255,.85)!important}
+/* Home hero left side: every button/chip one unified gold colour */
+.ep-hero-gold{border:1px solid rgba(146,96,10,.45)!important;background:linear-gradient(180deg,#fde68a,#f5c518 55%,#d97706)!important;color:#1a1205!important;box-shadow:0 14px 32px -18px rgba(217,119,6,.65),inset 0 1px 0 rgba(255,255,255,.85)!important}
+button.ep-hero-gold:hover{filter:brightness(1.05);transform:translateY(-1px)}
 .ep-btn-ghost,.ep-glass-btn{
   border:1px solid rgba(146,96,10,.30)!important;
   background:linear-gradient(160deg,#ffffff,rgba(250,244,226,.8))!important;color:#1a1710!important;
