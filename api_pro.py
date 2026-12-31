@@ -2091,12 +2091,33 @@ def analyze_strategy_a_detailed(symbol: str, yahoo_symbol: str):
             return None, diag
 
         close = data["Close"]
-        ema_fast = close.ewm(span=9, adjust=False).mean().iloc[-1]
-        ema_slow = close.ewm(span=21, adjust=False).mean().iloc[-1]
+        ema_fast = float(close.ewm(span=9, adjust=False).mean().iloc[-1])
+        ema_slow = float(close.ewm(span=21, adjust=False).mean().iloc[-1])
         current = float(close.iloc[-1])
         rsi = float(calculate_rsi(close).iloc[-1])
+        atr = float(calculate_atr(data).iloc[-1])
         diag["rsi"] = round(rsi, 2) if rsi == rsi else None
         diag["trend"] = "bullish" if ema_fast > ema_slow else "bearish" if ema_fast < ema_slow else "flat"
+        # SL review 31 Dec 2026 (docs/sl-review-2026-12-31.md): weak
+        # EMA separation and entries stretched far from EMA21 produced
+        # the avoidable SL hits. Require a real trend gap (>=0.10 ATR)
+        # and price on the trend side of EMA21 but not stretched
+        # (0-1.5 ATR extension). Backtest: SL rate 26.0% -> 21.0%,
+        # win 51.3% -> 53.9%, avgR +0.211 -> +0.218 (60d, 16 symbols).
+        if not (atr == atr and atr > 0):
+            diag["reason"] = "no_setup: ATR unavailable"
+            return None, diag
+        sgn = 1 if ema_fast > ema_slow else -1
+        sep_atr = sgn * (ema_fast - ema_slow) / atr
+        ext_atr = sgn * (current - ema_slow) / atr
+        diag["emaSepAtr"] = round(sep_atr, 3)
+        diag["extensionAtr"] = round(ext_atr, 3)
+        if sep_atr < 0.10 or not (0 <= ext_atr <= 1.5):
+            diag["reason"] = (
+                f"no_setup: weak/stretched trend EMA sep {sep_atr:.2f} ATR "
+                f"(need >=0.10), extension {ext_atr:.2f} ATR (need 0-1.5)"
+            )
+            return None, diag
 
         if ema_fast > ema_slow and 45 <= rsi <= 78:
             return {

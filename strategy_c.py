@@ -522,7 +522,7 @@ def _generate_strategy_c_optimized(df, symbol="UNKNOWN", context=None):
         return None, "insufficient_candle_data: need 220+ closed 15m candles"
     win_start = _env_int("STRATEGY_C_WINDOW_START_UTC", 7)
     win_end = _env_int("STRATEGY_C_WINDOW_END_UTC", 17)
-    min_adx = _env_float("STRATEGY_C_MIN_ADX", 15)
+    min_adx = _env_float("STRATEGY_C_MIN_ADX", 20)  # SL review 31 Dec: ADX>=20 validated train+test; both live C SL hits were ADX 17-19
     risk_min = _env_float("STRATEGY_C_RISK_MIN_ATR", 0.5)
     risk_max = _env_float("STRATEGY_C_RISK_MAX_ATR", 2.0)
     rsi_lo = _env_float("STRATEGY_C_RSI_MIN", 50)
