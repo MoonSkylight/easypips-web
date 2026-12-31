@@ -14,6 +14,8 @@ import LiveSignalsExperience from "../live-signals/LiveSignalsExperience";
 import type { ResultSignal } from "../live-signals/ResultsGeneral";
 import ActiveSignalsRollingBar from "../signals/ActiveSignalsRollingBar";
 import { InstallAppPanel } from "../pwa/InstallApp";
+import IntroVideo from "../IntroVideo";
+import { YOUTUBE_INTRO2_URL, YOUTUBE_INTRO2_VIDEO_ID } from "../../../lib/seo";
 
 /* Heavy tabs load on first open via React.lazy (prefetched on tab
    hover/focus), not in
@@ -370,6 +372,17 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
             tab,
             <div className="mx-auto max-w-7xl px-3 py-3 sm:px-6">
               <InstallAppPanel />
+              <section className="ep-glass-panel mx-auto mt-4 max-w-4xl overflow-hidden rounded-[1.75rem]" aria-label="How FXDADY works video">
+                <div className="p-5 pb-4 sm:p-7 sm:pb-4">
+                  <p className="text-[11px] leading-[1.4] font-black tracking-[0.14em] text-yellow-200 uppercase">Watch first</p>
+                  <h2 className="mt-2 text-2xl leading-[1.2] font-black">How FXDADY works — totally free, premium indicators</h2>
+                  <p className="mt-2 text-sm leading-[1.65] text-neutral-300">
+                    Free signals, premium chart indicators and the honest results ledger explained.{" "}
+                    <a href={YOUTUBE_INTRO2_URL} target="_blank" rel="noopener noreferrer" className="font-black text-yellow-300 underline">Watch on YouTube</a>
+                  </p>
+                </div>
+                <IntroVideo videoId={YOUTUBE_INTRO2_VIDEO_ID} title="How FXDADY works — totally free, premium indicators" />
+              </section>
               <Suspense fallback={<PanelLoading />}><EasyPipsShell page="help-center" embedded /></Suspense>
               {tab === "help" && (
                 <div className="mx-auto mt-8 max-w-4xl pb-10">
