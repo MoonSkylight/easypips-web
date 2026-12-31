@@ -16,6 +16,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/pricing", changeFrequency: "weekly", priority: 0.9 },
     { path: "/?tab=chart", changeFrequency: "daily", priority: 0.75 },
     { path: "/?tab=brokers", changeFrequency: "monthly", priority: 0.6 },
+    { path: "/gold-price", changeFrequency: "hourly", priority: 0.9 },
     { path: "/guides", changeFrequency: "weekly", priority: 0.85 },
     { path: "/guides/free-gold-signals", changeFrequency: "monthly", priority: 0.8 },
     { path: "/guides/how-to-read-a-forex-signal", changeFrequency: "monthly", priority: 0.8 },
