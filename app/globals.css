@@ -962,18 +962,6 @@ input[type="range"].ep-range::-moz-range-thumb{background:#f5c518;border-color:#
 :focus-visible{outline-color:#b8860b!important}
 .ep-site a:hover{color:#92600a}
 
-/* Option 4 signal card, light adaptation */
-.ep-signal-card .ep-card-inner{
-  background:linear-gradient(160deg,#ffffff,rgba(255,253,247,.96) 45%,rgba(250,243,223,.95))!important;
-  border-color:rgba(184,134,11,.55)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 40px rgba(245,197,24,.10),0 18px 38px -22px rgba(120,84,10,.5)!important;
-  color:#1a1710;
-}
-.ep-signal-card .ep-card-dir{
-  background-image:linear-gradient(180deg,#d4a017,#b8860b 55%,#7c4d03)!important;
-  filter:drop-shadow(0 2px 8px rgba(217,119,6,.35))!important;
-}
-.ep-signal-card [class*="clip-path"]{background:linear-gradient(180deg,rgba(245,197,24,.45),rgba(250,243,223,.95))!important}
 
 /* ---- Dark utility class remaps (components) ---- */
 [class~="text-white"],[class~="text-neutral-100"],[class~="text-slate-100"],[class~="text-zinc-100"]{color:#1a1710!important}
@@ -1016,7 +1004,6 @@ input[type="range"].ep-range::-moz-range-thumb{background:#f5c518;border-color:#
   .ep-card,.ep-glass-panel,.ep-luxury-panel,.ep-site-header,.ep-bottom-nav,.ep-tabbar,.ep-rolling,.ep-popup-in{background:#ffffff!important}
 }
 
-.ep-signal-card .ep-card-dir[class*="ffe1d6"]{background-image:linear-gradient(180deg,#f97316,#ea580c 55%,#9a3412)!important;filter:drop-shadow(0 2px 8px rgba(234,88,12,.35))!important}
 
 /* Luxury audit polish */
 :root{--lux-gold:#b8860b;--lux-ink:#17130a}
@@ -1233,18 +1220,81 @@ button.ep-hero-gold:hover{filter:brightness(1.05)}
 .ep-site td,.ep-app td{border-bottom:1px solid rgba(239,230,203,.8)!important;color:#211D12}
 .ep-site tbody tr:hover,.ep-app tbody tr:hover{background:linear-gradient(90deg,rgba(217,169,44,.10),rgba(255,255,255,.5))}
 
-/* Option 4 signal card — Grand Desk white */
-.ep-signal-card .ep-card-inner{
-  background:#ffffff!important;border-color:#EFE6CB!important;border-radius:15px!important;
-  box-shadow:0 8px 22px rgba(140,109,31,.07)!important;color:#211D12;
+/* ---- FXDADY signal card — flat dark desk card (Jan 2027) ----
+   Near-black card, thin muted-gold border, soft diffuse gold glow,
+   centred layout, huge glowing direction, inset P/L pill, full level
+   set (Entry/TP1/TP2/TP3/SL with % and R), progress bar, footer with
+   live dot + Setup Score. Dedicated .fxc-* classes: the light-theme
+   utility remaps above must never touch the inside of this card. */
+.fxc-inner{
+  position:relative;display:flex;flex-direction:column;height:100%;
+  background:linear-gradient(165deg,#171410,#0B0A08 55%,#070605);
+  border:1px solid rgba(217,169,44,.38);border-radius:20px;
+  padding:18px 18px 13px;text-align:center;color:#F3EDD8;
+  box-shadow:0 0 26px rgba(217,169,44,.13),0 0 70px rgba(217,169,44,.05),0 20px 42px -20px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,240,200,.14);
+  transition:transform .3s ease,box-shadow .3s ease;
 }
-.ep-signal-card .ep-card-dir{
-  background-image:linear-gradient(135deg,#D9A92C,#B8912A)!important;
-  filter:drop-shadow(0 2px 8px rgba(184,145,42,.30))!important;
-}
-.ep-signal-card [class*="clip-path"]{background:linear-gradient(180deg,#D9A92C,#B8912A)!important}
-.ep-signal-card [class~="text-[#f5d67b]"]{color:#ffffff!important}
-.ep-signal-card [class~="text-[#e8c766]"]{color:rgba(255,255,255,.85)!important}
+.ep-signal-card:hover .fxc-inner{transform:translateY(-2px);box-shadow:0 0 34px rgba(217,169,44,.22),0 0 84px rgba(217,169,44,.07),0 26px 48px -20px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,240,200,.16)}
+.fxc-inner.fxc-hl{border-color:rgba(233,188,69,.9);box-shadow:0 0 40px rgba(217,169,44,.32),0 0 90px rgba(217,169,44,.08),0 20px 42px -20px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,240,200,.16)}
+.fxc-inner.fxc-upcoming{border-style:dashed;border-color:rgba(217,169,44,.55)}
+.fxc-inner.fxc-closed-win{border-color:rgba(47,234,140,.42)}
+.fxc-inner.fxc-closed-loss{border-color:rgba(255,94,115,.42)}
+.fxc-coin{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:9999px;border:1px solid rgba(232,199,102,.85);background:radial-gradient(circle at 35% 30%,#f5d67b,#b8860b 72%);color:#171106;font-size:11px;font-weight:900;box-shadow:0 0 14px rgba(232,199,102,.5)}
+.fxc-sym{margin-top:7px;font-size:18px;font-weight:800;letter-spacing:.14em;color:#E9BC45;text-transform:uppercase;line-height:1.1}
+.fxc-name{margin-top:2px;font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:#8d8471}
+.fxc-meta{margin-top:5px;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9a917c}
+.fxc-meta b{color:#E9BC45;font-weight:800}
+.fxc-dirwrap{margin-top:11px;border-top:1px solid rgba(217,169,44,.22);padding-top:11px}
+.fxc-dir{font-size:42px;font-weight:900;line-height:.95;letter-spacing:.01em}
+.fxc-buy{color:#2FEA8C;text-shadow:0 0 16px rgba(47,234,140,.65),0 0 42px rgba(47,234,140,.30)}
+.fxc-sell{color:#FF5E73;text-shadow:0 0 16px rgba(255,94,115,.65),0 0 42px rgba(255,94,115,.30)}
+.fxc-side{margin-top:4px;font-size:10px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:#CFC7AE}
+.fxc-status{margin-top:6px;font-size:10.5px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#E9BC45}
+.fxc-price{margin-top:11px}
+.fxc-price-lab{display:block;font-size:9px;font-weight:700;letter-spacing:.26em;text-transform:uppercase;color:#8d8471}
+.fxc-price-val{font-size:23px;font-weight:800;color:#FFFFFF;font-variant-numeric:tabular-nums;line-height:1.15}
+.fxc-pl{margin-top:10px;border-radius:14px;padding:10px 12px 9px}
+.fxc-pl-pos{background:linear-gradient(160deg,rgba(13,54,33,.9),rgba(5,28,17,.92));border:1px solid rgba(47,234,140,.45);box-shadow:inset 0 0 22px rgba(47,234,140,.07)}
+.fxc-pl-neg{background:linear-gradient(160deg,rgba(64,13,19,.9),rgba(34,6,10,.92));border:1px solid rgba(255,94,115,.45);box-shadow:inset 0 0 22px rgba(255,94,115,.07)}
+.fxc-pl-wait{background:rgba(217,169,44,.07);border:1px solid rgba(217,169,44,.4)}
+.fxc-pl-big{font-size:21px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
+.fxc-pl-pos .fxc-pl-big{color:#2FEA8C;text-shadow:0 0 12px rgba(47,234,140,.45)}
+.fxc-pl-neg .fxc-pl-big{color:#FF7A89;text-shadow:0 0 12px rgba(255,94,115,.45)}
+.fxc-pl-wait .fxc-pl-big{color:#E9BC45;font-size:14.5px;letter-spacing:.02em}
+.fxc-pl-sub{margin-top:2px;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#CFC7AE;font-variant-numeric:tabular-nums}
+.fxc-levels{margin-top:12px;text-align:left}
+.fxc-row{display:grid;grid-template-columns:64px 1fr auto auto;align-items:baseline;gap:8px;padding:5px 2px;border-bottom:1px solid rgba(233,188,69,.12)}
+.fxc-row:last-child{border-bottom:none}
+.fxc-lab{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#a99e80;white-space:nowrap}
+.fxc-val{font-size:15px;font-weight:800;color:#F6F1DE;font-variant-numeric:tabular-nums}
+.fxc-pct{font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.fxc-r{font-size:11px;font-weight:700;color:#8d8471;font-variant-numeric:tabular-nums;min-width:54px;text-align:right}
+.fxc-pos{color:#2FEA8C}
+.fxc-neg{color:#FF7A89}
+.fxc-row-sl .fxc-lab{color:#FF7A89}
+.fxc-row-sl .fxc-val{color:#FFB3BC}
+.fxc-hit{display:inline-block;background:#2FEA8C;color:#06130B;font-size:8.5px;font-weight:900;letter-spacing:.06em;padding:1.5px 5px;border-radius:4px;vertical-align:2px;margin-left:5px;box-shadow:0 0 9px rgba(47,234,140,.7);text-transform:uppercase}
+.fxc-hit-sl{background:#FF5E73;box-shadow:0 0 9px rgba(255,94,115,.7)}
+.fxc-prog{margin-top:11px;height:4px;border-radius:9999px;background:rgba(255,255,255,.09);overflow:hidden}
+.fxc-prog-fill{height:100%;border-radius:9999px;background:linear-gradient(90deg,#B8912A,#E9BC45)}
+.fxc-fill-green{background:linear-gradient(90deg,#0d9d5c,#2FEA8C)}
+.fxc-fill-red{background:linear-gradient(90deg,#c22e42,#FF5E73)}
+.fxc-foot{margin-top:9px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#9a917c}
+.fxc-live{display:inline-flex;align-items:center}
+.fxc-foot-r{color:#F3EDD8;margin-left:7px;font-variant-numeric:tabular-nums}
+.fxc-dot{display:inline-block;width:7px;height:7px;border-radius:9999px;background:#2FEA8C;box-shadow:0 0 8px rgba(47,234,140,.8);margin-right:6px;animation:fxc-pulse 1.6s ease-in-out infinite}
+.fxc-dot.wait{background:#E9BC45;box-shadow:0 0 8px rgba(233,188,69,.8);animation:none}
+.fxc-dot.closed{background:#8d8471;box-shadow:none;animation:none}
+@keyframes fxc-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.fxc-score b{color:#F3EDD8;font-variant-numeric:tabular-nums}
+.fxc-why{margin-top:9px;text-align:left;font-size:11px;color:#CFC7AE}
+.fxc-why summary{cursor:pointer;font-weight:700;color:rgba(233,188,69,.92);list-style:none}
+.fxc-why summary::-webkit-details-marker{display:none}
+.fxc-why p{margin-top:3px;line-height:1.45}
+.fxc-locked{margin-top:12px;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px;font-size:12px;font-weight:700;color:#F3EDD8;text-align:center}
+.fxc-extra{margin-top:10px}
+.fxc-tiny{margin-top:auto;padding-top:8px;display:flex;justify-content:space-between;font-size:7.5px;letter-spacing:.18em;text-transform:uppercase;color:#5d5645}
+@media (prefers-reduced-motion: reduce){.fxc-dot{animation:none}.fxc-inner{transition:none}}
 
 /* ---- Grand Desk components (approved Preview 1) ---- */
 .gd-topbar{
