@@ -3837,8 +3837,15 @@ LIVE_PRICES_CACHE_SECONDS = 1
 
 CANDLES_CACHE = {}
 CANDLE_INTERVALS = {
-    "1m": "2d", "5m": "5d", "15m": "7d",
+    "1m": "1d", "5m": "2d", "15m": "7d",
     "1h": "1mo", "4h": "3mo", "1d": "1y",
+}
+# Yahoo returns empty for some symbol/interval/range combos (notably
+# GC=F 1m/5m at longer ranges); retry shorter ranges, then yfinance.
+CANDLE_FALLBACK_PERIODS = {
+    "1m": ["1d", "5d"], "5m": ["1d", "5d", "1mo"],
+    "15m": ["5d", "1mo"], "1h": ["5d", "3mo"],
+    "4h": ["1mo"], "1d": ["6mo", "2y"],
 }
 
 
@@ -3864,27 +3871,47 @@ def candles(symbol: str = "XAU/USD", interval: str = "15m"):
     yahoo_symbol = SYMBOLS[symbol]
     # Yahoo has no native 4h interval: fetch 1h and resample below.
     fetch_interval = "1h" if interval == "4h" else interval
-    try:
-        data = fetch_yahoo_chart_history(
-            yahoo_symbol, period=CANDLE_INTERVALS[interval],
-            interval=fetch_interval)
-    except Exception as e:
-        data = None
-        error = str(e)[:200]
-    else:
-        error = None
+    data = None
+    error = None
+    periods = [CANDLE_INTERVALS[interval]] + [
+        x for x in CANDLE_FALLBACK_PERIODS.get(interval, [])
+        if x != CANDLE_INTERVALS[interval]]
+    for period in periods:
+        try:
+            data = fetch_yahoo_chart_history(
+                yahoo_symbol, period=period, interval=fetch_interval)
+        except Exception as e:
+            error = str(e)[:200]
+            data = None
+        if data is not None and not data.empty:
+            break
+    if data is None or data.empty:
+        try:
+            data = get_yahoo_history(
+                yahoo_symbol, period=periods[0], interval=fetch_interval)
+        except Exception as e:
+            error = str(e)[:200]
     rows = []
     if data is not None and not data.empty:
         if interval == "4h":
             data = data.resample("4h").agg(
                 {"Open": "first", "High": "max", "Low": "min",
                  "Close": "last", "Volume": "sum"}).dropna()
+        data = data[~data.index.duplicated(keep="last")].sort_index()
         for ts, row in data.tail(600).iterrows():
+            try:
+                o, h, lo, c = (float(row["Open"]), float(row["High"]),
+                               float(row["Low"]), float(row["Close"]))
+                v = float(row.get("Volume") or 0)
+            except (TypeError, ValueError):
+                continue
+            if not all(x == x and abs(x) != float("inf")
+                       for x in (o, h, lo, c)):
+                continue
             rows.append({
                 "time": int(pd.Timestamp(ts).timestamp()),
-                "open": float(row["Open"]), "high": float(row["High"]),
-                "low": float(row["Low"]), "close": float(row["Close"]),
-                "volume": float(row.get("Volume") or 0),
+                "open": o, "high": max(h, o, c), "low": min(lo, o, c),
+                "close": c, "volume": v if v == v else 0,
             })
     payload = {
         "success": bool(rows),
