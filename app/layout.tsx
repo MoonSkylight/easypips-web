@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../lib/seo";
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME, SITE_URL, YOUTUBE_URL } from "../lib/seo";
 import { FREE_MODE } from "../lib/freeMode";
 import { InstallAppBanner } from "./components/pwa/InstallApp";
 import Helpline from "./components/helpline/Helpline";
@@ -76,6 +76,7 @@ const structuredData = {
       name: SITE_NAME,
       url: SITE_URL,
       logo: `${SITE_URL}${OG_IMAGE}`,
+      sameAs: [YOUTUBE_URL],
     },
     {
       "@type": "WebSite",

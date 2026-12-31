@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useLivePrices } from "../../lib/useLivePrices";
+import { YOUTUBE_HANDLE } from "../../lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 
@@ -86,7 +87,7 @@ export default function LiveOverlay() {
                 fontSize: 24, padding: "6px 16px", borderRadius: 999, verticalAlign: "middle" }}>LIVE</span>
             </div>
             <div style={{ fontSize: 24, color: "#6e6455", fontWeight: 700 }}>
-              Free Gold &amp; Forex Signals — Entry · Stop Loss · Take Profit
+              Free Gold &amp; Forex Signals — Entry · Stop Loss · Take Profit · YouTube {YOUTUBE_HANDLE}
             </div>
           </div>
         </div>
@@ -163,7 +164,7 @@ export default function LiveOverlay() {
         </div>
         <p style={{ fontSize: 18, color: "#6e6455", margin: "8px 0 0", fontWeight: 600 }}>
           Educational analysis only, not financial advice. Trading gold/forex is high risk —
-          you could lose capital. Past results do not guarantee future profit. Free at www.fxdady.com
+          you could lose capital. Past results do not guarantee future profit. Free at www.fxdady.com · YouTube {YOUTUBE_HANDLE}
         </p>
       </footer>
     </main>

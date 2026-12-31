@@ -7,6 +7,8 @@ export const SITE_DESCRIPTION = FREE_MODE
   ? "Free gold (XAUUSD) and forex signals with entry, stop loss and take profit on every signal. Fully unlocked, no sign-up or login. Educational analysis only; trading involves risk."
   : "Gold (XAUUSD) and forex signals with entry, stop loss and take profit on every signal. Pay per signal with coins — 1 coin = $1.50, no subscription. Educational analysis only; trading involves risk.";
 export const OG_IMAGE = "/fxdady-logo.svg";
+export const YOUTUBE_HANDLE = "@fxdadyofficial";
+export const YOUTUBE_URL = "https://www.youtube.com/@fxdadyofficial";
 
 export function pageMetadata({
   title,

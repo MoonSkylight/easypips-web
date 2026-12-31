@@ -5,13 +5,16 @@ banner 2560x1440, profile 800x800, 4 thumbnails 1280x720
 (Gold Live, Signal Alert, London Session, Results Ledger),
 billboard 1920x1080, vertical 1080x1920.
 
-## One user step (cannot be done for you)
-Sign in to Google as mahtabrahim@gmail.com and create the YouTube
-channel named **FXDADY** (handle @fxdady if available), then upload
-the banner + profile picture. Send Muse the channel URL.
+## Channel (created)
+FXDADY on YouTube: **@fxdadyofficial** —
+https://www.youtube.com/@fxdadyofficial
+The website links to it by default (Live Stream tab Watch/Follow,
+home footer, live overlay, Organization sameAs in structured data);
+no env var is needed for the channel link.
 
 ## Connect the website (env in Vercel, then redeploy)
-- `NEXT_PUBLIC_YOUTUBE_URL` = channel URL (Watch/Follow button)
+- `NEXT_PUBLIC_YOUTUBE_URL` = optional override of the channel URL
+  (defaults to https://www.youtube.com/@fxdadyofficial)
 - `NEXT_PUBLIC_YOUTUBE_LIVE_ID` = live video ID while streaming
   (embedded player on the Live Stream tab); remove after the stream.
 - Same pattern: NEXT_PUBLIC_FACEBOOK_URL / _LIVE_URL,

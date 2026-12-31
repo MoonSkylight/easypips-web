@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
+import { YOUTUBE_HANDLE, YOUTUBE_URL } from "../../../lib/seo";
 import { LogoMark, SystemStatusPill } from "../landing/LandingPage";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
@@ -468,6 +469,7 @@ export default function HomeDashboard({
           <LogoMark size={22} /> FXDADY — educational analysis only, not financial advice.
         </span>
         <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
+          <a href={YOUTUBE_URL} target="_blank" rel="noopener noreferrer" className="transition hover:text-yellow-300">YouTube {YOUTUBE_HANDLE}</a>
           <Link href="/legal/disclaimer" className="transition hover:text-yellow-300">Risk disclaimer</Link>
           <Link href="/legal/terms" className="transition hover:text-yellow-300">Terms</Link>
           <Link href="/legal/privacy" className="transition hover:text-yellow-300">Privacy</Link>
