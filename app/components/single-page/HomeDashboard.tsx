@@ -9,7 +9,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useLivePrices } from "../../../lib/useLivePrices";
 import { FREE_MODE } from "../../../lib/freeMode";
-import { YOUTUBE_HANDLE, YOUTUBE_URL } from "../../../lib/seo";
+import { YOUTUBE_HANDLE, YOUTUBE_INTRO_URL, YOUTUBE_URL } from "../../../lib/seo";
+import IntroVideo from "../IntroVideo";
 import { LogoMark, SystemStatusPill } from "../landing/LandingPage";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
@@ -347,6 +348,42 @@ export default function HomeDashboard({
           </div>
         </section>
       </div>
+
+      {/* Professional introduction video (official YouTube channel) */}
+      <section className="ep-glass-panel shrink-0 overflow-hidden rounded-[1.75rem]" aria-label="Watch the FXDADY introduction">
+        <div className="grid items-center gap-0 lg:grid-cols-[0.85fr_1.15fr]">
+          <div className="p-5 sm:p-7">
+            <p className="text-[11px] leading-[1.4] font-black tracking-[0.14em] text-yellow-200 uppercase">
+              Watch the introduction
+            </p>
+            <h2 className="mt-2 text-2xl leading-[1.2] font-black sm:text-3xl">
+              Meet <span className="text-yellow-300">FXDADY</span>
+            </h2>
+            <p className="mt-3 max-w-md text-sm leading-[1.65] text-neutral-300">
+              Free gold and forex signals with entry, stop loss and take profit on every
+              call — and an honest public ledger, losses included.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <a
+                href={YOUTUBE_INTRO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ep-glass-btn inline-flex min-h-11 items-center justify-center rounded-2xl px-5 py-2.5 text-sm leading-[1.35] font-black text-white transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+              >
+                Watch on YouTube
+              </a>
+              <button
+                type="button"
+                onClick={() => onOpenTab("stream")}
+                className="ep-glass-btn ep-glass-btn-rose inline-flex min-h-11 items-center justify-center rounded-2xl px-5 py-2.5 text-sm leading-[1.35] font-black text-rose-100 transition focus-visible:outline-2 focus-visible:outline-yellow-300"
+              >
+                Live Stream desk
+              </button>
+            </div>
+          </div>
+          <IntroVideo />
+        </div>
+      </section>
 
       {/* Remaining panels fill the rest of the viewport */}
       <div className="grid shrink-0 items-start gap-4 xl:grid-cols-2">
