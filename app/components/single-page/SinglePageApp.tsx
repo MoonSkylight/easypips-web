@@ -151,6 +151,7 @@ function ResultsPanel() {
             ...((j.aiSignals as ResultSignal[]) || []),
             ...((j.strategyASignals as ResultSignal[]) || []),
             ...((j.strategyCSignals as ResultSignal[]) || []),
+            ...((j.goldScalpSignals as ResultSignal[]) || []),
             ...((j.signals as ResultSignal[]) || []),
           ]);
         }

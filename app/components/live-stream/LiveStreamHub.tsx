@@ -183,6 +183,7 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
             ...((j.aiSignals as Signal[]) || []),
             ...((j.strategyASignals as Signal[]) || []),
             ...((j.strategyCSignals as Signal[]) || []),
+            ...((j.goldScalpSignals as Signal[]) || []),
           ];
           setSignals(all.slice(0, 5));
         }

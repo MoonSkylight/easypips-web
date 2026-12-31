@@ -151,6 +151,7 @@ function signalList(data: any): Signal[] {
   return [
     ...(data?.strategyASignals || []),
     ...(data?.strategyCSignals || []),
+    ...(data?.goldScalpSignals || []),
     ...(data?.desk1Signals || []),
     ...(data?.desk2Signals || []),
     ...(data?.aiSignals || []),
@@ -1076,11 +1077,12 @@ const visibleLiveRaw = sessionAllowed
       if (filter === "AI Engine") {
         return (
           s.strategy === "Strategy A" ||
-          s.strategy === "Strategy C"
+          s.strategy === "Strategy C" ||
+          s.strategy === "Gold Scalp"
         );
       }
 
-      return s.strategy === filter;
+      return s.strategy === (filter === "Gold Scalping" ? "Gold Scalp" : filter);
     })
   : live;
   const effectivePremium = FREE_MODE || isPremium || adminPreview;
@@ -1113,7 +1115,7 @@ const dashboardWinRate = weeklyClosed.length > 0 ? ((wins / weeklyClosed.length)
 const tpHits = weeklyLive.filter((s) => s.hit_tp1 || (s.hit_tp2 || s.hit_tp3)).length +
   weeklyClosed.filter((s) => String(s.result || "").toUpperCase().includes("TP") || String(s.result || "").toUpperCase().includes("WIN")).length;
 
-const helpDesk = weeklyLive.filter((s) => s.strategy === "Strategy A" || s.strategy === "Strategy C").length;
+const helpDesk = weeklyLive.filter((s) => s.strategy === "Strategy A" || s.strategy === "Strategy C" || s.strategy === "Gold Scalp").length;
 
 const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && !s.hit_tp3).length +
   weeklyClosed.filter((s) => {
@@ -1801,7 +1803,7 @@ function LiveSignalsPanel({
   unlockedSignals: string[];
   onUnlocked: (signalId: string, coinBalance: number, message: string) => void;
 }) {
-  const filters = ["All", "Strategy A", "Strategy C", "AI Engine"];
+  const filters = ["All", "Strategy A", "Strategy C", "Gold Scalping", "AI Engine"];
 
   const activeOnly = (signals || []).filter((s) => {
     const status = String(s.status || "").toUpperCase();
@@ -2321,13 +2323,14 @@ function StrategiesPage({ allSignals }: { allSignals: Signal[] }) {
     { title: "Strategy A", sub: "EMA + RSI + Momentum", color: "blue" },
     { title: "Strategy B", sub: "Archived Strategy", color: "purple" },
     { title: "Strategy C", sub: "Smart Money High RR", color: "green" },
+    { title: "Gold Scalping", sub: "XAU/USD 5m rejection/reclaim scalper", color: "yellow" },
     { title: "Strategy D", sub: "Archived Strategy", color: "cyan" },
     { title: "AI Engine", sub: "Automated AI signal publishing", color: "yellow" },
   ];
   return (
     <div className="grid gap-1.5 lg:grid-cols-2">
       {cards.map((c) => {
-        const count = allSignals.filter((s) => s.strategy === c.title || s.desk === c.title).length;
+        const count = allSignals.filter((s) => s.strategy === (c.title === "Gold Scalping" ? "Gold Scalp" : c.title) || s.desk === c.title).length;
         return (
           <Panel key={c.title} title={c.title}>
             <p className="text-slate-400">{c.sub}</p>
