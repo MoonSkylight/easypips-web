@@ -16,13 +16,23 @@ Backtest (entry next open, SL-first intrabar, TP1 -> breakeven,
 n=92, win 69.6%, +0.208R average, max DD -4.5R; walk-forward
 folds 83/65/61/70% win, all positive; last-30% test 71.4% win,
 +0.214R. No 90% claim — this is the honest validated level.
+
+v2 (31 Dec 2026, docs/gold-scalp-accuracy-v2-2026-12-31.md):
+MACD-histogram aligned+expanding gate, recent (12-bar) fair-value
+gap in trade direction (Smart Money), 1.4 ATR stop; volume-profile
+value area + delta proxy reported in checklist/diagnostics.
+Fresh 60d 5m: GC=F n=61 win 72.1% +0.223R, MGC=F n=60 win
+70.0% +0.288R, every walk-forward fold positive on both; 2y
+hourly GC=F n=158 win 69.0% +0.309R; 6y daily-scaled logic
+supports the MACD + wider-stop core. Shipped v1 on the same
+fresh data: 61.5% +0.029R.
 """
 import numpy as np
 import pandas as pd
 
 TRIGGERS = ("vwap_cross", "sweep12", "pin", "vwap_pullback", "bb_reject", "engulf")
 TP_RRS = (0.6, 1.2, 2.0)
-RISK_ATR = 1.0
+RISK_ATR = 1.4
 
 
 def _features(df):
@@ -64,6 +74,31 @@ def _features(df):
     d["htf"] = np.sign(hourly - ema).shift(1).reindex(d.index, method="ffill")
     d["trend"] = np.where((d["ema9"] > d["ema21"]) & (c > d["ema21"]), 1,
                           np.where((d["ema9"] < d["ema21"]) & (c < d["ema21"]), -1, 0))
+    macd = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    d["macdh"] = macd - macd.ewm(span=9, adjust=False).mean()
+    d["macdh_d"] = d["macdh"].diff()
+    d["fvg_up"] = (l > h.shift(2)).rolling(12).max()
+    d["fvg_dn"] = (h < l.shift(2)).rolling(12).max()
+    d["delta_ratio"] = ((c - l) - (h - c)) / d["range"]
+    # Volume-profile value area (rolling 96 bars, 12 bins, 70% volume)
+    poc = np.full(len(d), np.nan); vah = np.full(len(d), np.nan); val = np.full(len(d), np.nan)
+    tpv = tp.values; volv = vol.values
+    for i in range(96, len(d)):
+        seg, segv = tpv[i - 96:i], volv[i - 96:i]
+        if not np.isfinite(seg).all() or seg.max() <= seg.min():
+            continue
+        bins = np.linspace(seg.min(), seg.max(), 13)
+        idx = np.clip(np.digitize(seg, bins) - 1, 0, 11)
+        w = np.bincount(idx, weights=segv, minlength=12)
+        if w.sum() <= 0:
+            continue
+        poc[i] = (bins[w.argmax()] + bins[w.argmax() + 1]) / 2
+        order = np.argsort(-w); keep = order[np.cumsum(w[order]) <= 0.7 * w.sum()]
+        if len(keep) == 0:
+            keep = order[:1]
+        vah[i], val[i] = bins[keep.max() + 1], bins[keep.min()]
+    d["poc"], d["vah"], d["val"] = poc, vah, val
+    d["in_value"] = ((c <= d["vah"]) & (c >= d["val"])).astype(float)
     return d
 
 
@@ -129,6 +164,10 @@ def explain_gold_scalp_signal(df):
         return None, f"no_setup: RSI {rsi:.1f} outside BUY 40-72 band"
     if direction < 0 and not (28 <= rsi <= 60):
         return None, f"no_setup: RSI {rsi:.1f} outside SELL 28-60 band"
+    if not (direction * row["macdh"] > 0 and direction * row["macdh_d"] > 0):
+        return None, "no_setup: MACD histogram not aligned and expanding"
+    if not (row["fvg_up"] > 0 if direction > 0 else row["fvg_dn"] > 0):
+        return None, "no_setup: no recent fair-value gap in trade direction (SMC)"
     entry = float(d["Close"].iloc[-1])
     risk = RISK_ATR * float(row["atr"])
     if risk < 1.2:
@@ -142,6 +181,10 @@ def explain_gold_scalp_signal(df):
         {"label": f"ADX {row['adx']:.0f} trend strength", "passed": True},
         {"label": f"RSI {rsi:.0f} in directional band", "passed": True},
         {"label": "Trend agreement (5m or 1h)", "passed": True},
+        {"label": "MACD histogram aligned and expanding", "passed": True},
+        {"label": "Recent fair-value gap in trade direction (SMC)", "passed": True},
+        {"label": "Inside volume-profile value area" if row["in_value"] > 0
+         else "Outside volume-profile value area", "passed": bool(row["in_value"] > 0)},
     ]
     return {
         "direction": "BUY" if direction > 0 else "SELL",
@@ -152,5 +195,8 @@ def explain_gold_scalp_signal(df):
         "checklist": checklist,
         "diagnostics": {"trigger": trigger, "atr": round(float(row["atr"]), 2),
                         "adx": round(float(row["adx"]), 1), "rsi": round(rsi, 1),
-                        "bwPct": round(float(row["bw_pct"]), 1), "hourUTC": int(hour)},
+                        "bwPct": round(float(row["bw_pct"]), 1), "hourUTC": int(hour),
+                        "macdh": round(float(row["macdh"]), 3),
+                        "inValueArea": bool(row["in_value"] > 0),
+                        "deltaRatio": round(float(row["delta_ratio"]), 2)},
     }, "setup"
