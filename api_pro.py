@@ -65,6 +65,18 @@ SESSION_SLOT_BYPASS_SCORE = int(os.environ.get("SESSION_SLOT_BYPASS_SCORE", "92"
 
 YAHOO_CACHE = {}
 YAHOO_CACHE_SECONDS = 1800
+# Interval-aware candle cache (31 Dec Gold Scalp fix): a flat 30-minute
+# cache meant the 5m gold scalper re-evaluated the SAME stale bar six
+# scans in a row, then jumped six bars and skipped every setup in
+# between — it could effectively never publish. Short intervals get a
+# short TTL so each new completed bar is actually seen; 15m stays just
+# under the 5-minute engine scan so A/C see fresh bars each scan
+# without hammering Yahoo between scans.
+YAHOO_CACHE_SECONDS_BY_INTERVAL = {"1m": 45, "5m": 45, "15m": 240}
+
+
+def _yahoo_cache_seconds(interval):
+    return YAHOO_CACHE_SECONDS_BY_INTERVAL.get(str(interval), YAHOO_CACHE_SECONDS)
 YAHOO_FAILURE_CACHE = {}
 YAHOO_FAILURE_CACHE_SECONDS = 120
 # Per-symbol candle-feed diagnostics, surfaced in /system-status so it is
@@ -165,7 +177,7 @@ def get_yahoo_history(yahoo_symbol: str, period: str = "7d", interval: str = "15
     now = time.time()
 
     cached = YAHOO_CACHE.get(key)
-    if cached and now - cached["time"] < YAHOO_CACHE_SECONDS:
+    if cached and now - cached["time"] < _yahoo_cache_seconds(interval):
         return cached["data"]
 
     failed_at = YAHOO_FAILURE_CACHE.get(key)
@@ -1863,6 +1875,37 @@ def approve_and_insert_signal(signal: dict):
 
 
 
+GOLD_SCALP_EVALUATED_BARS = set()
+
+
+def _shift_gold_scalp_entry_to_spot(setup):
+    """Shift scalp levels from delayed GC=F futures to live spot.
+
+    Triggers/ATR come from futures candles (delayed ~10m), but the
+    entry visitors act on must match the live XAU/USD spot price on
+    the site. Shift entry/SL/TPs by the same delta so risk and R
+    multiples are unchanged. No fresh spot tick -> keep futures
+    levels honestly rather than inventing a price.
+    """
+    try:
+        tick = (globals().get("TICK_STORE") or {}).get(GOLD_SYMBOL)
+        if not tick:
+            return
+        if time.time() - float(tick.get("fetched_at") or 0) > 60:
+            return
+        spot = float(tick["price"])
+        delta = spot - float(setup["entry"])
+        if abs(delta) > 20:
+            return
+        for key in ("entry", "sl", "tp1", "tp2", "tp3"):
+            setup[key] = float(setup[key]) + delta
+        diag = setup.setdefault("diagnostics", {})
+        diag["entrySource"] = "live spot (levels shifted from GC=F)"
+        diag["futuresSpotDelta"] = round(delta, 2)
+    except Exception:
+        pass
+
+
 def generate_gold_scalp_signals():
     """Strategy G — gold-only 5m scalper (see strategy_gold_scalp.py).
 
@@ -1888,15 +1931,52 @@ def generate_gold_scalp_signals():
             note("rejected", "insufficient_candle_data")
         else:
             age = candle_age_minutes(data)
-            if age is not None and age > MAX_CANDLE_AGE_MINUTES:
+            # Scalp-specific stale guard (31 Dec fix): GC=F is a delayed
+            # futures feed, so a healthy last bar is ~10-15m old — but
+            # the generic 120m guard let the scalper evaluate a dead
+            # feed for hours (31 Dec: futures stopped 10:00 UTC while
+            # spot moved $23 away) and would have published an entry
+            # nowhere near the live price visitors see.
+            scalp_max_age = int(os.environ.get(
+                "GOLD_SCALP_MAX_CANDLE_AGE_MINUTES", "20"))
+            if age is not None and age > scalp_max_age:
                 rejected += 1
-                note("rejected", f"stale_candles_market_closed ({int(age)}m old)")
+                note("rejected",
+                     f"stale_candles_market_closed ({int(age)}m old, "
+                     f"scalp limit {scalp_max_age}m)")
             else:
-                setup, why = explain_gold_scalp_signal(data)
-                if not setup:
+                # Evaluate each completed 5m bar exactly once, with a
+                # 2-bar catch-up so a deploy/scan gap cannot skip a
+                # setup bar entirely (the backtest evaluated every bar;
+                # the old 5-min scan + 30-min cache skipped most).
+                setup, why, bar_ts = None, None, None
+                for back in (0, 1, 2):
+                    ts = str(data.index[-2 - back])
+                    if ts in GOLD_SCALP_EVALUATED_BARS:
+                        continue
+                    GOLD_SCALP_EVALUATED_BARS.add(ts)
+                    if len(GOLD_SCALP_EVALUATED_BARS) > 1000:
+                        GOLD_SCALP_EVALUATED_BARS.clear()
+                        GOLD_SCALP_EVALUATED_BARS.add(ts)
+                    cand, cand_why = explain_gold_scalp_signal(
+                        data, completed_bars_back=back)
+                    if why is None:
+                        why, bar_ts = cand_why, ts
+                    if cand:
+                        setup, why, bar_ts = cand, cand_why, ts
+                        break
+                if setup is None and why is None:
                     rejected += 1
-                    note("rejected", why or "no_setup")
+                    note("rejected",
+                         f"no_new_completed_5m_bar (last {data.index[-2]}, "
+                         f"candle age {int(age or 0)}m)")
+                elif not setup:
+                    rejected += 1
+                    note("rejected",
+                         f"{why or 'no_setup'} [bar {bar_ts}, "
+                         f"candle age {int(age or 0)}m]")
                 else:
+                    _shift_gold_scalp_entry_to_spot(setup)
                     new_signal = {
                         "source": "AI Engine",
                         "strategy": "Gold Scalp",
@@ -1923,7 +2003,7 @@ def generate_gold_scalp_signals():
                     approved, reason = approve_and_insert_signal(new_signal)
                     if approved:
                         created += 1
-                        note("created", f"{setup['direction']} gold scalp setup saved")
+                        note("created", f"{setup['direction']} gold scalp setup saved [bar {bar_ts}]")
                     else:
                         rejected += 1
                         note("rejected", f"quality_gate: {reason}")
@@ -6498,6 +6578,7 @@ def engine_loop():
     step, and the loop backs off instead of hammering every 20s.
     """
     last_signal_check = 0
+    last_gold_scalp_check = 0
     consecutive_failures = 0
 
     while True:
@@ -6524,6 +6605,18 @@ def engine_loop():
             errors.append(f"publish_upcoming: {e}")
             logger.exception("Engine step failed: publish_due_upcoming_signals")
 
+        # Gold Scalp every 60 seconds (31 Dec fix): a 5m single-bar
+        # trigger cannot wait for the 5-minute general scan — scan
+        # drift alone skipped setup bars. Bar dedupe inside
+        # generate_gold_scalp_signals makes the faster cadence safe.
+        if now - last_gold_scalp_check >= 60:
+            last_gold_scalp_check = now
+            try:
+                ENGINE_HEALTH["goldScalp"] = generate_gold_scalp_signals()
+            except Exception as e:
+                errors.append(f"gold_scalp: {e}")
+                logger.exception("Engine step failed: generate_gold_scalp_signals")
+
         # Create new signals every 5 minutes
         if now - last_signal_check >= 300:
             ENGINE_HEALTH["last_scan_started_at"] = datetime.now(timezone.utc).isoformat()
@@ -6534,12 +6627,7 @@ def engine_loop():
             # expectancy, so it must not queue behind Strategy A
             # spending pair slots. One-active-per-pair still decides
             # conflicts honestly in approve_and_insert_signal.
-            strategy_g = {"created": 0, "rejected": 0}
-            try:
-                strategy_g = generate_gold_scalp_signals()
-            except Exception as e:
-                errors.append(f"gold_scalp: {e}")
-                logger.exception("Engine step failed: generate_gold_scalp_signals")
+            strategy_g = ENGINE_HEALTH.get("goldScalp") or {"created": 0, "rejected": 0}
             try:
                 # Strategy B archived
                 strategy_c = generate_strategy_c_signals()
