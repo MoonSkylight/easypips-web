@@ -20,6 +20,30 @@ import {
 const API = process.env.NEXT_PUBLIC_API_URL || "https://easypips-api.onrender.com";
 const SYMBOLS = ["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD", "NZD/USD", "USD/JPY", "USD/CHF", "USD/CAD", "BTC/USD", "EUR/GBP", "EUR/JPY", "GBP/JPY", "AUD/JPY", "CHF/JPY", "GBP/CHF", "EUR/CHF", "AUD/NZD"];
 const TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
+const TF_MINUTES: Record<string, number> = { "1m": 1, "5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440 };
+
+/* FXDADY drawing tools (/drawing-tools.js): a TradingView-style toolbar
+   module that reads chart globals (chart, chartEl, candleSeries, candles,
+   tf) set by the chart effect below. It boots once per mounted toolbar —
+   if the tab remounts and renders a fresh #dt-bar, it boots again against
+   the new elements. Drawings persist per symbol in localStorage. */
+let dtBootedBar: Element | null = null;
+function ensureDrawingTools(symbol: string) {
+  if (typeof window === "undefined") return;
+  const bar = document.getElementById("dt-bar");
+  if (!bar) return;
+  const w = window as unknown as Record<string, unknown>;
+  const handle = w.__fxDrawTools as { setSymbol?: (s: string) => void } | undefined;
+  if (handle && dtBootedBar === bar) { handle.setSymbol?.(symbol); return; }
+  dtBootedBar = bar;
+  const s = document.createElement("script");
+  s.src = `/drawing-tools.js?boot=${Date.now()}`;
+  s.async = true;
+  s.onload = () => {
+    (w.__fxDrawTools as { setSymbol?: (s: string) => void } | undefined)?.setSymbol?.(symbol);
+  };
+  document.head.appendChild(s);
+}
 
 type ToggleKey =
   | "ema" | "sma" | "bollinger" | "vwap" | "ichimoku" | "supertrend" | "sar"
@@ -219,6 +243,16 @@ export default function PremiumChart() {
       wickUpColor: "#10b981", wickDownColor: "#f43f5e",
     });
     candleSeries.setData(candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.open, high: c.high, low: c.low, close: c.close })));
+
+    /* Publish the globals the drawing-tools module reads, then boot it
+       (or switch its per-symbol storage when only the symbol changed). */
+    const dtw = window as unknown as Record<string, unknown>;
+    dtw.chart = chart;
+    dtw.chartEl = el;
+    dtw.candleSeries = candleSeries;
+    dtw.candles = candles.map((c) => ({ t: c.time, o: c.open, h: c.high, l: c.low, c: c.close, v: c.volume }));
+    dtw.tf = TF_MINUTES[timeframe] ?? 15;
+    ensureDrawingTools(symbol);
 
     if (toggles.ema) {
       line(computed.ema9, "#facc15", 2); line(computed.ema21, "#22d3ee", 2);
@@ -476,7 +510,7 @@ export default function PremiumChart() {
         <div className="mt-3">
           <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-amber-200 bg-[#fffdf7] sm:min-h-[520px]">
             {loading && !candles.length && <div className="absolute inset-0 z-10 grid place-items-center text-sm font-black text-neutral-700">Loading real candles…</div>}
-            {loading && candles.length > 0 && <div className="absolute bottom-3 left-3 z-20 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-amber-900 shadow">Updating {symbol} {timeframe.toUpperCase()}…</div>}
+            {loading && candles.length > 0 && <div className="absolute bottom-3 left-[60px] z-20 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-amber-900 shadow">Updating {symbol} {timeframe.toUpperCase()}…</div>}
             {!loading && error && !candles.length && (
               <div className="absolute inset-0 z-10 grid place-items-center p-6 text-center">
                 <div>
@@ -489,10 +523,19 @@ export default function PremiumChart() {
             {!loading && !error && candles.length > 0 && candles.length < 30 && (
               <div className="absolute inset-0 z-10 grid place-items-center p-6 text-center text-sm font-bold text-neutral-700">Only {candles.length} real candles returned — indicators need at least 30. Try another timeframe.</div>
             )}
-            <div ref={containerRef} className="h-[420px] w-full sm:h-[520px]" aria-label={`${symbol} ${timeframe} premium indicator chart`} />
+            <div ref={containerRef} id="dt-chart" className="h-[420px] w-full sm:h-[520px]" aria-label={`${symbol} ${timeframe} premium indicator chart`} />
+
+            {/* Drawing tools: canvas overlay + left toolbar + floating favourites bar.
+                Buttons are built by /drawing-tools.js into #dt-bar / #dt-float. */}
+            <canvas id="dt-canvas" aria-hidden="true" />
+            <div id="dt-bar" role="group" aria-label="Chart drawing tools" />
+            <input id="dt-text-input" type="text" placeholder="Type label, then Enter" autoComplete="off" aria-label="Drawing text label" />
+            <div id="dt-editbar" hidden />
+            <div id="dt-float" role="group" aria-label="Favourite drawing tools" />
+            <button type="button" id="dt-float-show" title="Show drawing tools bar" aria-label="Show drawing tools bar" style={{ display: "none" }} />
 
             {/* Indicators: panel is an anchored dropdown directly under this bar */}
-            <div ref={indicatorMenuRef} className="absolute left-3 top-3 z-30">
+            <div ref={indicatorMenuRef} className="absolute left-[52px] top-3 z-30 sm:left-[60px]">
               <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} aria-haspopup="dialog" aria-controls="chart-indicators-panel"
                 className="flex h-11 items-center gap-2 rounded-xl border border-amber-300 bg-white/95 px-3.5 text-sm font-black text-amber-900 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)] backdrop-blur transition hover:bg-amber-50">
                 Indicators
