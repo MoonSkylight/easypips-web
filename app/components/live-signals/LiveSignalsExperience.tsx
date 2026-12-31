@@ -468,16 +468,12 @@ export default function LiveSignalsExperience({
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className={`rounded-xl px-3.5 py-1.5 text-sm font-black transition ${
-              filter === f
-                ? "bg-yellow-400 text-black shadow-lg shadow-yellow-400/20"
-                : "bg-white/10 text-white hover:bg-white/15"
-            }`}
+            className={`gd-fchip ${filter === f ? "on" : ""}`}
           >
             {f}
           </button>
         ))}
-        <span className="ml-auto self-center text-xs font-bold text-slate-400">
+        <span className="ml-auto self-center text-xs font-bold text-[#8A8268]">
           Auto-refreshes every {POLL_MS / 1000}s
         </span>
       </div>
@@ -486,14 +482,14 @@ export default function LiveSignalsExperience({
       {loading ? (
         <div className="ep-signals-grid grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Loading signals">
           {[0,1,2,3,4,5,6,7].map((i) => (
-            <div key={i} className="h-64 animate-pulse rounded-[16px] border border-white/10 bg-white/[0.04] xl:h-full" />
+            <div key={i} className="h-64 animate-pulse rounded-[16px] border border-[#EFE6CB] bg-[#FBF4DC] xl:h-full" />
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <section className="rounded-3xl border border-dashed border-white/15 bg-black/25 p-10 text-center">
+        <section className="rounded-3xl border border-dashed border-[#E3D6AC] bg-white p-10 text-center">
           
-          <h3 className="mt-3 text-xl font-black text-white">No live signals right now</h3>
-          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">
+          <h3 className="mt-3 text-xl font-black text-[#211D12]">No live signals right now</h3>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-[#5A5340]">
             {`The scanner checked ${engine?.pairs_configured ?? 17} pairs ${timeAgo(engine?.last_scan_finished_at)} and no setup passed every quality check. Next scan ${timeAgo(engine?.next_scan_due_at)} — new signals will pop up here automatically.`}
           </p>
         </section>
@@ -515,8 +511,8 @@ export default function LiveSignalsExperience({
 
       {/* Upcoming */}
       {upcoming.length > 0 && (
-        <section className="rounded-3xl border border-cyan-300/25 bg-cyan-400/[0.06] p-5">
-          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-cyan-200">
+        <section className="rounded-3xl border border-[#EFE6CB] bg-[#FFFDF6] p-5">
+          <h3 className="text-sm font-black uppercase tracking-[0.2em] text-[#8C6D1F]">
             Publishing soon ({upcoming.length})
           </h3>
           <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -586,16 +582,15 @@ export default function LiveSignalsExperience({
       />
 
       {/* Live desk header: moved to last, below results and outcomes */}
-      <section className="relative overflow-hidden rounded-3xl border border-yellow-300/25 bg-gradient-to-br from-yellow-400/[0.12] via-white/[0.04] to-emerald-400/[0.08] p-5 sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-yellow-400/15 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
+      <section className="relative overflow-hidden rounded-3xl border border-[#EFE6CB] bg-white p-5 sm:p-7">
+                <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.24em] text-yellow-300">
+            <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.24em] text-[#B8912A]">
               <span className="ep-live-dot inline-block h-2 w-2 rounded-full bg-emerald-400" />
               FXDADY · Live desk
             </p>
             <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-              Live <span className="bg-gradient-to-r from-yellow-200 via-yellow-400 to-emerald-300 bg-clip-text text-transparent">Signals</span>
+              Live <span className="text-[#B8912A]">Signals</span>
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
               Real setups from Strategy A (EMA/RSI momentum), Strategy C (smart-money structure) and
@@ -605,10 +600,10 @@ export default function LiveSignalsExperience({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/" className="ep-chip min-h-11 border border-yellow-300/40 bg-yellow-400/10 text-sm text-yellow-200 transition hover:bg-yellow-400/20">
+            <Link href="/" className="ep-chip min-h-11 text-sm transition">
               ← Home
             </Link>
-            <Link href="/live-stream" className="ep-chip min-h-11 border border-rose-400/40 bg-rose-500/10 text-sm text-rose-200 transition hover:bg-rose-500/20">
+            <Link href="/live-stream" className="ep-chip min-h-11 text-sm transition">
               <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-rose-400" />
               Watch Live
             </Link>
@@ -616,7 +611,7 @@ export default function LiveSignalsExperience({
               type="button"
               onClick={() => setSoundOn((v) => !v)}
               aria-pressed={soundOn}
-              className="ep-chip min-h-11 border border-neutral-300/25 bg-neutral-400/10 text-sm text-neutral-100 transition hover:bg-neutral-400/20"
+              className="ep-chip min-h-11 text-sm transition"
             >
               {soundOn ? "Alert sound on" : "Alert sound off"}
             </button>
@@ -626,8 +621,8 @@ export default function LiveSignalsExperience({
         {/* Live prices strip */}
         <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {["XAU/USD", "EUR/USD", "GBP/USD", "AUD/USD"].map((pair) => (
-            <div key={pair} className="rounded-2xl border border-white/10 bg-black/35 px-4 py-3 backdrop-blur">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{pair}</p>
+            <div key={pair} className="rounded-2xl border border-[#EFE6CB] bg-[#FFFDF6] px-4 py-3">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#8C6D1F]">{pair}</p>
               <p className={`mt-1 min-h-[1.75rem] text-lg font-black tabular-nums transition-colors duration-500 ${liveTicks[pair]?.dir === 1 ? "text-emerald-300" : liveTicks[pair]?.dir === -1 ? "text-rose-300" : "text-white"}`}>
                 {prices[pair] != null ? fmt(prices[pair]) : <span className="text-slate-500">—</span>}
               </p>

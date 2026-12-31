@@ -72,14 +72,14 @@ export default function GoldPricePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
-        <Link className="hover:text-amber-700" href="/">
+        <Link className="hover:text-[#8C6D1F]" href="/">
           Home
         </Link>
         {" / "}
         <span className="text-neutral-700">Live Gold Price</span>
       </nav>
 
-      <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-neutral-900 sm:text-4xl">
+      <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">
         Live gold price today (XAU/USD)
       </h1>
       <p className="mt-3 text-base leading-7 text-neutral-700">
@@ -122,7 +122,7 @@ export default function GoldPricePage() {
         </p>
       </section>
 
-      <section className="mt-10 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+      <section className="mt-10 rounded-2xl border border-[#EFE6CB] bg-[#FBF4DC] p-5">
         <h2 className="text-lg font-bold text-neutral-900">See the signals at this price, free</h2>
         <p className="mt-2 text-sm leading-6 text-neutral-700">
           FXDADY publishes free gold and forex signals with entry, stop loss and take profit on
@@ -131,19 +131,19 @@ export default function GoldPricePage() {
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Link
-            className="rounded-full bg-amber-500 px-5 py-2.5 text-sm font-bold text-neutral-900"
+            className="rounded-full bg-[#FBF4DC]0 px-5 py-2.5 text-sm font-bold text-neutral-900"
             href="/?tab=signals"
           >
             See free live signals
           </Link>
           <Link
-            className="rounded-full border border-amber-300 bg-white px-5 py-2.5 text-sm font-bold text-neutral-900"
+            className="rounded-full border border-[#E3D6AC] bg-white px-5 py-2.5 text-sm font-bold text-neutral-900"
             href="/?tab=chart"
           >
             Open the live gold chart
           </Link>
           <Link
-            className="rounded-full border border-amber-300 bg-white px-5 py-2.5 text-sm font-bold text-neutral-900"
+            className="rounded-full border border-[#E3D6AC] bg-white px-5 py-2.5 text-sm font-bold text-neutral-900"
             href="/?tab=results"
           >
             Public results ledger
@@ -165,22 +165,22 @@ export default function GoldPricePage() {
         <h2 className="text-xl font-bold text-neutral-900">Keep learning</h2>
         <ul className="mt-3 space-y-2">
           <li>
-            <Link className="font-semibold text-amber-700 underline" href="/guides/xauusd-trading-sessions">
+            <Link className="font-semibold text-[#8C6D1F] underline" href="/guides/xauusd-trading-sessions">
               XAUUSD trading sessions — when gold actually moves
             </Link>
           </li>
           <li>
-            <Link className="font-semibold text-amber-700 underline" href="/guides/free-gold-signals">
+            <Link className="font-semibold text-[#8C6D1F] underline" href="/guides/free-gold-signals">
               Free gold signals — how FXDADY publishes them
             </Link>
           </li>
           <li>
-            <Link className="font-semibold text-amber-700 underline" href="/guides/how-to-read-a-forex-signal">
+            <Link className="font-semibold text-[#8C6D1F] underline" href="/guides/how-to-read-a-forex-signal">
               How to read a signal: entry, stop loss and take profit
             </Link>
           </li>
           <li>
-            <Link className="font-semibold text-amber-700 underline" href="/guides">
+            <Link className="font-semibold text-[#8C6D1F] underline" href="/guides">
               All FXDADY guides
             </Link>
           </li>

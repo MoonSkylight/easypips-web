@@ -478,13 +478,13 @@ export default function PremiumChart() {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="mr-1 text-lg font-black">Premium Chart</h2>
           <select value={symbol} onChange={(e) => { setSymbol(e.target.value); if (e.target.value === "XAU/USD" && timeframe === "1m") setTimeframe("5m"); }} aria-label="Symbol"
-            className="h-10 rounded-xl border border-neutral-300/30 bg-white px-2 text-sm font-black text-amber-800">
+            className="h-10 rounded-xl border border-[#EFE6CB] bg-white px-2 text-sm font-black text-[#8C6D1F]">
             {SYMBOLS.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
           <div className="flex overflow-hidden rounded-xl border border-neutral-300/25" role="group" aria-label="Timeframe">
             {TIMEFRAMES.map((tf) => (
               <button key={tf} type="button" onClick={() => setTimeframe(symbol === "XAU/USD" && tf === "1m" ? "5m" : tf)} aria-pressed={timeframe === tf} title={symbol === "XAU/USD" && tf === "1m" ? "Gold 1m feed unavailable — opens 5m" : undefined}
-                className={`h-10 px-2.5 text-xs font-black transition sm:px-3 ${timeframe === tf ? "bg-gradient-to-b from-yellow-200 to-amber-500 text-black" : "bg-white text-neutral-700 hover:bg-amber-50"}`}>
+                className={`h-10 px-2.5 text-xs font-black transition sm:px-3 ${timeframe === tf ? "bg-gradient-to-br from-[#D9A92C] to-[#B8912A] text-white" : "bg-white text-neutral-700 hover:bg-amber-50"}`}>
                 {tf.toUpperCase()}
               </button>
             ))}
@@ -508,7 +508,7 @@ export default function PremiumChart() {
         )}
 
         <div className="mt-3">
-          <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-amber-200 bg-[#fffdf7] sm:min-h-[520px]">
+          <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-[#EFE6CB] bg-[#fffdf7] sm:min-h-[520px]">
             {loading && !candles.length && <div className="absolute inset-0 z-10 grid place-items-center text-sm font-black text-neutral-700">Loading real candles…</div>}
             {loading && candles.length > 0 && <div className="absolute bottom-3 left-[60px] z-20 rounded-full bg-white/95 px-3 py-1.5 text-xs font-black text-amber-900 shadow">Updating {symbol} {timeframe.toUpperCase()}…</div>}
             {!loading && error && !candles.length && (

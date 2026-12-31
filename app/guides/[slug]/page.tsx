@@ -56,11 +56,11 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <nav aria-label="Breadcrumb" className="text-sm text-neutral-500">
-        <Link className="hover:text-amber-700" href="/">Home</Link>
+        <Link className="hover:text-[#8C6D1F]" href="/">Home</Link>
         {" / "}
-        <Link className="hover:text-amber-700" href="/guides">Guides</Link>
+        <Link className="hover:text-[#8C6D1F]" href="/guides">Guides</Link>
       </nav>
-      <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-neutral-900 sm:text-4xl">
+      <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight text-neutral-900 sm:text-4xl">
         {guide.title}
       </h1>
       <p className="mt-3 text-sm text-neutral-500">Updated {guide.updated} · FXDADY</p>
@@ -73,17 +73,17 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
           ))}
         </section>
       ))}
-      <section className="mt-10 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+      <section className="mt-10 rounded-2xl border border-[#EFE6CB] bg-[#FBF4DC] p-5">
         <h2 className="text-lg font-bold text-neutral-900">See it live, free</h2>
         <p className="mt-2 text-sm leading-6 text-neutral-700">
           FXDADY publishes free gold and forex signals with entry, stop loss and take profit on every card —
           no sign-up, no login, and the full results ledger is public, losses included.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <Link className="rounded-full bg-amber-500 px-5 py-2.5 text-sm font-bold text-neutral-900" href="/?tab=signals">
+          <Link className="rounded-full bg-[#FBF4DC]0 px-5 py-2.5 text-sm font-bold text-neutral-900" href="/?tab=signals">
             See free live signals
           </Link>
-          <Link className="rounded-full border border-amber-300 bg-white px-5 py-2.5 text-sm font-bold text-neutral-900" href="/?tab=results">
+          <Link className="rounded-full border border-[#E3D6AC] bg-white px-5 py-2.5 text-sm font-bold text-neutral-900" href="/?tab=results">
             Public results ledger
           </Link>
         </div>
@@ -102,7 +102,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
         <ul className="mt-3 space-y-2">
           {others.map((g) => (
             <li key={g.slug}>
-              <Link className="font-semibold text-amber-700 underline" href={`/guides/${g.slug}`}>{g.title}</Link>
+              <Link className="font-semibold text-[#8C6D1F] underline" href={`/guides/${g.slug}`}>{g.title}</Link>
             </li>
           ))}
         </ul>
