@@ -1204,9 +1204,9 @@ def format_signal_message(signal: dict):
         or signal.get("take_profit")
         or "-"
     )
-    strategy = signal.get("strategy") or signal.get("desk") or signal.get("source") or "EasyPips"
+    strategy = signal.get("strategy") or signal.get("desk") or signal.get("source") or "FXDADY"
 
-    return f"""EASY PIPS NEW SIGNAL
+    return f"""FXDADY NEW SIGNAL
 
 Source: {strategy}
 Symbol: {symbol}
@@ -1270,7 +1270,7 @@ def send_telegram_image(message: str, image_path: str):
 
 
 def new_signal_message(signal: dict):
-    source = signal.get("desk") or signal.get("strategy") or signal.get("source") or "EasyPips"
+    source = signal.get("desk") or signal.get("strategy") or signal.get("source") or "FXDADY"
     symbol = signal.get("symbol") or signal.get("pair") or "-"
     direction = signal.get("direction") or signal.get("type") or "-"
     entry = signal.get("entry") or "-"
@@ -1282,7 +1282,7 @@ def new_signal_message(signal: dict):
     pattern = signal.get("pattern") or "AI confirmed setup"
 
     return f"""
-*EASY PIPS AI - LIVE SIGNAL*
+*FXDADY - LIVE SIGNAL*
 
 ------------------------------
 *PAIR:* {symbol}
@@ -1314,7 +1314,8 @@ def new_signal_message(signal: dict):
 ------------------------------
 
 Risk properly. Educational signal only.
-#EasyPipsAI #{str(symbol).replace("/", "").replace(":", ""
+Live board: https://www.fxdady.com/?tab=signals
+#FXDADY #{str(symbol).replace("/", "").replace(":", ""
 
 
 
@@ -1334,11 +1335,11 @@ def result_message(signal: dict, result: str):
     result_text = str(result or "").upper()
 
     if "SL" in result_text:
-        title = "*EASY PIPS AI - STOP LOSS*"
+        title = "*FXDADY - STOP LOSS*"
         status = "SL HIT"
         note = "Risk managed correctly. Waiting for next high probability setup."
     else:
-        title = "*EASY PIPS AI - TARGET HIT*"
+        title = "*FXDADY - TARGET HIT*"
         status = f"{result_text} HIT"
         note = "Partial profits secured. Manage remaining position carefully."
 
@@ -1360,7 +1361,7 @@ def result_message(signal: dict, result: str):
 
 {note}
 
-#EasyPipsAI #{str(symbol).replace("/", "").replace(":", "")}
+#FXDADY #{str(symbol).replace("/", "").replace(":", "")}
 """
 
 
@@ -3567,8 +3568,27 @@ def daily_brief():
 
 @app.get("/telegram-test")
 def telegram_test():
-    send_telegram("Ã°Å¸Å¡â‚¬ *EasyPips Telegram connected successfully!*")
+    send_telegram("*FXDADY Telegram connected successfully!*")
     return {"status": "ok", "message": "Telegram test sent"}
+
+
+@app.get("/telegram-status")
+def telegram_status():
+    """Public, secret-free Telegram integration status.
+
+    Reports only whether the FXDADY bot credentials are configured on
+    the server. The bot token and chat id themselves are never exposed.
+    Actual delivery is proven by /debug-telegram, which returns
+    success=true only when the Telegram API confirms the send.
+    """
+    configured = bool(TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID)
+    return {
+        "brand": "FXDADY",
+        "configured": configured,
+        "status": "connected" if configured else "not connected",
+        "website": "https://www.fxdady.com",
+        "posts": "new signals, TP/SL results, manual desk signals",
+    }
 
 
 @app.get("/chart-test")
@@ -6190,12 +6210,12 @@ def admin_get_trade_history(account_id: str, authorization: str = Header(default
 @app.get("/admin/telegram-health")
 def admin_telegram_health(authorization: str = Header(default="")):
     verify_admin_token(authorization)
-    ok = send_telegram("Ã¢Å“â€¦ *EasyPips Telegram health check*\\n\\nTelegram is connected and Markdown formatting is working.")
+    ok = send_telegram("*FXDADY Telegram health check*\n\nTelegram is connected and Markdown formatting is working.")
     return {"success": ok}
 
 @app.get("/debug-telegram")
 def debug_telegram():
-    ok = send_telegram("EasyPips Telegram test message. Telegram connection is working.")
+    ok = send_telegram("FXDADY Telegram test message. Telegram connection is working.")
     return {
         "success": ok,
         "message": "Telegram test attempted. Check Telegram and Render logs.",
@@ -6206,7 +6226,7 @@ def debug_telegram():
 def admin_broadcast_signal_test(authorization: str = Header(default="")):
     verify_admin_token(authorization)
 
-    message = """EASY PIPS TEST SIGNAL
+    message = """FXDADY TEST SIGNAL
 
 Symbol: BTC/USD
 Direction: BUY
