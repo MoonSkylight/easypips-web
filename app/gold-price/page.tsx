@@ -4,7 +4,7 @@ import { pageMetadata, SITE_NAME, SITE_URL } from "../../lib/seo";
 import GoldPriceLive from "./GoldPriceLive";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Live Gold Price Today — XAU/USD Spot Price in USD & AUD | FXDADY",
+  title: "Live Gold Price Today — XAU/USD Spot Price in USD & AUD",
   description:
     "The live gold price (XAU/USD) updated every few seconds, with prices per gram and per kilogram, the AUD price, today's range, and free gold signals with entry, stop loss and take profit from FXDADY.",
   path: "/gold-price",
