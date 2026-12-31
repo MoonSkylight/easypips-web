@@ -51,7 +51,7 @@ const PLATFORMS: Platform[] = [
   {
     key: "tiktok",
     name: "TikTok",
-    handle: "@easypips",
+    handle: "@fxdady",
     url: process.env.NEXT_PUBLIC_TIKTOK_URL,
     color: "#25f4ee",
     blurb: "Short live hits — gold levels, quick signal explainers, Q&A.",
@@ -64,7 +64,7 @@ const PLATFORMS: Platform[] = [
   {
     key: "instagram",
     name: "Instagram",
-    handle: "@easypips",
+    handle: "@fxdady",
     url: process.env.NEXT_PUBLIC_INSTAGRAM_URL,
     color: "#e1306c",
     blurb: "Reels, stories and live Q&A with the trading desk.",
@@ -77,7 +77,7 @@ const PLATFORMS: Platform[] = [
   {
     key: "snapchat",
     name: "Snapchat",
-    handle: "@easypips",
+    handle: "@fxdady",
     url: process.env.NEXT_PUBLIC_SNAPCHAT_URL,
     color: "#facc15",
     blurb: "Quick market snaps and behind-the-desk moments.",
@@ -433,6 +433,17 @@ export default function LiveStreamHub({ embedded = false }: { embedded?: boolean
                 </ol>
               </div>
             ))}
+            <div className="rounded-2xl border border-yellow-400/25 bg-yellow-400/[0.06] p-4">
+              <p className="font-black text-yellow-200">OBS live overlay</p>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-300">
+                <li>In OBS add a Browser Source, 1920 x 1080.</li>
+                <li>URL: www.fxdady.com/live-overlay (add ?symbol=XAU/USD to spotlight gold).</li>
+                <li>It shows live Entry, Stop Loss, TP1-TP3 and live profit/loss for every active signal.</li>
+              </ol>
+              <a href="/live-overlay" target="_blank" rel="noopener noreferrer" className="ep-btn-gold mt-3 inline-block text-sm">
+                Open live overlay
+              </a>
+            </div>
             <div className="rounded-2xl border border-yellow-400/25 bg-yellow-400/[0.06] p-4">
               <p className="font-black text-yellow-200">Before every stream</p>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-300">
