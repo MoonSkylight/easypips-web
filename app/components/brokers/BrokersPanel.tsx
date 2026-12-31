@@ -13,18 +13,6 @@ const BROKERS = [
     affiliateLink: "https://one.toexness.com/a/wyz2r0wmw5",
     featured: true,
   },
-  {
-    name: "Broker 2",
-    description: "Alternative broker option for FXDADY users.",
-    affiliateLink: "https://your-ib-link-broker-2.com",
-    featured: false,
-  },
-  {
-    name: "Broker 3",
-    description: "Use only if available in your country.",
-    affiliateLink: "https://your-ib-link-broker-3.com",
-    featured: false,
-  },
 ];
 
 export default function ClientBrokersPage({ embedded = false }: { embedded?: boolean } = {}) {
@@ -62,7 +50,7 @@ export default function ClientBrokersPage({ embedded = false }: { embedded?: boo
       return;
     }
 
-    try { await fetch(`${API}/client/broker-click`, {
+    try { void fetch(`${API}/client/broker-click`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -123,7 +111,7 @@ export default function ClientBrokersPage({ embedded = false }: { embedded?: boo
           <p className="text-xs font-black uppercase tracking-[0.2em] text-yellow-300">
             FXDADY Recommended Brokers
           </p>
-          <h1 className="mt-2 text-3xl font-black">Broker IB Rewards</h1>
+          <h1 className="mt-2 text-3xl font-black">Recommended Brokers</h1>
           <p className="mt-2 text-sm text-slate-400">
             {FREE_MODE ? "Trade the free FXDADY signals with a broker that suits your country, regulation and spreads. FXDADY never asks for your broker login." : "Open through our official IB link, submit your broker account details, and receive 10 FXDADY Coins per month only after admin verification."}
           </p>

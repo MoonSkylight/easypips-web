@@ -1213,10 +1213,6 @@ const slHits = weeklyLive.filter((s) => s.hit_sl && !s.hit_tp1 && !s.hit_tp2 && 
       </button>
     </div>
     )}
-
-    <a href="https://t.me/" target="_blank" className="mt-3 block rounded-xl border border-yellow-300/30 bg-yellow-400/10 px-3 py-2 text-center text-[11px] font-black text-yellow-300 transition hover:bg-yellow-400/20">
-      Join Telegram
-    </a>
   </div>
 </div>
 
@@ -2905,81 +2901,22 @@ function Slider({ label, value }: { label: string; value: string }) {
 }
 
 function HelpCenterPage() {
-  const [message, setMessage] = useState("");
-
   return (
     <div className="grid gap-2 grid-cols-1 xl:grid-cols-[1fr_300px]">
-      <Panel title="Live Admin Support">
-        <div className="flex h-[500px] flex-col">
-          <div className="mb-2 flex items-center gap-2 rounded-xl border border-emerald-400/20 bg-emerald-400/10 px-3 py-2 text-xs font-black uppercase tracking-widest text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-300" />
-            Admin Online
-          </div>
-
-          <div className="flex-1 space-y-3 overflow-y-auto rounded-xl border border-white/8 bg-black/20 p-2">
-            <div className="max-w-[80%] rounded-xl bg-white/[0.04] p-2 text-sm text-slate-200">
-              Welcome to FXDADY Support. Our team can help with premium access, MT4/MT5 setup, billing, and signal delivery.
-            </div>
-
-            <div className="ml-auto max-w-[80%] rounded-xl bg-yellow-400/10 p-2 text-sm text-yellow-200">
-              I need help with my FXDADY account.
-            </div>
-
-            <div className="max-w-[80%] rounded-xl bg-white/[0.04] p-2 text-sm text-slate-200">
-              A support specialist will review your request and guide you step by step.
-            </div>
-          </div>
-
-          <div className="mt-4 flex gap-2">
-            <input
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Type your question about billing, premium access, MT4/MT5 setup, or signals..."
-              className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm outline-none focus:border-yellow-300/40"
-            />
-
-            <button
-              className="rounded-xl border border-yellow-300/30 bg-yellow-400/10 px-4 py-2 text-sm font-black text-yellow-300 hover:bg-yellow-400/20"
-            >
-              Send
-            </button>
-          </div>
+      <Panel title="FXDADY Support">
+        <div className="space-y-3 p-1 text-sm leading-6">
+          <p><strong>Totally free, no sign-up.</strong> Every signal shows entry, stop loss and take profit. Use the Helpline button for instant answers, or email us and we will reply by email.</p>
+          <p>Trading gold and forex carries substantial risk. FXDADY is educational analysis, not financial advice, and never asks for your broker login.</p>
+          <a className="inline-flex min-h-11 items-center rounded-xl bg-amber-400 px-4 py-2 font-black text-black" href="mailto:support@easypips.ai?subject=FXDADY%20support">Email FXDADY Support</a>
         </div>
       </Panel>
-
-      <div className="space-y-2">
-        <Panel title="Support Channels">
-          <div className="space-y-3 text-sm">
-            <a
-              href="https://t.me/"
-              target="_blank"
-              className="block rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 hover:bg-white/[0.05]"
-            >
-              Telegram Support Channel
-            </a>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2">
-              support@easypips.ai
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2">
-              Billing & Subscription Help
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2">
-              MT4 / MT5 Technical Support
-            </div>
-          </div>
-        </Panel>
-
-        <Panel title="Response Time">
-          <div className="space-y-0.5 text-sm text-slate-300">
-            <p>Average response: 5-15 minutes</p>
-            <p>Priority support for premium users</p>
-            <p>24/7 support monitoring</p>
-          </div>
-        </Panel>
-      </div>
+      <Panel title="Quick Links">
+        <div className="grid gap-2 text-sm font-bold">
+          <a className="rounded-xl border p-3" href="/?tab=signals">Live Signals</a>
+          <a className="rounded-xl border p-3" href="/?tab=results">Results Ledger</a>
+          <a className="rounded-xl border p-3" href="https://www.youtube.com/@fxdadyofficial" target="_blank" rel="noopener noreferrer">YouTube @fxdadyofficial</a>
+        </div>
+      </Panel>
     </div>
   );
 }

@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/(.*)", headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      ]},
       {
         // Service worker must never be cached, or installed Windows
         // apps would keep running an old offline shell.
@@ -29,7 +35,7 @@ const nextConfig: NextConfig = {
       },
       {
         // Logo/icon change rarely; let browsers + CDN cache them hard.
-        source: "/easypips-bull-logo.svg",
+        source: "/:logo(fxdady-logo.svg|easypips-bull-logo.svg|icon.svg)",
         headers: [
           { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
         ],

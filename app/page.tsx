@@ -82,15 +82,14 @@ const faqData = {
   ],
 };
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const { tab } = await searchParams;
+export default function HomePage() {
   return (
     <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqData) }}
       />
-      <SinglePageApp initialTab={tab} />
+      <SinglePageApp />
     </>
   );
 }
