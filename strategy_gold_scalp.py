@@ -134,16 +134,21 @@ def _trigger(d, i):
     return 0, None
 
 
-def explain_gold_scalp_signal(df):
-    """Evaluate the last completed 5m bar. Returns (setup|None, why).
+def explain_gold_scalp_signal(df, completed_bars_back=0):
+    """Evaluate a completed 5m bar. Returns (setup|None, why).
 
-    Entry is the latest close (the bar after the signal bar, matching
-    the backtest's next-open entry as closely as a 5-minute scan can).
+    completed_bars_back=0 is the last completed bar; 1-2 are catch-up
+    for bars a scan/deploy gap would otherwise skip entirely (the
+    backtest evaluated every bar). Entry is the latest close (the bar
+    after the signal bar, matching the backtest's next-open entry as
+    closely as a live scan can); the caller shifts levels to live spot.
     """
     if df is None or len(df) < 260:
         return None, "insufficient_candle_data"
     d = _features(df)
-    i = len(d) - 2  # last completed bar
+    i = len(d) - 2 - int(completed_bars_back)  # completed bar to judge
+    if i < 210:
+        return None, "insufficient_candle_data"
     row = d.iloc[i]
     if not np.isfinite(row["atr"]) or row["atr"] <= 0:
         return None, "no_setup: ATR unavailable"
@@ -198,5 +203,6 @@ def explain_gold_scalp_signal(df):
                         "bwPct": round(float(row["bw_pct"]), 1), "hourUTC": int(hour),
                         "macdh": round(float(row["macdh"]), 3),
                         "inValueArea": bool(row["in_value"] > 0),
-                        "deltaRatio": round(float(row["delta_ratio"]), 2)},
+                        "deltaRatio": round(float(row["delta_ratio"]), 2),
+                        "barTime": str(d.index[i])},
     }, "setup"
