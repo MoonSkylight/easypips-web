@@ -102,7 +102,7 @@ export default function Helpline() {
         aria-label={open ? "Close FXDADY helpline" : "Open FXDADY helpline — ask about our service"}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="fixed right-4 bottom-24 z-[90] flex items-center gap-2 rounded-full border border-amber-300/50 bg-black/80 px-4 py-3 text-sm font-bold text-amber-200 shadow-[0_8px_32px_rgba(245,197,66,0.35)] backdrop-blur-md transition hover:bg-black/95 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:bottom-6"
+        className="fixed right-3 bottom-[5.75rem] z-[90] flex items-center gap-2 rounded-full border border-amber-300/50 bg-black/80 px-3.5 py-2.5 text-sm sm:px-4 sm:py-3 font-bold text-amber-200 shadow-[0_8px_32px_rgba(245,197,66,0.35)] backdrop-blur-md transition hover:bg-black/95 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:bottom-6"
       >
         <span aria-hidden="true" className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />

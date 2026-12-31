@@ -225,6 +225,11 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
 
   /* Initial tab from ?tab= / #hash, and browser Back/Forward. */
   useEffect(() => {
+    const initial = tabFromLocation();
+    if (initial !== "home") {
+      setTab(initial);
+      setVisited((prev) => new Set(prev).add(initial));
+    }
     const onPop = () => {
       const t = tabFromLocation();
       setTab(t);
@@ -299,7 +304,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
             aria-label="FXDADY home"
           >
             <LogoMark size={36} />
-            <span className="hidden whitespace-nowrap lg:inline">
+            <span className="whitespace-nowrap">
               FX<span className="text-yellow-300">DADY</span>
             </span>
           </button>
@@ -412,7 +417,7 @@ export default function SinglePageApp({ initialTab = "home" }: { initialTab?: st
         aria-label="FXDADY sections"
         className="ep-bottom-nav relative z-20 shrink-0 border-t border-neutral-300/15 bg-[#0a0a0a]/96 pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_40px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl md:hidden"
       >
-        <div role="tablist" aria-label="Open a section" className="ep-no-scrollbar ep-fade-x flex snap-x snap-mandatory overflow-x-auto px-2 py-2">
+        <div role="tablist" aria-label="Open a section" className="flex px-1 py-2">
           {TABS.map((t, i) => (
             <button
               key={t.id}
