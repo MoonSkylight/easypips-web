@@ -111,6 +111,7 @@ export default function PremiumChart() {
   const [scanKey, setScanKey] = useState("");
   const scanning = toggles.scanner && scanKey !== timeframe;
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const indicatorMenuRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<{ key: string; from: number; to: number } | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const { ticks } = useLivePrices();
@@ -425,8 +426,15 @@ export default function PremiumChart() {
   useEffect(() => {
     if (!panelOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPanelOpen(false); };
+    const onPointerDown = (e: PointerEvent) => {
+      if (indicatorMenuRef.current && !indicatorMenuRef.current.contains(e.target as Node)) setPanelOpen(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [panelOpen]);
   const compact = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
@@ -483,27 +491,18 @@ export default function PremiumChart() {
             )}
             <div ref={containerRef} className="h-[420px] w-full sm:h-[520px]" aria-label={`${symbol} ${timeframe} premium indicator chart`} />
 
-            {/* Indicators hidden in one tab on the chart — click to open, tick your own */}
-            <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} aria-haspopup="dialog"
-              className="absolute left-3 top-3 z-20 flex h-11 items-center gap-2 rounded-xl border border-amber-300 bg-white/95 px-3.5 text-sm font-black text-amber-900 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)] backdrop-blur transition hover:bg-amber-50">
-              Indicators
-              <span className="grid min-w-6 place-items-center rounded-full bg-gradient-to-b from-yellow-200 to-amber-500 px-1.5 py-0.5 text-[11px] font-black text-black" aria-label={`${activeCount} indicators on`}>{activeCount}</span>
-              <span aria-hidden="true">{panelOpen ? "▲" : "▼"}</span>
-            </button>
-
-            {/* Zoom controls on the chart */}
-            <div className="absolute right-3 top-3 z-20 flex overflow-hidden rounded-xl border border-amber-200 bg-white/95 shadow-lg backdrop-blur" role="group" aria-label="Chart zoom controls">
-              <button type="button" onClick={() => zoomChart(0.65)} aria-label="Zoom in" title="Zoom in"
-                className="grid h-11 w-11 place-items-center text-xl font-black text-amber-900 transition hover:bg-amber-50">+</button>
-              <button type="button" onClick={() => zoomChart(1.55)} aria-label="Zoom out" title="Zoom out"
-                className="grid h-11 w-11 place-items-center border-x border-neutral-300/20 text-xl font-black text-amber-900 transition hover:bg-amber-50">−</button>
-              <button type="button" onClick={resetZoom} aria-label="Reset zoom, fit chart" title="Fit / reset zoom"
-                className="grid h-11 w-11 place-items-center text-base font-black text-amber-900 transition hover:bg-amber-50">Fit</button>
-            </div>
+            {/* Indicators: panel is an anchored dropdown directly under this bar */}
+            <div ref={indicatorMenuRef} className="absolute left-3 top-3 z-30">
+              <button type="button" onClick={() => setPanelOpen((o) => !o)} aria-expanded={panelOpen} aria-haspopup="dialog" aria-controls="chart-indicators-panel"
+                className="flex h-11 items-center gap-2 rounded-xl border border-amber-300 bg-white/95 px-3.5 text-sm font-black text-amber-900 shadow-[0_10px_30px_-10px_rgba(250,204,21,0.7)] backdrop-blur transition hover:bg-amber-50">
+                Indicators
+                <span className="grid min-w-6 place-items-center rounded-full bg-gradient-to-b from-yellow-200 to-amber-500 px-1.5 py-0.5 text-[11px] font-black text-black" aria-label={`${activeCount} indicators on`}>{activeCount}</span>
+                <span aria-hidden="true">{panelOpen ? "▲" : "▼"}</span>
+              </button>
 
             {panelOpen && (
-              <div role="dialog" aria-label="Choose indicators"
-                className="absolute inset-x-2 bottom-2 z-30 flex max-h-[78%] flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white/98 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] backdrop-blur sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-16 sm:max-h-[calc(100%-5rem)] sm:w-[340px]">
+              <div id="chart-indicators-panel" role="dialog" aria-label="Choose indicators"
+                className="absolute left-0 top-full z-30 mt-2 flex max-h-[348px] w-[min(340px,calc(100vw-4.5rem))] origin-top-left flex-col overflow-hidden rounded-2xl border border-amber-200 bg-white/98 shadow-[0_24px_60px_-18px_rgba(0,0,0,0.95)] backdrop-blur sm:max-h-[448px]">
                 <div className="flex items-center gap-2 border-b border-amber-100 px-4 py-3">
                   <h3 className="text-sm font-black text-neutral-900">Indicators</h3>
                   <span className="rounded-full bg-yellow-400/15 px-2 py-0.5 text-[11px] font-black text-yellow-200">{activeCount} on</span>
@@ -549,6 +548,17 @@ export default function PremiumChart() {
                 <p className="border-t border-amber-100 px-4 py-2.5 text-[11px] font-bold text-neutral-500">Tick to add, untick to remove. Zoom: + / − / Fit, mouse wheel or pinch.</p>
               </div>
             )}
+            </div>
+
+            {/* Zoom controls on the chart */}
+            <div className="absolute right-3 top-3 z-20 flex overflow-hidden rounded-xl border border-amber-200 bg-white/95 shadow-lg backdrop-blur" role="group" aria-label="Chart zoom controls">
+              <button type="button" onClick={() => zoomChart(0.65)} aria-label="Zoom in" title="Zoom in"
+                className="grid h-11 w-11 place-items-center text-xl font-black text-amber-900 transition hover:bg-amber-50">+</button>
+              <button type="button" onClick={() => zoomChart(1.55)} aria-label="Zoom out" title="Zoom out"
+                className="grid h-11 w-11 place-items-center border-x border-neutral-300/20 text-xl font-black text-amber-900 transition hover:bg-amber-50">−</button>
+              <button type="button" onClick={resetZoom} aria-label="Reset zoom, fit chart" title="Fit / reset zoom"
+                className="grid h-11 w-11 place-items-center text-base font-black text-amber-900 transition hover:bg-amber-50">Fit</button>
+            </div>
           </div>
 
           <p className="mt-2 px-1 text-[11px] leading-5 text-neutral-500">
