@@ -436,9 +436,9 @@ export default function LiveSignalsExperience({
              or TP/SL/stats rows clip on shorter screens. */
           .ep-signals-grid { grid-auto-rows: minmax(400px, auto); align-items: stretch; }
           .ep-signals-grid .ep-signal-card { height: 100%; }
-          .ep-signals-grid .ep-signal-card > div { height: 100%; padding: 9px !important; }
+          .ep-signals-grid .ep-signal-card > div { height: 100%; padding: 13px !important; }
           .ep-signals-grid .ep-card-why { display: none; }
-          .ep-signals-grid .ep-card-dir { font-size: 24px !important; }
+          .ep-signals-grid .fxc-dir { font-size: 32px; }
           .ep-signals-grid .ep-card-levels { margin-top: 6px !important; }
           .ep-signals-grid .ep-card-levels > * { padding-top: 3px !important; padding-bottom: 3px !important; margin-top: 4px !important; }
           .ep-signals-grid .ep-card-stats { margin-top: 6px !important; }

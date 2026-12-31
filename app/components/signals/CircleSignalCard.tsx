@@ -3,21 +3,20 @@
 import { memo, useEffect, useState, type ReactNode } from "react";
 
 /**
- * FXDADY luxury glass signal box (no chart): short quick-scan card,
- * gold border, live R, entry/SL/TP and grade at a glance.
+ * FXDADY signal card — flat dark desk card (Jan 2027 redesign):
+ * near-black card, thin muted-gold border, soft diffuse gold glow,
+ * centred layout. Pair header in small bold gold, direction HUGE and
+ * glowing (BUY mint green / SELL pink-red), live price in bold white,
+ * an inset P/L pill (dark green for profit, dark maroon for loss),
+ * then the full level set — Entry / TP1 / TP2 / TP3 / Stop Loss, each
+ * with direction-adjusted % and R — a progress bar toward TP1/SL, and
+ * a footer with live dot + Setup Score. Upcoming signals get a dashed
+ * gold border; closed signals an outcome-tinted border.
  *
- * - All signal details live inside the rounded square, with more
- *   room to breathe than the old circle.
- * - Above the card: live positive/negative amount (pips/points, R,
- *   % toward TP1 or SL) from the real live price.
- * - The progress border fills GREEN clockwise from the top as price
- *   moves toward TP1 (full green border on TP hit) and RED as price
- *   moves toward SL (full red border on stop-out). Upcoming signals
- *   get a dashed gold border. Closed signals get a full
- *   outcome-coloured border.
- *
- * Progress is real: BUY (price-entry)/(tp1-entry) when positive,
- * (entry-price)/(entry-sl) when negative; SELL is the inverse.
+ * Styles live in globals.css under .fxc-* (dedicated classes, because
+ * the Grand Desk light-theme remaps rewrite dark utility classes).
+ * All figures are real: P/L and progress come from the live price via
+ * signalProgress(); per-level % and R are computed from entry/SL/TP.
  */
 
 export type CircleSignal = {
@@ -233,12 +232,6 @@ function RoundedSquareSignalCardInner({
   const prog = signalProgress(s, livePrice, variant, priceTimedOut);
   const entry = s.entry ?? s.entry_price, sl = s.sl ?? s.stop_loss, tp1 = s.tp1 ?? s.take_profit;
   const entryN = num(entry);
-  const pct = (v: unknown) => {
-    const x = num(v);
-    if (x === null || entryN === null || entryN === 0) return "";
-    const p = ((x - entryN) / entryN) * 100;
-    return `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(2)}%`;
-  };
   const positive = (prog.rMultiple ?? prog.units ?? 0) >= 0;
   const grade = signalGrade(s);
   const barPct = Math.round(Math.max(0, Math.min(1, prog.fraction)) * 100);
@@ -248,11 +241,40 @@ function RoundedSquareSignalCardInner({
   const plUnits = prog.units !== null ? `${prog.units >= 0 ? "+" : "−"}${Math.abs(prog.units).toFixed(prog.unitLabel === "pts" ? 2 : 1)} ${prog.unitLabel}` : "—";
   const plPct = liveN !== null && entryN ? ((buy ? liveN - entryN : entryN - liveN) / entryN) * 100 : null;
   const plPctLabel = plPct !== null ? `${plPct >= 0 ? "+" : "−"}${Math.abs(plPct).toFixed(3)}%` : "—";
-  const status = variant === "upcoming" ? (countdownLabel || queueLabel || "Soon") : variant === "closed" ? prog.headline : s.hit_tp2 ? "TP2 hit" : s.hit_tp1 || s.isProtected ? "TP1 hit" : "Live";
   const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${grade}. Entry ${fmt(entry)}, SL ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}.`;
-  const neon = buy
-    ? "text-transparent bg-clip-text bg-[linear-gradient(180deg,#fff7d6,#f5c542_55%,#b8860b)] drop-shadow-[0_0_10px_rgba(245,197,66,0.65)]"
-    : "text-transparent bg-clip-text bg-[linear-gradient(180deg,#ffe1d6,#ff5a1f_55%,#c2410c)] drop-shadow-[0_0_10px_rgba(255,90,31,0.65)]";
+  const slN = num(sl);
+  const riskDist = entryN !== null && slN !== null ? Math.abs(entryN - slN) : null;
+  const pctDir = (v: unknown) => {
+    const x = num(v);
+    if (x === null || entryN === null || entryN === 0) return "";
+    const p = ((buy ? x - entryN : entryN - x) / entryN) * 100;
+    return `${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(2)}%`;
+  };
+  const rFor = (v: unknown) => {
+    const x = num(v);
+    if (x === null || entryN === null || !riskDist) return "";
+    const r = (buy ? x - entryN : entryN - x) / riskDist;
+    return `${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(2)}R`;
+  };
+  const statusLine =
+    variant === "upcoming"
+      ? "Waiting · Publishing Soon"
+      : variant === "closed"
+        ? prog.headline
+        : s.hit_tp2
+          ? "TP2 Hit · Protected"
+          : s.hit_tp1 || s.isProtected
+            ? "TP1 Hit · Protected"
+            : "Live · Running";
+  const pillTone = variant === "closed" ? prog.tone : positive ? "green" : "red";
+  const pillClass = variant === "upcoming" ? "fxc-pl-wait" : pillTone === "green" ? "fxc-pl-pos" : pillTone === "red" ? "fxc-pl-neg" : "fxc-pl-wait";
+  const levels: { l: string; v: unknown; hit?: boolean; slRow?: boolean }[] = [
+    { l: "Entry", v: entry },
+    { l: "TP1", v: tp1, hit: s.hit_tp1 },
+    { l: "TP2", v: s.tp2, hit: s.hit_tp2 },
+    { l: "TP3", v: s.tp3, hit: s.hit_tp3 },
+    { l: "Stop Loss", v: sl, hit: s.hit_sl, slRow: true },
+  ];
 
   return (
     <article id={id} aria-label={ariaSummary} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }} className="ep-signal-card group relative mx-auto w-full max-w-[340px] h-full">
@@ -263,108 +285,111 @@ function RoundedSquareSignalCardInner({
         @media (prefers-reduced-motion: reduce) { .ep-signal-card { animation: none !important; } .ep-signal-bar { transition: none !important; } }
       `}</style>
       <div
-        role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={barPct}
-        aria-label={prog.tone === "red" ? `Progress toward stop loss: ${barPct}%` : `Progress toward take profit: ${barPct}%`}
-        className={`relative overflow-hidden ep-card-inner flex h-full flex-col rounded-[16px] border bg-[linear-gradient(160deg,rgba(38,32,16,0.88),rgba(8,8,10,0.96)_45%,rgba(3,3,4,0.99))] p-2.5 shadow-[inset_0_1px_0_rgba(255,235,180,0.22),inset_0_0_40px_rgba(212,175,55,0.06),0_0_18px_rgba(212,175,55,0.18),0_14px_30px_rgba(0,0,0,0.6)] backdrop-blur-xl transition-transform duration-300 group-hover:-translate-y-0.5 ${highlighted ? "border-[#f5d67b]" : "border-[#d4af37]/60"}`}
+        className={`fxc-inner ${highlighted ? "fxc-hl" : ""} ${variant === "upcoming" ? "fxc-upcoming" : ""} ${variant === "closed" && prog.tone === "green" ? "fxc-closed-win" : ""} ${variant === "closed" && prog.tone === "red" ? "fxc-closed-loss" : ""}`}
       >
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(115deg,transparent_30%,rgba(255,255,255,0.07)_45%,transparent_60%)]" />
-        <div aria-hidden className={`pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full blur-3xl ${buy ? "bg-amber-400/20" : "bg-orange-600/20"}`} />
-
-        {/* header: coin + symbol + grade hexagon */}
-        <div className="relative flex items-start gap-2">
-          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#e8c766]/80 bg-[radial-gradient(circle_at_35%_30%,#f5d67b,#b8860b_70%)] text-[10px] font-black text-black shadow-[0_0_12px_rgba(232,199,102,0.55)]">
+        {/* header: coin + pair, centred */}
+        <div className="fxc-head">
+          <span aria-hidden className="fxc-coin">
             {COIN[symbol.slice(0, 3)] || symbol.slice(0, 3)}
           </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-[17px] font-extrabold leading-none tracking-tight text-white">{symbol}</h3>
-            <p className="mt-0.5 truncate text-[8px] uppercase tracking-[0.18em] text-[#e8c766]/90">{NAME[symbol] || "Forex"}</p>
-            <p className="text-[8px] uppercase tracking-[0.18em] text-neutral-500">{s.strategyName || s.strategy || "FXDADY"} · {timeAgo(s.created_at)}</p>
-          </div>
-          <div aria-label={`Grade ${grade}`} className="flex h-11 w-10 shrink-0 flex-col items-center justify-center bg-[linear-gradient(180deg,rgba(212,175,55,0.25),rgba(0,0,0,0.6))] text-center shadow-[0_0_12px_rgba(212,175,55,0.35)] [clip-path:polygon(50%_0,100%_25%,100%_75%,50%_100%,0_75%,0_25%)]">
-            <span className="text-[6px] uppercase tracking-[0.2em] text-[#e8c766]">Signal</span>
-            <span className="text-[16px] font-black leading-none text-[#f5d67b]">{grade}</span>
-            <span className="text-[6px] uppercase tracking-[0.2em] text-[#e8c766]">Grade</span>
-          </div>
+          <h3 className="fxc-sym">{symbol}</h3>
+          <p className="fxc-name">{NAME[symbol] || "Forex"}</p>
+          <p className="fxc-meta">
+            Grade <b>{grade}</b> · {s.strategyName || s.strategy || "FXDADY"} · {s.timeframe || "15m"} · {timeAgo(s.created_at)}
+          </p>
         </div>
 
-        {/* neon direction */}
-        <div className="relative mt-1 flex items-end justify-between border-t border-[#d4af37]/25 pt-1.5">
-          <div>
-            <p className="text-[8px] uppercase tracking-[0.28em] text-neutral-400">Trading Signal</p>
-            <p className={`ep-card-dir text-[28px] font-black italic leading-[0.95] tracking-tight ${neon}`}>{buy ? "BUY" : "SELL"}<span className="not-italic text-[17px]"> »</span></p>
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-200">{buy ? "Long Position" : "Short Position"}</p>
-          </div>
-          <span className="mb-1 flex items-center gap-1 rounded-full border border-white/15 bg-black/50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white">
-            <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${variant === "active" ? "animate-pulse bg-emerald-400" : "bg-neutral-500"}`} />
-            {status} <span className={positive ? "text-emerald-300" : "text-rose-300"}>{variant === "upcoming" ? "" : rLabel}</span>
-          </span>
+        {/* direction: huge glowing BUY / SELL */}
+        <div className="fxc-dirwrap">
+          <p className={`fxc-dir ${buy ? "fxc-buy" : "fxc-sell"}`}>{buy ? "BUY" : "SELL"}</p>
+          <p className="fxc-side">{buy ? "Long Position" : "Short Position"}</p>
+          <p className="fxc-status">{statusLine}</p>
         </div>
 
+        {/* live price */}
         {variant === "active" && !locked && (
-          <div aria-live="off" className={`relative mt-1.5 flex items-center gap-2 rounded-[10px] border px-2.5 py-1 ${positive ? "border-emerald-500/40 bg-emerald-500/[0.08]" : "border-rose-500/40 bg-rose-500/[0.08]"}`}>
-            <span className="flex items-center gap-1 text-[8px] font-bold uppercase tracking-[0.18em] text-neutral-400"><span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />Live</span>
-            <span className="text-[15px] font-extrabold tabular-nums leading-none text-white">{liveFmt}</span>
-            <span className={`ml-auto text-right text-[11px] font-extrabold tabular-nums leading-tight ${positive ? "text-emerald-300" : "text-rose-300"}`}>
-              {positive ? "Profit" : "Loss"} {plUnits} · {rLabel}
-              <span className="block text-[9px] font-bold opacity-80">{plPctLabel} from entry</span>
-            </span>
+          <div className="fxc-price">
+            <span className="fxc-price-lab">Live Price</span>
+            <span className="fxc-price-val">{liveFmt}</span>
           </div>
         )}
 
+        {/* P/L inset pill (or waiting / final result) */}
+        {!locked && variant === "upcoming" ? (
+          <div className="fxc-pl fxc-pl-wait">
+            <p className="fxc-pl-big">{countdownLabel || queueLabel || "Publishing soon"}</p>
+            <p className="fxc-pl-sub">Entry · TP · SL locked in at publish</p>
+          </div>
+        ) : !locked ? (
+          <div className={`fxc-pl ${pillClass}`}>
+            <p className="fxc-pl-big">
+              {variant === "closed" ? `${rLabel} · ${plUnits}` : plUnits}
+            </p>
+            <p className="fxc-pl-sub">
+              {variant === "closed"
+                ? `${prog.unitLabel === "pts" ? "Points" : "Pips"} · Final result`
+                : `${prog.unitLabel === "pts" ? "Points" : "Pips"} · ${rLabel} · ${plPctLabel} from entry`}
+            </p>
+          </div>
+        ) : null}
+
+        {/* levels: full info set, nothing cut off */}
         {!locked ? (
-          <div className="ep-card-levels relative mt-1.5 space-y-1">
-            <div className="flex items-center gap-2 rounded-[10px] border border-[#d4af37]/40 bg-white/[0.04] px-2.5 py-1">
-              <span aria-hidden className="text-[#e8c766]">◎</span>
-              <span className="text-[8px] uppercase tracking-[0.2em] text-neutral-400">Entry</span>
-              <span className="text-[15px] font-extrabold tabular-nums leading-none text-white">{fmt(entry)}</span>
-              <span className="ml-auto rounded border border-[#d4af37]/50 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-[#e8c766]">{variant === "active" ? "Live" : variant}</span>
-            </div>
-            {[{ l: "TP1", v: tp1, hit: s.hit_tp1 }, { l: "TP2", v: s.tp2, hit: s.hit_tp2 }, { l: "TP3", v: s.tp3, hit: s.hit_tp3 }].map((t) => (
-              <div key={t.l} className="flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.03] px-2.5 py-1">
-                <span className="rounded border border-[#d4af37]/60 px-1.5 py-0.5 text-[9px] font-extrabold text-[#e8c766]">{t.l}{t.hit ? " " : ""}</span>
-                <span className="text-[14px] font-bold tabular-nums leading-none text-white">{fmt(t.v)}</span>
-                <span className="ml-auto text-[11px] font-bold tabular-nums text-emerald-300">{pct(t.v)}</span>
+          <div className="fxc-levels ep-card-levels">
+            {levels.map((row) => (
+              <div key={row.l} className={`fxc-row ${row.slRow ? "fxc-row-sl" : ""}`}>
+                <span className="fxc-lab">
+                  {row.l}
+                  {row.hit && !row.slRow ? <span className="fxc-hit">Hit</span> : null}
+                  {row.hit && row.slRow ? <span className="fxc-hit fxc-hit-sl">Hit</span> : null}
+                </span>
+                <span className="fxc-val">{fmt(row.v)}</span>
+                <span className={`fxc-pct ${row.slRow ? "fxc-neg" : "fxc-pos"}`}>{row.l === "Entry" ? "+0.00%" : pctDir(row.v)}</span>
+                <span className="fxc-r">{row.l === "Entry" ? "—" : rFor(row.v)}</span>
               </div>
             ))}
-            <div className="flex items-center gap-2 rounded-[10px] border border-rose-500/40 bg-rose-500/[0.07] px-2.5 py-1">
-              <span aria-hidden className="text-rose-400"></span>
-              <span className="text-[8px] uppercase tracking-[0.2em] text-rose-300">Stop Loss{s.hit_sl ? " " : ""}</span>
-              <span className="text-[14px] font-extrabold tabular-nums leading-none text-rose-300">{fmt(sl)}</span>
-              <span className="ml-auto rounded border border-rose-500/40 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-rose-300">{pct(sl)}</span>
-            </div>
           </div>
         ) : (
-          <p className="relative mt-2 rounded-[10px] border border-white/10 px-3 py-2 text-center text-xs font-bold text-white">Entry, SL and TP hidden</p>
+          <p className="fxc-locked">Entry, SL and TP hidden</p>
         )}
 
-        {/* bottom strip */}
-        <div className="ep-card-stats relative mt-1.5 grid grid-cols-3 gap-1.5 text-center">
-          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1">
-            <p className="text-[7px] uppercase tracking-[0.18em] text-neutral-500">Timeframe</p>
-            <p className="text-[13px] font-extrabold uppercase leading-tight text-white">{s.timeframe || "15m"}</p>
-          </div>
-          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1">
-            <p className="text-[7px] uppercase tracking-[0.18em] text-neutral-500">Status</p>
-            <p className={`text-[13px] font-extrabold tabular-nums leading-tight ${positive ? "text-emerald-300" : "text-rose-300"}`}>{variant === "upcoming" ? "Soon" : rLabel}</p>
-            <div className="mx-auto mt-1 h-[3px] w-4/5 overflow-hidden rounded-full bg-white/10">
-              <div className={`ep-signal-bar h-full rounded-full ${prog.tone === "red" ? "bg-rose-400" : "bg-[linear-gradient(90deg,#b8860b,#f5d67b)]"}`} style={{ width: `${barPct}%` }} />
-            </div>
-          </div>
-          <div className="rounded-[10px] border border-white/10 bg-black/40 px-1 py-1" title="Setup quality score — not a win probability">
-            <p className="text-[7px] uppercase tracking-[0.18em] text-neutral-500">Setup Score</p>
-            <p className="text-[13px] font-extrabold tabular-nums leading-tight text-[#f5d67b]">{conf !== null ? `${Math.round(conf)}/100` : "—"}</p>
-          </div>
+        {/* progress toward TP1 / SL */}
+        <div
+          className="fxc-prog"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={barPct}
+          aria-label={prog.tone === "red" ? `Progress toward stop loss: ${barPct}%` : `Progress toward take profit: ${barPct}%`}
+        >
+          <div
+            className={`ep-signal-bar fxc-prog-fill ${prog.tone === "green" ? "fxc-fill-green" : prog.tone === "red" ? "fxc-fill-red" : ""}`}
+            style={{ width: `${barPct}%` }}
+          />
+        </div>
+
+        {/* footer: live dot + setup score */}
+        <div className="fxc-foot ep-card-foot">
+          <span className="fxc-live">
+            <span aria-hidden className={`fxc-dot ${variant === "upcoming" ? "wait" : variant === "closed" ? "closed" : ""}`} />
+            {variant === "active" ? "Live" : variant === "upcoming" ? "Waiting" : "Closed"}
+            {variant === "active" ? <span className="fxc-foot-r">{rLabel}</span> : null}
+          </span>
+          <span className="fxc-score" title="Setup quality score — not a win probability">
+            Setup Score <b>{conf !== null ? `${Math.round(conf)}/100` : "—"}</b>
+          </span>
         </div>
 
         {(s.reason || s.note || s.pattern) && !locked && (
-          <details className="ep-card-why relative mt-1 text-[11px] text-neutral-300">
-            <summary className="cursor-pointer list-none font-bold text-[#e8c766]/90 [&::-webkit-details-marker]:hidden">Why this trade? ▾</summary>
-            <p className="mt-0.5 leading-snug">{s.reason || s.note || s.pattern} TP3 {fmt(s.tp3)}.</p>
+          <details className="fxc-why ep-card-why">
+            <summary>Why this trade?</summary>
+            <p>{s.reason || s.note || s.pattern}</p>
           </details>
         )}
-        {footer && <div className="relative mt-1.5">{footer}</div>}
-        <p className="ep-card-foot relative mt-auto flex justify-between pt-1 text-[7px] uppercase tracking-[0.18em] text-neutral-600">
-          <span>FXDADY Signals</span><span>Not financial advice</span>
+        {footer && <div className="fxc-extra">{footer}</div>}
+        <p className="fxc-tiny">
+          <span>FXDADY Signals</span>
+          <span>Not financial advice</span>
         </p>
       </div>
       <span className="sr-only">{ariaSummary}</span>
