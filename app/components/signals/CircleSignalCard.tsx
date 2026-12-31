@@ -249,7 +249,7 @@ function RoundedSquareSignalCardInner({
   const plPct = liveN !== null && entryN ? ((buy ? liveN - entryN : entryN - liveN) / entryN) * 100 : null;
   const plPctLabel = plPct !== null ? `${plPct >= 0 ? "+" : "−"}${Math.abs(plPct).toFixed(3)}%` : "—";
   const status = variant === "upcoming" ? (countdownLabel || queueLabel || "Soon") : variant === "closed" ? prog.headline : s.hit_tp2 ? "TP2 hit" : s.hit_tp1 || s.isProtected ? "TP1 hit" : "Live";
-  const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${grade}. Entry ${fmt(entry)}, SL ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}. ${prog.headline}.`;
+  const ariaSummary = `${symbol} ${buy ? "BUY" : "SELL"}, grade ${grade}. Entry ${fmt(entry)}, SL ${fmt(sl)}, TP1 ${fmt(tp1)}, TP2 ${fmt(s.tp2)}, TP3 ${fmt(s.tp3)}. ${prog.headline}.`;
   const neon = buy
     ? "text-transparent bg-clip-text bg-[linear-gradient(180deg,#fff7d6,#f5c542_55%,#b8860b)] drop-shadow-[0_0_10px_rgba(245,197,66,0.65)]"
     : "text-transparent bg-clip-text bg-[linear-gradient(180deg,#ffe1d6,#ff5a1f_55%,#c2410c)] drop-shadow-[0_0_10px_rgba(255,90,31,0.65)]";
@@ -319,7 +319,7 @@ function RoundedSquareSignalCardInner({
               <span className="text-[15px] font-extrabold tabular-nums leading-none text-white">{fmt(entry)}</span>
               <span className="ml-auto rounded border border-[#d4af37]/50 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-widest text-[#e8c766]">{variant === "active" ? "Live" : variant}</span>
             </div>
-            {[{ l: "TP1", v: tp1, hit: s.hit_tp1 }, { l: "TP2", v: s.tp2, hit: s.hit_tp2 }].map((t) => (
+            {[{ l: "TP1", v: tp1, hit: s.hit_tp1 }, { l: "TP2", v: s.tp2, hit: s.hit_tp2 }, { l: "TP3", v: s.tp3, hit: s.hit_tp3 }].map((t) => (
               <div key={t.l} className="flex items-center gap-2 rounded-[10px] border border-white/10 bg-white/[0.03] px-2.5 py-1">
                 <span className="rounded border border-[#d4af37]/60 px-1.5 py-0.5 text-[9px] font-extrabold text-[#e8c766]">{t.l}{t.hit ? " " : ""}</span>
                 <span className="text-[14px] font-bold tabular-nums leading-none text-white">{fmt(t.v)}</span>
