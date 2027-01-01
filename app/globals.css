@@ -1074,10 +1074,10 @@ a,button{transition:transform .18s ease,box-shadow .18s ease,background-color .1
 #dt-editbar .dt-ebtn{width:24px;height:22px}
 #dt-editbar .dt-ebtn svg{width:16px;height:16px}
 #dt-editbar .dt-esep{width:1px;height:16px;background:rgba(146,96,10,.20);margin:0 3px}
-#dt-canvas{position:absolute;z-index:30;display:block}
+#dt-canvas{position:absolute;z-index:30;display:block;pointer-events:none}
 #dt-text-input{position:absolute;z-index:45;display:none;width:170px;padding:6px 9px;border-radius:9px;border:1px solid #d4af37;background:#ffffff;color:#1c1917;font-family:inherit;font-size:.82rem;font-weight:700;outline:none;box-shadow:0 10px 30px rgba(120,84,10,.30)}
 /* FXDADY: floating draggable favourite-tools bar (TradingView-style), white/gold theme */
-#dt-float{position:absolute;z-index:36;display:flex;align-items:center;gap:2px;padding:4px 6px;background:rgba(255,253,247,.98);border:1px solid rgba(146,96,10,.32);border-radius:10px;box-shadow:0 14px 36px rgba(120,84,10,.30);max-width:calc(100% - 56px);box-sizing:border-box}
+#dt-float{position:absolute;z-index:36;display:flex;align-items:center;gap:2px;padding:4px 6px;background:rgba(255,253,247,.98);border:1px solid rgba(146,96,10,.32);border-radius:10px;box-shadow:0 14px 36px rgba(120,84,10,.30);max-width:calc(100% - 118px);box-sizing:border-box}
 #dt-float .dtf-btn{font-family:inherit;cursor:pointer;color:#78716c;background:transparent;border:1px solid transparent;border-radius:6px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none}
 #dt-float .dtf-btn svg{width:21px;height:21px;display:block}
 #dt-float .dtf-btn:hover{background:rgba(212,175,55,.14);color:#92600a}

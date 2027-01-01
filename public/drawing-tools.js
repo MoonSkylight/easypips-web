@@ -483,8 +483,8 @@ function layoutFloat(){
  floatEl.style.display='flex';if(floatShowEl)floatShowEl.style.display='none';
  var bw=floatEl.offsetWidth,bh=floatEl.offsetHeight;if(!bw||!bh)return;
  if(!floatPos)floatPos={x:Math.round(chartEl.offsetLeft+Math.max(0,(W-bw)/2)),y:chartEl.offsetTop+10};
- var maxX=Math.max(52,chartEl.offsetLeft+W-bw-2),maxY=Math.max(chartEl.offsetTop+2,chartEl.offsetTop+H-bh-2);
- floatPos.x=Math.max(52,Math.min(maxX,floatPos.x));
+ var maxX=Math.max(52,chartEl.offsetLeft+plotW()-bw-2),maxY=Math.max(chartEl.offsetTop+2,chartEl.offsetTop+H-bh-2);
+ floatPos.x=Math.max(chartEl.offsetLeft,Math.min(maxX,floatPos.x));
  floatPos.y=Math.max(chartEl.offsetTop+2,Math.min(maxY,floatPos.y));
  floatEl.style.left=floatPos.x+'px';floatEl.style.top=floatPos.y+'px';}
 function startFloatDrag(e){
