@@ -593,8 +593,10 @@ export default function PremiumChart() {
             )}
             </div>
 
-            {/* Zoom controls on the chart */}
-            <div className="absolute right-3 top-3 z-20 flex overflow-hidden rounded-xl border border-amber-200 bg-white/95 shadow-lg backdrop-blur" role="group" aria-label="Chart zoom controls">
+            {/* Zoom controls on the chart — kept clear of the right price axis
+                (right offset > price-scale width) so the axis strip stays
+                hoverable/draggable for price scaling along its full height */}
+            <div className="absolute right-[84px] top-3 z-20 flex overflow-hidden rounded-xl border border-amber-200 bg-white/95 shadow-lg backdrop-blur" role="group" aria-label="Chart zoom controls">
               <button type="button" onClick={() => zoomChart(0.65)} aria-label="Zoom in" title="Zoom in"
                 className="grid h-11 w-11 place-items-center text-xl font-black text-amber-900 transition hover:bg-amber-50">+</button>
               <button type="button" onClick={() => zoomChart(1.55)} aria-label="Zoom out" title="Zoom out"
