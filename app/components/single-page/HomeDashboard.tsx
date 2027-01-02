@@ -208,22 +208,38 @@ export default function HomeDashboard({
 
   const spark = useMemo(() => {
     if (candles.length < 2) return null;
-    const closes = candles.map((c) => c.close);
     const gs = signals.find((x) => (x.symbol || x.pair_name) === "XAU/USD");
     const levels: { label: string; value: number; color: string }[] = [];
     if (gs?.entry) levels.push({ label: "ENTRY", value: gs.entry, color: "#B8912A" });
     if (gs?.tp1) levels.push({ label: "TP1", value: gs.tp1, color: "#1F9D63" });
     if (gs?.sl) levels.push({ label: "SL", value: gs.sl, color: "#D64545" });
-    const all = [...closes, ...levels.map((l) => l.value)];
+    const all = [...candles.flatMap((c) => [c.high, c.low]), ...levels.map((l) => l.value)];
     const min = Math.min(...all);
     const max = Math.max(...all);
     const span = Math.max(max - min, 1e-9);
     const y = (v: number) => 40 - ((v - min) / span) * 36;
-    const pts = closes.map((v, i) => `${(i / (closes.length - 1)) * 100},${y(v).toFixed(2)}`).join(" ");
+    /* Real OHLC candlesticks — same up/down colours as the Chart tab
+       (emerald up, rose down), bodies sized to each 15m slot. */
+    const slot = 100 / candles.length;
+    const bodyW = Math.max(slot * 0.62, 0.5);
+    const bars = candles.map((c, i) => {
+      const cx = (i + 0.5) * slot;
+      const top = y(Math.max(c.open, c.close));
+      const bottom = y(Math.min(c.open, c.close));
+      return {
+        key: c.time || i,
+        cx,
+        x: cx - bodyW / 2,
+        w: bodyW,
+        top,
+        height: Math.max(bottom - top, 0.35),
+        wickTop: y(c.high),
+        wickBottom: y(c.low),
+        color: c.close >= c.open ? "#059669" : "#e11d48",
+      };
+    });
     return {
-      pts,
-      area: `0,43 ${pts} 100,43`,
-      up: closes[closes.length - 1] >= closes[0],
+      bars,
       min,
       max,
       levels: levels.map((l) => ({ ...l, y: y(l.value) })),
@@ -361,9 +377,13 @@ export default function HomeDashboard({
             </span>
           </div>
           {spark ? (
-            <svg viewBox="0 0 100 44" preserveAspectRatio="none" className="h-52 w-full sm:h-64" role="img" aria-label="Gold 15-minute candle closes with live signal levels">
-              <polygon points={spark.area} fill="rgba(184,145,42,0.10)" />
-              <polyline points={spark.pts} fill="none" stroke="#B8912A" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
+            <svg viewBox="0 0 100 44" preserveAspectRatio="none" className="h-52 w-full sm:h-64" role="img" aria-label="Gold 15-minute candlestick chart with live signal levels">
+              {spark.bars.map((b) => (
+                <g key={b.key}>
+                  <line x1={b.cx} x2={b.cx} y1={b.wickTop} y2={b.wickBottom} stroke={b.color} strokeWidth="0.7" vectorEffect="non-scaling-stroke" />
+                  <rect x={b.x} y={b.top} width={b.w} height={b.height} fill={b.color} />
+                </g>
+              ))}
               {spark.levels.map((l) => (
                 <line key={l.label} x1="0" x2="100" y1={l.y} y2={l.y} stroke={l.color} strokeWidth="0.8" strokeDasharray="2.5 1.8" vectorEffect="non-scaling-stroke" />
               ))}
