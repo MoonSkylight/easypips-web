@@ -311,7 +311,7 @@ export default function HomeDashboard({
             The Gold Desk — Live 24/5
           </p>
           <h1 className="gd-h1 mt-3">
-            Gold &amp; Forex Signals, <span>Free First.</span> Famous Next.
+            Real Gold &amp; Forex Signals. <span>Free Today.</span> Trusted Tomorrow.
           </h1>
           <p className="gd-sub mt-3 text-[16.5px]">
             Real live prices, real signals from our own three strategies, and an honest
